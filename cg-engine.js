@@ -1,0 +1,76 @@
+// BAD PARENT GAMING community games: the referee. Runs inside the host page.
+// lobby -> rules -> playing -> results -> rules ... Points go on a leaderboard and nobody is ever knocked out of the night.
+import * as S from './cg-core.js';
+import * as G from './cg-games.js';
+import { SH } from './cg-all.js';
+
+export function createEngine(ui) {
+  let eng = null, players = {}, pos = {}, live = {}, sx = null, sxT = null, saveT = null, pubT = null, rankT = 0;
+  const now = () => S.now(), alive = () => Object.keys(players).filter((u) => players[u] && players[u].status === 'alive'), name = (u) => players[u]?.name || '?';
+  const fresh = () => ({ settings: { rules: 15 }, phase: 'lobby', endsAt: null, challenge: null, next: null, results: null, board: {}, lastPts: null, played: 0, priv: {} });
+  const save = () => { if (saveT) return; saveT = setTimeout(() => { saveT = null; S.set('hostonly/eng', eng); }, 400); };
+  const publish = () => { clearTimeout(pubT); pubT = setTimeout(() => { S.set('state', { phase: eng.phase, endsAt: eng.endsAt, challenge: eng.challenge, results: eng.results, board: eng.board, last: eng.lastPts, played: eng.played }); save(); ui.refresh(); }, 60); };
+  const setPhase = (p, endsAt = null) => { eng.phase = p; eng.endsAt = endsAt; eng.allEndAt = null; publish(); };
+  const privSet = (u, k, v) => { (eng.priv[u] = eng.priv[u] || {})[k] = v; S.set('private/' + u + '/' + k, v); save(); };
+
+  /* ---- one game: sx is what the game's own referee sees ---- */
+  const KEEP = ['cs', 'picks', 'speed', 'qStart', 'used', 'shield', 'at'];
+  function makeSx(c, us) {
+    sx = { id: c.id, o: Object.assign({}, c.opts), seed: c.seed, us, adv: {}, startAt: c.startAt, limit: c.limit, now, name, t: () => (now() - c.startAt) / 1000, cs: null, pv: {}, lv: () => live };
+    us.forEach((u) => { const q = (eng.priv[u] || {}).cg; if (q && q.seed === c.seed) sx.pv[u] = S.dec(q.v) || {}; });
+    sx.priv = (u, v) => { sx.pv[u] = v; privSet(u, 'cg', { seed: c.seed, v: S.enc(v) }); };
+    sx.pub = () => { clearTimeout(sxT); sxT = setTimeout(() => { if (!sx) return; const rk = SH[sx.id].host.rank(sx); sx.cs.rank = rk.map((r) => ({ u: r.u, lab: r.lab, p: r.p, done: !!r.done, fail: !!r.fail }));
+      S.set('cs', S.enc(sx.cs)); const k = { us: sx.us }; KEEP.forEach((q) => { if (sx[q] !== undefined) k[q] = sx[q]; }); eng.sxSave = S.enc(JSON.parse(JSON.stringify(k))); save(); }, SH[sx.id].pubMs || 70); };
+  }
+  /* the host page was refreshed in the middle of a game: carry on */
+  function resume() { const c = eng.challenge; if (eng.phase !== 'challenge' || !c || !SH[c.id] || !eng.sxSave) return; const sv = S.dec(eng.sxSave); makeSx(c, sv.us || []); SH[c.id].host.init(sx); KEEP.forEach((k) => { if (sv[k] !== undefined) sx[k] = k === 'cs' ? Object.assign(sx.cs || {}, sv.cs) : sv[k]; }); sx.pub(); }
+  /* why the chosen game can't start, or '' */
+  const problem = () => { const n = alive().length, gm = eng.next && G.gameById(eng.next.id); if (!n) return 'Nobody has joined yet.'; if (!gm) return 'Pick a game first.'; if (gm.max && n > gm.max) return gm.name + ' works with up to ' + gm.max + ' players, and you have ' + n + '.'; return ''; };
+  function startRules() {
+    const why = problem(); if (why) return ui.say(why); const gm = G.gameById(eng.next.id), o = Object.assign(G.defaults(gm), eng.next.opts || {}); delete o.adv;
+    eng.challenge = { id: gm.id, opts: o, seed: Math.floor(Math.random() * 1e9), limit: G.limitOf(gm, o), startAt: null }; eng.results = null; eng.lastPts = null; sx = null; eng.sxSave = null; S.remove('cs'); S.remove('live');
+    setPhase('prechallenge', now() + eng.settings.rules * 1000);
+  }
+  function startGame() { const us = alive(), gm = G.gameById(eng.challenge.id); if (!us.length || (gm.max && us.length > gm.max)) { ui.say(us.length ? gm.name + ' works with up to ' + gm.max + ' players, and you have ' + us.length + '.' : 'Nobody is here to play.'); return toLobby(); } const c = eng.challenge; c.startAt = now() + 5000; makeSx(c, us); SH[c.id].host.init(sx); sx.pub(); setPhase('challenge', c.startAt + c.limit * 1000 + 2500); }
+  const rank = () => { const c = eng.challenge; return sx && c && sx.id === c.id ? SH[c.id].host.rank(sx) : (eng.results || []).map((u) => ({ u, lab: '' })); };
+  function endGame() {
+    const rk = rank().filter((r) => players[r.u]), n = rk.length; eng.results = rk.map((r) => r.u); eng.lastPts = {}; eng.played++;
+    /* last place gets 1 point, each place above gets one more, and the winner gets a bonus point */
+    rk.forEach((r, i) => { const p = n - i + (i === 0 && n > 1 ? 1 : 0), b = eng.board[r.u] || (eng.board[r.u] = { pts: 0, wins: 0, games: 0 }); b.pts += p; b.games++; if (!i) b.wins++; eng.lastPts[r.u] = p; });
+    setPhase('results');
+  }
+  function toLobby() { eng.challenge = null; eng.results = null; sx = null; eng.sxSave = null; S.remove('cs'); setPhase('lobby'); }
+  const next = () => (eng.phase === 'prechallenge' ? startGame() : eng.phase === 'challenge' ? endGame() : startRules());
+  function onInput(u, key, m) { S.remove('inputs/' + u + '/' + key); if (m && players[u] && m.k === 'cg' && sx && eng.phase === 'challenge' && m.seed === sx.seed) SH[sx.id].host.input(sx, u, m); }
+
+  async function boot() {
+    const sv = await S.get('hostonly/eng'), f = fresh(); eng = Object.assign(f, sv || {}); eng.settings = Object.assign({ rules: 15 }, eng.settings); ['board', 'priv'].forEach((k) => { eng[k] = eng[k] || {}; }); if (eng.challenge) eng.challenge.opts = eng.challenge.opts || {};
+    players = (await S.get('players')) || {}; resume();
+    S.on('players', (v) => { players = v || {}; ui.refresh(); }); S.on('pos', (v) => { pos = v || {}; ui.refresh(); });
+    S.on('live', (v) => { live = v || {}; const n = Date.now(); if (n - rankT > 500) { rankT = n; ui.refresh(); } });
+    S.on('inputs', (v) => Object.keys(v || {}).forEach((u) => Object.keys(v[u] || {}).forEach((k) => onInput(u, k, v[u][k]))));
+    S.every(40, () => { if (!sx || eng.phase !== 'challenge') return; const sh = SH[sx.id], n = now(); if (n - (sx.lastTk || 0) < (sh.tickMs || 150) - 8) return; sx.lastTk = n; sh.host.tick(sx); if (sx.cs.done === true && !eng.allEndAt) eng.allEndAt = now() + 2500; });
+    S.every(250, () => { const n = now(); if (eng.phase === 'challenge' && eng.allEndAt && n >= eng.allEndAt) return endGame(); if (eng.endsAt && n >= eng.endsAt) next(); });
+    publish();
+  }
+  return {
+    boot, next, toLobby, alive, name, rank, problem, input: (u, m) => onInput(u, 'bot', m),
+    get eng() { return eng; }, get players() { return players; }, get pos() { return pos; }, get live() { return live; }, get sx() { return sx; },
+    setRules(n) { eng.settings.rules = n; save(); }, pick(g) { eng.next = g; save(); ui.refresh(); }, addTime(s) { if (eng.endsAt) { eng.endsAt += s * 1000; publish(); } },
+    kick(u) { ['players', 'pos', 'live', 'private', 'joinkeys'].forEach((p) => S.remove(p + '/' + u)); }, resetBoard() { eng.board = {}; eng.lastPts = null; eng.played = 0; publish(); },
+    async reset() { const s = eng.settings, n = eng.next; eng = fresh(); eng.settings = s; eng.next = n; sx = null; await Promise.all(['players', 'pos', 'live', 'inputs', 'private', 'joinkeys', 'cs'].map((p) => S.remove(p))); publish(); }
+  };
+}
+
+/* test players. They act through the same referee a phone does, so a game with bots uses the real rules. */
+const NAMES = ['Bot Bustin', 'Bot Otipel', 'Bot Jaime', 'Bot Matt', 'Bot Valkyrie', 'Bot Viking', 'Bot Twisty', 'Bot Gremlin', 'Bot BST', 'Bot Arigato', 'Bot Rillos', 'Bot Puppet', 'Bot Shad', 'Bot Duke'];
+export function createBots(E, CH) {
+  const B = {}, isBot = (u) => u.startsWith('bot_'); let last = performance.now();
+  S.every(100, () => { const n = performance.now(), dt = Math.min(0.5, (n - last) / 1000); last = n; const c = E.eng && E.eng.challenge, sx = E.sx; if (!c || E.eng.phase !== 'challenge' || !sx || !sx.cs || sx.t() < 0) return;
+    sx.us.filter(isBot).forEach((u) => { const b = B[u] = B[u] || { u }; if (!b.sh || b.sh.seed !== c.seed) b.sh = { seed: c.seed, next: 0, x: 40 + Math.random() * 280 }; SH[c.id].bot && SH[c.id].bot(b, sx, (m) => E.input(u, Object.assign({ k: 'cg', seed: c.seed }, m)), dt, S.now, (x) => S.set('live/' + u, Object.assign({ seed: c.seed }, x))); }); });
+  return {
+    async add(n) { const P = Object.values(E.players), tk = new Set(P.map((p) => p.ch)), nm = new Set(P.map((p) => p.name)), free = Object.keys(CH).filter((k) => !tk.has(k)), names = NAMES.filter((x) => !nm.has(x)); let k = 0;
+      for (; k < n && free.length && names.length; k++) await S.set('players/bot_' + Math.random().toString(36).slice(2, 9), { name: names.shift(), ch: free.splice(Math.floor(Math.random() * free.length), 1)[0], status: 'alive', joinedAt: S.TS(), bot: 1 }); return k; },
+    removeAll: () => Promise.all(Object.keys(E.players).filter(isBot).map((u) => E.kick(u)))
+  };
+}

@@ -1,0 +1,21 @@
+/* BAD PARENT GAMING community games: shared look. Black and purple with the teal to lavender edge from the channel logo. */
+:root{color-scheme:dark;--bg:#130a26;--deep:#1d1238;--ink:#f7f2ff;--soft:#c9bde6;--sand:#ffd84d;--acc:#8b4dff;--teal:#4ff0dc;--line:#6a4bb0;--edge:linear-gradient(120deg,#4ff0dc,#5bb8ff 45%,#d3b2ff)}
+*{box-sizing:border-box;min-width:0}
+html{min-height:100%;background:radial-gradient(ellipse at 50% -10%,#4b249c 0,#24124a 46%,#130a26 100%) #130a26;background-size:100% 100vh;background-repeat:no-repeat}
+body{margin:0;min-height:100%;color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+h1,h2,h3,button{font-family:"Fredoka",system-ui,sans-serif}
+h1,h2{font-family:"Lilita One","Fredoka",sans-serif;font-weight:400}
+button{font:600 16px "Fredoka",system-ui,sans-serif;min-height:44px;border-radius:12px;border:2px solid var(--line);background:linear-gradient(#3b2570,#28184f);color:var(--ink);padding:6px 14px;cursor:pointer;touch-action:manipulation;box-shadow:0 3px 0 #0b0518;transition:transform .06s,filter .15s}
+@media (hover:hover){button:hover:not(:disabled){filter:brightness(1.18)}}
+button:active:not(:disabled){transform:translateY(3px);box-shadow:none}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+button[aria-pressed=true],button.sel{background:linear-gradient(#ffe98a,#ffc928);border-color:#fff4c4;color:#24104a}
+button.big{min-height:58px;padding:6px 14px;font:400 24px "Lilita One","Fredoka",sans-serif;letter-spacing:.02em;border:2px solid #fff4c4;border-radius:14px;background:linear-gradient(#ffe98a,#ffc928 60%,#f0a412);color:#24104a}
+button.big:disabled{filter:saturate(.3)}
+button.tile{font:400 23px "Lilita One","Fredoka",sans-serif;background:linear-gradient(#e6dcff,#b79cf0);color:#24104a}
+button.tile.sel{background:linear-gradient(#ffe98a,#ffc928)}
+.card{background:linear-gradient(#0f0820,#0f0820) padding-box,var(--edge) border-box;border:3px solid transparent;border-radius:18px;padding:14px 16px}
+[hidden]{display:none!important}
+.note{color:var(--soft);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Community Games host</title>
+<link rel="icon" href="img/logo.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="cg-style.css?v=1">
+<script src="config.js"></script>
+<style>
+body{font-size:15px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:#0f0820;border-bottom:3px solid;border-image:var(--edge) 1;padding:8px 16px;position:sticky;top:0;z-index:5}
+header img{width:54px;height:54px}.ttl{font:400 22px/1 "Lilita One",sans-serif}#ph{font:600 16px "Fredoka",sans-serif;color:var(--teal)}
+#clk{font:700 26px "Fredoka",sans-serif;font-variant-numeric:tabular-nums}.sp{flex:1}
+.wrap{max-width:1320px;margin:0 auto;padding:12px 16px 40px}
+#say{color:#ffb0b0;min-height:22px;margin:0 0 6px;font:600 16px "Fredoka",sans-serif}
+.cols{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px}@media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+.box{background:#160d2eee;border:2px solid #40297a;border-radius:16px;padding:12px 14px;margin-bottom:14px}
+.box h2{font-size:20px;color:var(--sand);margin:0 0 8px;display:flex;align-items:baseline}.box h2 small{font:400 13px system-ui;color:var(--soft);margin-left:auto}
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:9px}
+.games button{display:flex;align-items:center;gap:9px;text-align:left;min-height:62px;padding:6px 10px;line-height:1.15}.games span{font-size:28px;line-height:1}.games small{display:block;font:400 12px system-ui;opacity:.8;margin-top:3px}
+.form{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:6px 10px;align-items:center;margin-top:8px}.form label{color:var(--soft)}
+.inp,.form input,.form select{font:15px system-ui;min-height:38px;border-radius:9px;border:2px solid var(--line);background:#0f0820;color:var(--ink);padding:3px 9px;width:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:7px 0}
+button.s{min-height:36px;padding:2px 11px;font-size:14px}
+table{width:100%;border-collapse:collapse}td,th{padding:4px 6px;border-bottom:1px solid #35236a;text-align:left}th{font:600 13px "Fredoka",sans-serif;color:var(--soft)}td canvas{width:30px;height:30px;vertical-align:middle}
+.tag{font:600 12px "Fredoka",sans-serif;padding:1px 7px;border-radius:99px;background:#40297a}.tag.r{background:#6a1c38}
+.bar{height:10px;background:#35236a;border-radius:5px;overflow:hidden;flex:1}.bar i{display:block;height:100%;background:var(--edge)}
+.login{max-width:400px;margin:40px auto;display:flex;flex-direction:column;gap:10px}.login img{width:170px;margin:0 auto}
+</style>
+</head>
+<body>
+<div id="login" class="login card" hidden><img src="img/logo.webp" alt="Bad Parent Gaming"><p style="margin:0">Community Games host sign-in. Use the same email and password as your other host pages.</p><input class="inp" id="em" type="email" placeholder="Email" autocomplete="username"><input class="inp" id="pw" type="password" placeholder="Password" autocomplete="current-password"><button class="big" id="go">Sign in</button><p id="lerr" style="color:#ff9c9c;margin:0"></p></div>
+<div id="main" hidden>
+<header><img src="img/logo.webp" alt="Bad Parent Gaming"><div><div class="ttl">COMMUNITY GAMES</div><div id="ph">Lobby</div></div><div id="clk"></div><div class="sp"></div>
+<button class="s" id="bAdd">+30 seconds</button><button class="s" id="bLobby">Back to lobby</button><button class="big" id="bNext" style="min-height:50px;font-size:20px">Start</button></header>
+<div class="wrap"><p id="say" role="status"></p><div class="cols"><div>
+<section class="box"><h2>Pick a game</h2><div class="games" id="games"></div><p id="gRules" class="note" style="font-size:15px;margin:10px 0 0"></p><div class="form" id="gForm"></div></section>
+<section class="box"><h2 id="chH">Standings</h2><div id="chLive"></div></section>
+</div><div>
+<section class="box"><h2>Players <small id="pc"></small></h2><table><tbody id="ptab"></tbody></table>
+<div class="row"><span class="note">Join link</span><input class="inp" id="joinLink" readonly style="flex:1;width:auto;min-width:200px"><button class="s" id="copyLink">Copy link</button></div>
+<div class="row"><span class="note">Join code</span><input class="inp" id="passIn" maxlength="12" autocomplete="off" spellcheck="false" style="width:120px;text-transform:uppercase;letter-spacing:3px;font-weight:700"><button class="s" id="setPass">Save code</button><button class="s" id="newPass">New code</button></div>
+<div class="row"><button class="s" id="copyDisc">Copy Discord message</button><span class="note">Has the link and the code.</span></div>
+<div class="row"><span class="note">Test bots</span><input class="inp" id="botN" type="number" min="1" max="14" value="4" style="width:66px"><button class="s" id="botAdd">Add bots</button><button class="s" id="botDel">Remove bots</button></div>
+<p class="note">People can join any time. They play from the next game on.</p></section>
+<section class="box"><h2>Leaderboard <small id="lbN"></small></h2><table><tbody id="lb"></tbody></table><p class="note">Last place gets 1 point and each place above gets 1 more. The winner gets a bonus point.</p><button class="s" id="lbReset">Reset scores</button></section>
+<section class="box"><h2>Setup</h2><div class="form" style="margin:0"><label for="sBuy">Seconds to read the rules</label><input id="sBuy" type="number" min="3" max="90"></div>
+<div class="row"><span class="note">OBS browser source, 1920 × 1080</span><input class="inp" id="strUrl" readonly style="flex:1;width:auto;min-width:200px"><button class="s" id="copyStr">Copy</button></div>
+<div class="row"><button class="s" id="reset" style="border-color:#c2426a">Start a new night</button><span class="note">Removes every player and score.</span></div></section>
+</div></div></div></div>
+<script type="module">
+import * as S from './cg-core.js';
+import {CH} from './cg-cast.js';
+import * as G from './cg-games.js';
+import {createEngine,createBots} from './cg-engine.js';
+const {esc,fmt}=S,$=id=>document.getElementById(id);await S.init('host');
+const ICON={'bowling':'🎳','home-run-derby':'⚾','free-throws':'🏀','field-goal':'🏈','track-meet':'🏃','guess-who':'🕵️','cornered':'🧩','bpg-clue':'🔎','bpg-risk':'🌍'};
+let E=null,sayT=0;const say=m=>{$('say').textContent=m||'';clearTimeout(sayT);sayT=setTimeout(()=>{$('say').textContent=''},7000)};
+const PC={};const pic=k=>{const c=document.createElement('canvas');c.width=c.height=60;const ch=CH[k];if(!ch)return c;const d=()=>{const s=Math.min(54/ch.w,54/ch.h);c.getContext('2d').drawImage(ch.img,0,0,ch.w,ch.h,30-ch.w*s/2,58-ch.h*s,ch.w*s,ch.h*s)};ch.img.complete?d():ch.img.addEventListener('load',d);return c};
+if(!S.SV.uid){$('login').hidden=false;const go=async()=>{$('lerr').textContent='';try{await S.hostLogin($('em').value,$('pw').value);location.reload()}catch(e){$('lerr').textContent='Sign-in failed. Check the email and password.'}};$('go').onclick=go;$('pw').onkeydown=e=>{if(e.key==='Enter')go()}}
+else start();
+async function start(){
+  $('main').hidden=false;let q=false;E=createEngine({say,refresh:()=>{if(!q){q=true;setTimeout(()=>{q=false;render()},30)}}});
+  try{await E.boot()}catch(e){say(/permission/i.test(String(e))?'The database is not letting this page in yet. The community games rules still need to be added in Firebase.':'Could not connect to the database.');sayT&&clearTimeout(sayT);console.warn(e);return}
+  if(S.SV.mode==='demo')window.__E=E;const B=createBots(E,CH),D=S.SV.mode==='demo'?'?demo':'',base=location.href.replace(/[^/]*$/,'');
+  const mk=()=>Array.from({length:5},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*31)]).join('');let code=String(await S.get('hostonly/joinPass')||'').toUpperCase();
+  const setCode=async v=>{await S.set('hostonly/joinPass',v);code=v;$('passIn').value=v};await setCode(code||mk());
+  $('joinLink').value=base+D;$('strUrl').value=base+'stream.html'+D;const copy=(t,m)=>{navigator.clipboard?.writeText(t);say(m)};
+  $('copyLink').onclick=()=>copy($('joinLink').value,'Link copied.');$('copyStr').onclick=()=>copy($('strUrl').value,'Stream address copied.');
+  $('copyDisc').onclick=()=>copy(`BAD PARENT GAMING COMMUNITY GAMES! Play on your phone: ${$('joinLink').value}\nJoin code: ${code} (please don't post it in YouTube chat)`,'Discord message copied.');
+  $('setPass').onclick=()=>{const v=$('passIn').value.trim().toUpperCase();if(!v){$('passIn').value=code;return}setCode(v);say('Join code saved: '+v)};
+  $('newPass').onclick=()=>{if(confirm('Make a new join code? The old one stops working for anyone who has not joined yet.')){setCode(mk());say('New join code made.')}};
+  $('botAdd').onclick=async()=>{const n=await B.add(Math.max(1,Math.min(14,Number($('botN').value)||4)));say(n+' bot'+(n===1?'':'s')+' joined.')};$('botDel').onclick=()=>{B.removeAll();say('Bots removed.')};
+  $('bNext').onclick=()=>E.next();$('bAdd').onclick=()=>E.addTime(30);
+  $('bLobby').onclick=()=>{if(['prechallenge','challenge'].includes(E.eng.phase)&&!confirm('Stop this game and go back to the lobby? It will not score.'))return;E.toLobby()};
+  $('lbReset').onclick=()=>{if(confirm('Reset everyone\'s points to zero?'))E.resetBoard()};$('reset').onclick=async()=>{if(confirm('Start a new night? Every player and score is removed.')){await E.reset();say('Ready for a new night.')}};
+  $('sBuy').value=E.eng.settings.rules;$('sBuy').onchange=()=>{const v=Math.max(3,Math.min(90,Number($('sBuy').value)||15));$('sBuy').value=v;E.setRules(v)};
+  /* game cards: tap one and it is up next. Its settings show underneath and save as you change them. */
+  $('games').innerHTML=G.GAMES.map(g=>`<button data-g="${g.id}"><span>${ICON[g.id]||'🎮'}</span><div>${esc(g.name)}<small>${g.max?'Up to '+g.max+' players':'Any number of players'}</small></div></button>`).join('');
+  const form=(id,o)=>{const gm=G.gameById(id),set=gm.settings.filter(s=>s.id!=='adv'&&s.id!=='bots');o=Object.assign(G.defaults(gm),o||{});$('gRules').textContent=gm.rules;
+    $('gForm').innerHTML=set.map(s=>`<label for="go-${s.id}">${esc(s.label)}</label>`+(s.type==='select'?`<select id="go-${s.id}">${s.opts.map(x=>`<option ${x===o[s.id]?'selected':''}>${esc(x)}</option>`).join('')}</select>`:s.type==='check'?`<input id="go-${s.id}" type="checkbox" ${o[s.id]?'checked':''}>`:`<input id="go-${s.id}" type="${s.type==='number'?'number':'text'}" ${s.min!=null?`min="${s.min}"`:''} ${s.max!=null?`max="${s.max}"`:''} value="${esc(o[s.id])}">`)).join('');
+    set.forEach(s=>{const e=$('go-'+s.id);e.onchange=()=>{let v=s.type==='check'?e.checked:s.type==='number'?Number(e.value):e.value;if(s.type==='number'){if(!isFinite(v)||e.value==='')v=s.def;v=Math.max(s.min??v,Math.min(s.max??v,v));e.value=v}o[s.id]=v;E.pick({id,opts:o})}});E.pick({id,opts:o})};
+  $('games').querySelectorAll('button').forEach(b=>b.onclick=()=>form(b.dataset.g));const n0=E.eng.next&&G.gameById(E.eng.next.id)?E.eng.next:{id:G.GAMES[0].id};form(n0.id,n0.opts);
+  setInterval(clock,250);render();
+}
+const clock=()=>{const e=E.eng,l=e.endsAt?(e.endsAt-S.now())/1000:0;$('clk').textContent=l>0?fmt(l):''};
+let pKey='';
+function render(){
+  const e=E&&E.eng,P=E.players;if(!e||!$('games').children.length)return;const g=e.challenge&&G.gameById(e.challenge.id),nx=e.next&&G.gameById(e.next.id),n=nx?nx.name:'a game';
+  $('ph').textContent={lobby:'Lobby',prechallenge:'Reading the rules: ',challenge:'Playing: ',results:'Results: '}[e.phase]+(g&&e.phase!=='lobby'?g.name:'');
+  $('bNext').textContent=e.phase==='prechallenge'?'Start now':e.phase==='challenge'?'Finish game':'Start '+n;$('bAdd').disabled=!e.endsAt;$('bLobby').disabled=e.phase==='lobby';clock();
+  $('games').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',nx&&b.dataset.g===nx.id));
+  const Bd=e.board,us=Object.keys(P).sort((a,b)=>(P[a].joinedAt||0)-(P[b].joinedAt||0)),k=JSON.stringify(us.map(u=>[u,P[u].name,P[u].ch,(E.pos[u]||{}).off]));$('pc').textContent=us.length+' joined';
+  if(k!==pKey){pKey=k;const tb=$('ptab');tb.innerHTML=us.length?'':'<tr><td class="note">Nobody yet. Share the link and code below.</td></tr>';us.forEach(u=>{const tr=document.createElement('tr');tr.innerHTML=`<td style="width:42px"></td><td><b>${esc(P[u].name)}</b>${P[u].bot?' <span class="tag">bot</span>':''}${(E.pos[u]||{}).off?' <span class="tag r">Offline</span>':''}</td><td style="text-align:right"></td>`;tr.children[0].append(pic(P[u].ch));const b=document.createElement('button');b.className='s';b.textContent='Remove';b.onclick=()=>{if(confirm('Remove '+P[u].name+'?'))E.kick(u)};tr.children[2].append(b);tb.append(tr)})}
+  const ids=Object.keys(Bd).filter(u=>P[u]).sort((a,b)=>Bd[b].pts-Bd[a].pts||Bd[b].wins-Bd[a].wins);$('lbN').textContent=e.played?e.played+' game'+(e.played>1?'s':'')+' played':'';
+  $('lb').innerHTML=ids.map((u,i)=>`<tr><td style="width:28px"><b>${i+1}</b></td><td>${esc(E.name(u))}</td><td><b>${Bd[u].pts}</b> pts${e.phase==='results'&&(e.lastPts||{})[u]?` <span class="tag">+${e.lastPts[u]}</span>`:''}</td><td class="note">${Bd[u].wins} win${Bd[u].wins===1?'':'s'}</td></tr>`).join('')||'<tr><td class="note">No games played yet.</td></tr>';
+  if(g&&(e.phase==='challenge'||e.phase==='results')){$('chH').textContent=(e.phase==='results'?'Final order: ':'Standings: ')+g.name;$('chLive').innerHTML=E.rank().map((r,i)=>`<div class="row" style="margin:3px 0"><b style="width:22px">${i+1}</b><span style="width:140px">${esc(E.name(r.u))}</span><div class="bar"><i style="width:${Math.round(Math.min(1,r.done?1:r.p||0)*100)}%"></i></div><span class="note" style="width:150px;text-align:right">${esc(r.lab||'')}</span></div>`).join('')}
+  else{$('chH').textContent='Standings';$('chLive').innerHTML='<p class="note" style="margin:0">Live scores show here while a game is on.</p>'}
+}
+</script>
+</body>
+</html>

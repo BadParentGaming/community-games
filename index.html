@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Bad Parent Gaming Community Games</title>
+<link rel="icon" href="img/logo.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="cg-style.css?v=1">
+<script src="config.js"></script>
+<style>
+body{overscroll-behavior:none}
+#in{max-width:560px;margin:0 auto;padding:max(10px,env(safe-area-inset-top)) 10px max(14px,env(safe-area-inset-bottom))}
+.brand{display:flex;align-items:center;gap:12px;margin:2px 0 10px}
+.brand img{width:76px;height:76px;border-radius:4px}
+.brand b{font:400 30px/1 "Lilita One",sans-serif}.brand small{display:block;font:600 15px "Fredoka",sans-serif;color:var(--teal);margin-top:4px}
+h2{font-size:27px;line-height:1.15;color:var(--sand);margin:2px 0 8px}
+p{margin:6px 0;color:var(--soft)}
+.field{display:flex;flex-direction:column;gap:4px;margin:10px 0;font:600 16px "Fredoka",sans-serif}
+.field input{font:18px system-ui;min-height:48px;border-radius:12px;border:2px solid var(--line);background:var(--deep);color:var(--ink);padding:6px 12px}
+#jPass{text-transform:uppercase;letter-spacing:4px;font-weight:700}
+.err{color:#ff9c9c;min-height:22px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;padding:4px 0}
+.pick{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;min-height:96px;font-size:14px;line-height:1.1}
+.pick canvas{width:56px;height:56px}.pick:disabled{opacity:.25}
+.me{display:flex;align-items:center;gap:14px}.me canvas{width:92px;height:92px;flex:none}
+.who{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.who span{display:flex;align-items:center;gap:5px;background:#2a1a52;border-radius:99px;padding:3px 11px 3px 5px;font:600 14px "Fredoka",sans-serif}.who canvas{width:26px;height:26px}
+ol.res{list-style:none;padding:0;margin:10px 0}ol.res li{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:10px;font:600 16px "Fredoka",sans-serif}ol.res li.y{background:#3b2570}ol.res i{font-style:normal;width:22px;color:var(--teal)}ol.res canvas{width:30px;height:30px}ol.res b{margin-left:auto;color:var(--sand);font-weight:600}
+.place{font:400 34px "Lilita One",sans-serif;color:#fff}
+/* the game itself */
+body[data-ph=play]{overflow:hidden}body[data-ph=play] #in{padding:max(4px,env(safe-area-inset-top)) 6px 6px}body[data-ph=play] .card{padding:4px 7px 9px}
+.chalbar{display:flex;justify-content:space-between;font:600 15px "Fredoka",sans-serif;padding:3px 4px}
+#chalStage{position:relative;width:min(100%,var(--sw,300px));aspect-ratio:360/560;margin:2px auto 0;border-radius:12px;overflow:hidden;border:2px solid var(--line);background:#0b0518;touch-action:none}
+#chalCv{width:100%;height:100%;display:block;touch-action:none}
+#chalMsg{position:absolute;left:0;right:0;top:38%;text-align:center;font:400 64px "Lilita One",sans-serif;color:#fff;text-shadow:0 3px 0 #000;pointer-events:none}
+#chalMsg small{display:block;font:600 16px "Fredoka",sans-serif;text-shadow:0 1px 2px #000;color:var(--sand)}
+#chalCtrl{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px}
+#chalCtrl .note{font-size:14px;margin:0;text-align:center;width:100%}
+#chalCtrl button.big{min-height:62px;font-size:22px}#chalCtrl>button.big{flex:1 1 150px;max-width:360px}
+#chalCtrl>div[style*="display:flex"]{width:100%}
+#conn{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);background:#7a5a10;border:2px solid #ffd77a;font:700 15px "Fredoka",sans-serif;padding:6px 14px;border-radius:10px;z-index:30}
+</style>
+</head>
+<body>
+<div id="in"><div class="brand" id="brand"><img src="img/logo.webp" alt="Bad Parent Gaming"><div><b>COMMUNITY GAMES</b><small id="sub">Play on your phone, watch on stream</small></div></div><div class="card" id="body"><p>Connecting…</p></div></div>
+<div id="conn" hidden>Reconnecting…</div>
+<script type="module">
+import * as S from './cg-core.js';
+import {CH} from './cg-cast.js';
+import * as G from './cg-games.js';
+import {SH} from './cg-all.js';
+const {esc}=S,$=id=>document.getElementById(id),body=$('body');
+await S.init('player');const ME=S.SV.uid;
+let P=null,st={},priv={},cs={},live={},key='',chal=null,sel=null,joined=false,ro=null;
+const pic=(k,size)=>{const c=document.createElement('canvas');c.width=c.height=size*2;const ch=CH[k];if(!ch)return c;const d=()=>{const g=c.getContext('2d'),s=Math.min(size*1.8/ch.w,size*1.8/ch.h);g.drawImage(ch.img,0,0,ch.w,ch.h,size-ch.w*s/2,size*1.95-ch.h*s,ch.w*s,ch.h*s)};ch.img.complete?d():ch.img.addEventListener('load',d);return c};
+const fill=()=>body.querySelectorAll('[data-k]:not(button)').forEach(e=>{if(!e.firstChild||e.dataset.p){const c=pic(e.dataset.k,Number(e.dataset.s)||30);e.replaceWith(c)}});
+const nm=u=>P&&P[u]?P[u].name:'Someone',avOf=u=>{const c=CH[((P||{})[u]||{}).ch];return c?{k:c.k,img:c.img,w:c.w,h:c.h,glide:c.glide,bounce:c.bounce}:null};
+const stop=()=>{if(chal){chal.stop();chal=null}};
+const buzz=(p,s)=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}try{s&&s()}catch(e){}};
+addEventListener('pointerdown',G.unlock);addEventListener('resize',()=>{if(key.startsWith('play')){const e=$('chalCtrl');$('chalStage').style.setProperty('--sw',Math.max(200,(innerHeight-e.offsetHeight-62)*360/560)+'px')}});
+
+/* ---------- joining ---------- */
+function join(){
+  const taken=new Set(Object.values(P).map(p=>p.ch));
+  if(key==='join'){body.querySelectorAll('.pick').forEach(b=>{b.disabled=taken.has(b.dataset.k)&&b.dataset.k!==sel});return}
+  key='join';stop();document.body.dataset.ph='';$('brand').hidden=false;
+  body.innerHTML=`<div class="field"><label for="jPass">Join code</label><input id="jPass" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="From the Discord"></div>
+  <div class="field"><label for="jName">Your name</label><input id="jName" maxlength="20" autocomplete="nickname" placeholder="Your YouTube name"></div>
+  <p>Pick your avatar</p><div class="grid" id="picks"></div><p class="err" id="jErr" role="alert"></p><button class="big" id="jGo" style="width:100%">Join</button>`;
+  Object.keys(CH).forEach(k=>{const b=document.createElement('button');b.className='pick';b.dataset.k=k;b.disabled=taken.has(k);b.append(pic(k,56),CH[k].name);b.onclick=()=>{sel=k;[...$('picks').children].forEach(x=>x.setAttribute('aria-pressed',x===b))};$('picks').append(b)});
+  $('jGo').onclick=async()=>{const name=$('jName').value.trim(),pass=$('jPass').value.trim().toUpperCase(),err=(m,f)=>{$('jErr').textContent=m;$('jGo').disabled=false;if(f)$(f).focus()};
+    if(!pass)return err('Enter the join code from the Discord.','jPass');if(!name)return err('Type your name.','jName');if(!sel)return err('Pick an avatar.');if(Object.values(P).some(p=>p.ch===sel))return err('Someone just took that avatar. Pick another.');
+    $('jGo').disabled=true;$('jErr').textContent='';
+    try{if(S.SV.mode==='demo'){const real=await S.get('hostonly/joinPass');if(real&&real!==pass)throw new Error('PERMISSION_DENIED')}await S.set('joinkeys/'+ME,pass);await S.set('players/'+ME,{name,ch:sel,status:'alive',joinedAt:S.TS()})}
+    catch(e){err(/permission/i.test(String((e&&e.code||'')+' '+(e&&e.message)))?'That code didn\u2019t work. Check the Discord for the right one.':'Could not connect. Try again.','jPass')}};
+}
+const online=()=>{S.set('pos/'+ME,{on:1});S.onDisconnectSet('pos/'+ME+'/off',1)};
+let was=true;S.onConnected(c=>{$('conn').hidden=c||!joined;if(c&&!was&&joined)online();was=c});
+
+/* ---------- what to show ---------- */
+const row=(u,i,r)=>`<li class="${u===ME?'y':''}"><i>${i+1}</i><span data-k="${esc((P[u]||{}).ch)}" data-s="30"></span>${esc(nm(u))}<b>${r}</b></li>`;
+const swap=(k,h,brand=true)=>{if(key===k)return false;key=k;stop();document.body.dataset.ph='';$('brand').hidden=!brand;body.innerHTML=h;fill();scrollTo(0,0);return true};
+function lobby(msg){
+  const us=Object.keys(P),B=st.board||{},ids=Object.keys(B).filter(u=>P[u]).sort((a,b)=>B[b].pts-B[a].pts||B[b].wins-B[a].wins);
+  swap('lobby'+msg+JSON.stringify([us.map(u=>[P[u].name,P[u].ch]),ids.map(u=>B[u].pts)]),`<div class="me"><span data-k="${esc(P[ME].ch)}" data-s="92"></span><div><h2>You\u2019re in, ${esc(P[ME].name)}!</h2><p>${msg}</p></div></div>
+   ${ids.length?`<h2 style="margin-top:14px">Leaderboard</h2><ol class="res">${ids.map((u,i)=>row(u,i,B[u].pts+' pts')).join('')}</ol>`:''}<p style="margin-top:12px"><b>${us.length}</b> player${us.length===1?'':'s'} here</p><div class="who">${us.map(u=>`<span><span data-k="${esc(P[u].ch)}" data-s="26" style="padding:0"></span>${esc(P[u].name)}</span>`).join('')}</div>`)}
+function render(){
+  if(!P)return;const me=P[ME];if(!me){if(joined){joined=false;sel=null;key=''}return join()}
+  if(!joined){joined=true;online()}
+  const c=st.challenge||{},gm=G.gameById(c.id),ph=gm?st.phase:'lobby';
+  if(ph==='prechallenge'){if(swap('pre'+c.seed,`<p>Up next</p><h2>${esc(gm.name)}</h2><p style="font-size:17px;color:var(--ink)">${esc(gm.rules)}</p><p><b>Starting soon. Get ready!</b></p>`))buzz(100,()=>G.tone(520,.1,'triangle',.05,1.3));return}
+  if(ph==='challenge'){if(!cs.us)return;if(!cs.us.includes(ME))return lobby(esc(gm.name)+' is being played right now. You\u2019ll be in the next game.');return play(c,gm)}
+  if(ph==='results'){const R=(st.results||[]).filter(u=>P[u]),i=R.indexOf(ME),L=st.last||{},b=(st.board||{})[ME]||{pts:0};
+    if(swap('res'+c.seed,`<p>${esc(gm.name)}</p><div class="place">${i<0?'Results':i?'You placed '+(i+1)+' of '+R.length:'You won!'}</div>${i<0?'':`<p>+${L[ME]||0} point${L[ME]===1?'':'s'} this game, <b>${b.pts}</b> in total</p>`}<ol class="res">${R.map((u,k)=>row(u,k,'+'+(L[u]||0))).join('')}</ol><p>The host is picking the next game.</p>`)&&i===0)buzz([60,40,60,40,300],G.SFX.win);return}
+  lobby('Hang tight. The host is picking a game.')}
+function play(c,gm){
+  const k='play'+c.seed;if(key===k)return;key=k;stop();document.body.dataset.ph='play';$('brand').hidden=true;
+  body.innerHTML='<div class="chalbar"><span id="chalStat"></span><span id="chalClk"></span></div><div id="chalStage"><canvas id="chalCv"></canvas><div id="chalMsg"></div></div><div id="chalCtrl"></div>';
+  /* the board takes whatever room the buttons leave, on any phone */
+  const fit=()=>{const e=$('chalCtrl');if(e)$('chalStage').style.setProperty('--sw',Math.max(200,(innerHeight-e.offsetHeight-62)*360/560)+'px')};if(ro)ro.disconnect();ro=new ResizeObserver(fit);ro.observe($('chalCtrl'));ro.observe(document.documentElement);fit();
+  let pubT=0,pubL='',raw=null,val={};const sh=SH[c.id];
+  const extra={me:ME,cs:()=>Object.assign({adv:{}},cs),name:nm,now:S.now,lv:()=>live,av:avOf,send:m=>S.push('inputs/'+ME,Object.assign({t:S.TS(),k:'cg',seed:c.seed},m)),
+    priv:()=>{const q=priv.cg;if(!q||q.seed!==c.seed)return{};if(q!==raw){raw=q;val=S.dec(q.v)||{}}return val},
+    pub:x=>{const n=performance.now(),j=JSON.stringify(x);if(j===pubL||n-pubT<100)return;pubT=n;pubL=j;S.set('live/'+ME,Object.assign({seed:c.seed},x))}};
+  chal=G.runChallenge({canvas:$('chalCv'),ctrlEl:$('chalCtrl'),msgEl:$('chalMsg'),statEl:$('chalStat'),clockEl:$('chalClk'),gameId:c.id,opts:c.opts,seed:c.seed,t0:performance.now()+(c.startAt-S.now()),mount:sh.mount,extra,avatar:avOf(ME)});
+}
+S.on('players',v=>{P=v||{};render()});S.on('state',v=>{st=v||{};render()});S.on('cs',v=>{cs=S.dec(v||{});render()});S.on('live',v=>{live=v||{}});S.on('private/'+ME,v=>{priv=v||{}});
+</script>
+</body>
+</html>

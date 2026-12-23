@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Community Games stream</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<style>
+/* OBS browser source: 1920x1080. Nothing secret is ever drawn here. The lower corners stay clear for the webcams. */
+:root{--edge:linear-gradient(120deg,#4ff0dc,#5bb8ff 45%,#d3b2ff)}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#130a26;color:#f7f2ff;font-family:"Fredoka",system-ui,sans-serif}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+.f{background:linear-gradient(#0f0820f2,#0f0820f2) padding-box,var(--edge) border-box;border:3px solid transparent;border-radius:18px;position:absolute}
+.top{left:50%;top:1.8vh;transform:translateX(-50%);display:flex;align-items:center;gap:1.1vw;padding:.6vh 1.4vw .6vh .7vw;white-space:nowrap}
+.top img{height:7.4vh;display:block}.top span{font:400 3.7vh "Lilita One",sans-serif}#clk{color:#ffd84d;font-variant-numeric:tabular-nums}
+#side{right:1.2vw;top:12vh;padding:1.1vh 1vw;display:none;max-height:58vh;overflow:hidden;box-sizing:border-box}
+#side h3{margin:0 0 .5vh;font:400 2.5vh "Lilita One",sans-serif;color:#ffd84d;text-align:center}
+#side div{display:flex;align-items:center;gap:.5vw;font-size:2.1vh;white-space:nowrap;padding:.25vh 0}#side i{font-style:normal;width:2.4vh;color:#4ff0dc}#side b{margin-left:auto;padding-left:.8vw;color:#ffd84d}#side canvas{width:3.4vh;height:3.4vh}
+#panel{left:50%;top:13vh;transform:translateX(-50%);width:58vw;max-height:63vh;overflow:hidden;padding:2.4vh 2.2vw;display:none;box-sizing:border-box}
+#panel h2{font:400 5.6vh "Lilita One",sans-serif;color:#ffd84d;margin:0 0 1vh}#panel p{font-size:2.9vh;line-height:1.35;margin:.6vh 0;color:#e4dafc}
+.who{display:flex;flex-wrap:wrap;gap:1.2vh 1vw;margin-top:1.8vh}.who div{display:flex;flex-direction:column;align-items:center;width:6.6vw;font-size:1.9vh;text-align:center}.who canvas{width:9vh;height:9vh}
+.res{display:grid;grid-template-columns:1fr 1fr;gap:.7vh 2vw;margin-top:1vh}.res div{display:flex;align-items:center;gap:.8vw;font-size:2.8vh}.res i{font-style:normal;width:3.6vh;color:#4ff0dc;font-weight:700}.res canvas{width:5vh;height:5vh}.res b{margin-left:auto;color:#ffd84d;white-space:nowrap}
+.win{display:flex;align-items:center;gap:1.4vw}.win canvas{width:17vh;height:17vh}.win strong{font:400 7vh/1.05 "Lilita One",sans-serif;display:block}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="f top"><img src="img/logo.webp" alt=""><span id="ph">Community Games</span><span id="clk"></span></div>
+<div class="f" id="side"></div><div class="f" id="panel"></div>
+<script type="module">
+import * as S from './cg-core.js';
+import {CH} from './cg-cast.js';
+import * as G from './cg-games.js';
+import {SH} from './cg-all.js';
+import {cover} from './cg-paint.js';
+const {esc,fmt}=S,$=id=>document.getElementById(id);await S.init('stream');
+let st={},P={},live={},cs={},wat=null,H={},last=performance.now();
+S.on('state',v=>{st=v||{}});S.on('players',v=>{P=v||{}});S.on('live',v=>{live=v||{}});S.on('cs',v=>{cs=S.dec(v||{})});
+const nm=u=>P[u]?.name||'?',av=u=>{const c=CH[(P[u]||{}).ch];return c?{k:c.k,img:c.img,w:c.w,h:c.h,glide:c.glide,bounce:c.bounce}:null};
+const pic=(k,z=100)=>{const c=document.createElement('canvas');c.width=c.height=z*2;const ch=CH[k];if(!ch)return c;const d=()=>{const s=Math.min(z*1.86/ch.w,z*1.86/ch.h);c.getContext('2d').drawImage(ch.img,0,0,ch.w,ch.h,z-ch.w*s/2,z*1.97-ch.h*s,ch.w*s,ch.h*s)};ch.img.complete?d():ch.img.addEventListener('load',d);return c};
+const put=(id,h)=>{if(H[id]===h)return;H[id]=h;const e=$(id);e.style.display=h?'block':'none';e.innerHTML=h;e.querySelectorAll('[data-k]').forEach(s=>s.replaceWith(pic(s.dataset.k)))};
+const p=u=>`<span data-k="${esc((P[u]||{}).ch)}"></span>`,txt=(id,s)=>{const e=$(id);if(e.textContent!==s)e.textContent=s;e.style.display=s?'':'none'};
+const frame=now=>{const dt=Math.min(.1,(now-last)/1000);last=now;const c=st.challenge||{},gm=G.gameById(c.id),ph=gm?st.phase:'lobby',cv=$('cv'),w=Math.min(1920,innerWidth),h=Math.round(w*innerHeight/innerWidth);
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}const g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);
+  const on=ph==='challenge'&&c.startAt&&cs.us;
+  if(on){if(!wat||wat.seed!==c.seed)wat={seed:c.seed,draw:SH[c.id].watch()};const o=Object.assign(G.defaults(gm),c.opts||{}),lv={};Object.keys(live).forEach(u=>{if(live[u]&&live[u].seed===c.seed)lv[u]=live[u]});
+    try{g.save();wat.draw(g,w,h,{me:null,seed:c.seed,opts:o,limit:c.limit||G.limitOf(gm,o),cs:()=>cs,lv:()=>lv,av,name:nm,now:S.now},(S.now()-c.startAt)/1000,dt);g.restore()}catch(e){console.error('stream view',e)}}
+  else{wat=null;cover(g,'room',w,h)}
+  const left=st.endsAt?(st.endsAt-S.now())/1000:0;txt('clk',left>0&&ph!=='results'?fmt(left):'');txt('ph',ph==='lobby'?'Community Games':ph==='prechallenge'?'Up next':gm.name+(ph==='results'?' results':''));
+  const B=st.board||{},ids=Object.keys(B).filter(u=>P[u]).sort((a,b)=>B[b].pts-B[a].pts||B[b].wins-B[a].wins),L=st.last||{};
+  put('side',on?`<h3>Standings</h3>`+(cs.rank||[]).slice(0,14).map((r,i)=>`<div style="${r.fail?'opacity:.45':''}"><i>${i+1}</i>${p(r.u)}${esc(nm(r.u))}<b>${esc(r.lab)}</b></div>`).join(''):ids.length?`<h3>Leaderboard</h3>`+ids.slice(0,14).map((u,i)=>`<div><i>${i+1}</i>${p(u)}${esc(nm(u))}<b>${B[u].pts}</b></div>`).join(''):'');
+  const us=Object.keys(P);let pn='';
+  if(ph==='lobby')pn=`<h2>Come play with us!</h2><p>${us.length?us.length+' player'+(us.length===1?'':'s')+' in so far. ':''}The link and join code are in the Discord. You play on your phone.</p><div class="who">${us.slice(0,24).map(u=>`<div>${p(u)}${esc(nm(u))}</div>`).join('')}</div>`;
+  else if(ph==='prechallenge')pn=`<h2>${esc(gm.name)}</h2><p>${esc(gm.rules)}</p>`;
+  else if(ph==='results'){const R=(st.results||[]).filter(u=>P[u]);if(R.length)pn=`<div class="win">${p(R[0])}<div><p style="margin:0">Winner</p><strong>${esc(nm(R[0]))}</strong></div></div><div class="res">${R.slice(1,17).map((u,i)=>`<div><i>${i+2}</i>${p(u)}${esc(nm(u))}<b>+${L[u]||0}</b></div>`).join('')}</div>`}
+  put('panel',pn);requestAnimationFrame(frame)};requestAnimationFrame(frame);
+</script>
+</body>
+</html>
