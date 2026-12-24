@@ -5,7 +5,7 @@ import * as G from './cg-games.js';
 import { SH } from './cg-all.js';
 
 export function createEngine(ui) {
-  let eng = null, players = {}, pos = {}, live = {}, sx = null, sxT = null, saveT = null, pubT = null, rankT = 0;
+  let eng = null, players = {}, pos = {}, live = {}, sx = null, sxT = null, saveT = null, pubT = null, rankT = 0, lateT = null;
   const now = () => S.now(), alive = () => Object.keys(players).filter((u) => players[u] && players[u].status === 'alive'), name = (u) => players[u]?.name || '?';
   const fresh = () => ({ settings: { rules: 15 }, phase: 'lobby', endsAt: null, challenge: null, next: null, results: null, board: {}, lastPts: null, played: 0, priv: {} });
   const save = () => { if (saveT) return; saveT = setTimeout(() => { saveT = null; S.set('hostonly/eng', eng); }, 400); };
@@ -19,7 +19,7 @@ export function createEngine(ui) {
     sx = { id: c.id, o: Object.assign({}, c.opts), seed: c.seed, us, adv: {}, startAt: c.startAt, limit: c.limit, now, name, t: () => (now() - c.startAt) / 1000, cs: null, pv: {}, lv: () => live };
     us.forEach((u) => { const q = (eng.priv[u] || {}).cg; if (q && q.seed === c.seed) sx.pv[u] = S.dec(q.v) || {}; });
     sx.priv = (u, v) => { sx.pv[u] = v; privSet(u, 'cg', { seed: c.seed, v: S.enc(v) }); };
-    sx.pub = () => { clearTimeout(sxT); sxT = setTimeout(() => { if (!sx) return; const rk = SH[sx.id].host.rank(sx); sx.cs.rank = rk.map((r) => ({ u: r.u, lab: r.lab, p: r.p, done: !!r.done, fail: !!r.fail }));
+    sx.pub = () => { if (sxT) return; sxT = setTimeout(() => { sxT = null; if (!sx || !sx.cs) return; if (Date.now() - rankT > 400) { rankT = Date.now(); ui.refresh(); } else if (!lateT) lateT = setTimeout(() => { lateT = null; ui.refresh(); }, 450); const rk = SH[sx.id].host.rank(sx); sx.cs.rank = rk.map((r) => ({ u: r.u, lab: r.lab, p: r.p, done: !!r.done, fail: !!r.fail }));
       S.set('cs', S.enc(sx.cs)); const k = { us: sx.us }; KEEP.forEach((q) => { if (sx[q] !== undefined) k[q] = sx[q]; }); eng.sxSave = S.enc(JSON.parse(JSON.stringify(k))); save(); }, SH[sx.id].pubMs || 70); };
   }
   /* the host page was refreshed in the middle of a game: carry on */
@@ -67,7 +67,7 @@ const NAMES = ['Bot Bustin', 'Bot Otipel', 'Bot Jaime', 'Bot Matt', 'Bot Valkyri
 export function createBots(E, CH) {
   const B = {}, isBot = (u) => u.startsWith('bot_'); let last = performance.now();
   S.every(100, () => { const n = performance.now(), dt = Math.min(0.5, (n - last) / 1000); last = n; const c = E.eng && E.eng.challenge, sx = E.sx; if (!c || E.eng.phase !== 'challenge' || !sx || !sx.cs || sx.t() < 0) return;
-    sx.us.filter(isBot).forEach((u) => { const b = B[u] = B[u] || { u }; if (!b.sh || b.sh.seed !== c.seed) b.sh = { seed: c.seed, next: 0, x: 40 + Math.random() * 280 }; SH[c.id].bot && SH[c.id].bot(b, sx, (m) => E.input(u, Object.assign({ k: 'cg', seed: c.seed }, m)), dt, S.now, (x) => S.set('live/' + u, Object.assign({ seed: c.seed }, x))); }); });
+    sx.us.filter(isBot).forEach((u) => { const b = B[u] = B[u] || { u }; if (!b.sh || b.sh.seed !== c.seed) b.sh = { seed: c.seed, next: 0, x: 40 + Math.random() * 280 }; SH[c.id].bot && SH[c.id].bot(b, sx, (m) => E.input(u, Object.assign({ seed: c.seed }, m, { k: 'cg' })), dt, S.now, (x) => S.set('live/' + u, Object.assign({ seed: c.seed }, x))); }); });
   return {
     async add(n) { const P = Object.values(E.players), tk = new Set(P.map((p) => p.ch)), nm = new Set(P.map((p) => p.name)), free = Object.keys(CH).filter((k) => !tk.has(k)), names = NAMES.filter((x) => !nm.has(x)); let k = 0;
       for (; k < n && free.length && names.length; k++) await S.set('players/bot_' + Math.random().toString(36).slice(2, 9), { name: names.shift(), ch: free.splice(Math.floor(Math.random() * free.length), 1)[0], status: 'alive', joinedAt: S.TS(), bot: 1 }); return k; },

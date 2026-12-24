@@ -100,7 +100,7 @@ function play(c,gm){
   /* the board takes whatever room the buttons leave, on any phone */
   const fit=()=>{const e=$('chalCtrl');if(e)$('chalStage').style.setProperty('--sw',Math.max(200,(innerHeight-e.offsetHeight-62)*360/560)+'px')};if(ro)ro.disconnect();ro=new ResizeObserver(fit);ro.observe($('chalCtrl'));ro.observe(document.documentElement);fit();
   let pubT=0,pubL='',raw=null,val={};const sh=SH[c.id];
-  const extra={me:ME,cs:()=>Object.assign({adv:{}},cs),name:nm,now:S.now,lv:()=>live,av:avOf,send:m=>S.push('inputs/'+ME,Object.assign({t:S.TS(),k:'cg',seed:c.seed},m)),
+  const extra={me:ME,cs:()=>Object.assign({adv:{}},cs),name:nm,now:S.now,lv:()=>live,av:avOf,send:m=>S.push('inputs/'+ME,Object.assign({t:S.TS(),seed:c.seed},m,{k:'cg'})),
     priv:()=>{const q=priv.cg;if(!q||q.seed!==c.seed)return{};if(q!==raw){raw=q;val=S.dec(q.v)||{}}return val},
     pub:x=>{const n=performance.now(),j=JSON.stringify(x);if(j===pubL||n-pubT<100)return;pubT=n;pubL=j;S.set('live/'+ME,Object.assign({seed:c.seed},x))}};
   chal=G.runChallenge({canvas:$('chalCv'),ctrlEl:$('chalCtrl'),msgEl:$('chalMsg'),statEl:$('chalStat'),clockEl:$('chalClk'),gameId:c.id,opts:c.opts,seed:c.seed,t0:performance.now()+(c.startAt-S.now()),mount:sh.mount,extra,avatar:avOf(ME)});
