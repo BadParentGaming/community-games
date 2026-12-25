@@ -6,12 +6,22 @@ const curve = (P, n) => { /* n evenly spaced points along a smooth line through 
 const make = (def) => { const N = [], id = {}, lines = []; Object.keys(def.J).forEach((k) => { const [x, y, t] = def.J[k]; id[k] = N.length; N.push({ x, y, t, n: [], j: k }); });
   def.S.forEach(([a, b, via, kinds]) => { const A = N[id[a]], B = N[id[b]], c = curve([[A.x, A.y], ...via, [B.x, B.y]], kinds.length); lines.push(c.Q); let p = id[a]; [...kinds].forEach((t, i) => { const [x, y] = c.o[i], star = t === 'B'; N.push({ x: Math.round(x), y: Math.round(y), t: t.toLowerCase(), n: [], star }); N[p].n.push(N.length - 1); p = N.length - 1; }); N[p].n.push(id[b]); });
   return Object.assign({}, def, { N, lines, start: id[def.start], stars: N.map((q, i) => (q.star ? i : -1)).filter((i) => i >= 0) }); };
+/* ---- The Streak Express. Five cars and an engine. The cars can be coupled in any order, so the board is put together from the order they are in right now. Space numbers belong to the cars, so when the cars move, everybody inside rides along */
+export const CARS = [['bar', 'Shad\u2019s Bar', ['b', 'i', 'b', 'r', 'e', 's']], ['sleeper', 'Sparkles\u2019 Sleeper', ['b', 'b', 'e', 'i', 'r', 'b']], ['rap', 'BST\u2019s Rap Battle', ['r', 'e', 'b', 'b', 'r', 'v']], ['diner', 'MrsRillos\u2019 Diner', ['b', 'i', 'b', 'r', 'e', 't']], ['sam', 'Sam\u2019s Torture Chamber', ['p', 'b', 'e', 'r', 'b', 'w']]];
+export const RU = 48.7, SLOTS = [[219, 545, 1], [527, 545, 1], [835, 545, 1], [835, 205, -1], [527, 205, -1], [219, 205, -1]]; /* middle of each car, and which way is forward there */
+const SPOT = [[0.72, 2.62], [2.0, 1.78], [4.0, 1.78], [2.0, 3.62], [4.0, 3.62], [5.28, 2.62]], TV = {};
+const train = (ord) => { ord = Array.isArray(ord) && ord.length === 5 ? ord.map(Number) : [0, 1, 2, 3, 4]; const k = ord.join(''); if (TV[k]) return TV[k]; const N = [{ x: 40, y: 556, t: 'g', n: [] }], at = (s, x, y) => { const [X, Y, d] = SLOTS[s]; return [Math.round(X + (x - 3) * RU * d), Math.round(Y + (y - 2.5) * RU)]; };
+  for (let c = 0; c < 5; c++) { const s = ord.indexOf(c); SPOT.forEach(([x, y], i) => { const [a, b] = at(s, x, y), z = 1 + c * 6; N.push({ x: a, y: b, t: CARS[c][2][i], n: i === 0 ? [z + 1, z + 3] : i === 1 ? [z + 2] : i === 3 ? [z + 4] : i === 5 ? [] : [z + 5], car: c }); }); }
+  const e = N.length, [ax, ay] = at(5, 1.05, 3.72), [bx, by] = at(5, 3.7, 3.72); N.push({ x: ax, y: ay, t: 'b', n: [e + 1], car: 5 }, { x: bx, y: by, t: 'k', n: [0], car: 5 }); N[0].n = [1 + ord[0] * 6]; ord.forEach((c, i) => { N[1 + c * 6 + 5].n = [i < 4 ? 1 + ord[i + 1] * 6 : e]; });
+  return TV[k] = { id: 'train' + k, name: 'The Streak Express', w: 1000, h: 720, N, lines: [], start: 0, stars: [e + 1], goal: e + 1, ord, word: 'TRAIN', shop: 'Shad\u2019s Bar' }; };
 export const BOARDS = {
-  farm: make({ id: 'farm', name: 'Baby Carrot Farm', w: 1000, h: 720, img: 'img/board_farm.webp', start: 'S',
+  train: { id: 'train', name: 'The Streak Express', vary: train },
+  farm: make({ id: 'farm', name: 'Baby Carrot Farm', word: 'FARM', shop: 'Farm shop', w: 1000, h: 720, img: 'img/board_farm.webp', start: 'S',
     J: { S: [130, 610, 'g'], A: [470, 640, 'b'], B: [880, 610, 's'], D: [890, 170, 'e'], E: [520, 110, 'b'], F: [140, 170, 's'], C: [500, 370, 'w'] },
-    /* a capital B is a +3 space where the Golden Kumquat can grow */
+    /* a capital B is a +3 space where the Golden Carrot can grow */
     S: [['S', 'A', [[300, 655]], 'biBrb'], ['A', 'B', [[680, 665]], 'beBvr'], ['A', 'C', [[440, 500]], 'rtb'], ['B', 'D', [[945, 470], [850, 380], [935, 280]], 'bpBibrB'], ['D', 'E', [[710, 80]], 'bvBri'], ['C', 'E', [[592, 240]], 'ber'], ['C', 'D', [[700, 385], [768, 262]], 'riBtb'], ['E', 'F', [[330, 72]], 'brBpb'], ['F', 'S', [[66, 390]], 'beBvbr'], ['F', 'C', [[300, 275]], 'rbiBt']] }),
 };
 /* how many steps from every space to the space `to`, following the arrows */
 const DC = {}; export const distTo = (bd, to) => { const k = bd.id + to; if (DC[k]) return DC[k]; const N = bd.N, D = N.map(() => 999), R = N.map(() => []); N.forEach((q, i) => q.n.forEach((j) => R[j].push(i))); D[to] = 0; const Q = [to]; while (Q.length) { const a = Q.shift(); R[a].forEach((b) => { if (D[b] > D[a] + 1) { D[b] = D[a] + 1; Q.push(b); } }); } return DC[k] = D; };
-export const KIND = { b: ['#2f7df0', '+3'], r: ['#e5352b', '\u22123'], i: ['#25b35a', '?'], e: ['#f2921d', '!'], t: ['#7b52c9', '$'], p: ['#20232e', 'X'], v: ['#e2469b', 'VS'], w: ['#ffffff', 'W'], s: ['#f7cf3b', 'S'], g: ['#fff3d6', 'GO'] };
+export const KIND = { b: ['#2f7df0', '+3'], r: ['#e5352b', '\u22123'], i: ['#25b35a', '?'], e: ['#f2921d', '!'], t: ['#7b52c9', '$'], p: ['#20232e', 'X'], v: ['#e2469b', 'VS'], w: ['#ffffff', 'W'], s: ['#f7cf3b', 'S'], g: ['#fff3d6', 'GO'], k: ['#ffc62a', ''] };
+export const boardFor = (cs) => { const b = BOARDS[cs.bd] || BOARDS.farm; return b.vary ? b.vary(cs.ord) : b; };

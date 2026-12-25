@@ -40,6 +40,7 @@ body[data-ph=play]{overflow:hidden}body[data-ph=play] #in{padding:max(4px,env(sa
 #chalCtrl button.big{min-height:62px;font-size:22px}#chalCtrl>button.big{flex:1 1 150px;max-width:360px}
 #chalCtrl>div[style*="display:flex"]{width:100%}
 #conn{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);background:#7a5a10;border:2px solid #ffd77a;font:700 15px "Fredoka",sans-serif;padding:6px 14px;border-radius:10px;z-index:30}
+.gi{width:1.15em;height:1.15em;vertical-align:-.22em;margin-right:.12em}
 </style>
 </head>
 <body>
@@ -81,7 +82,8 @@ let was=true;S.onConnected(c=>{$('conn').hidden=c||!joined;if(c&&!was&&joined)on
 
 /* ---------- what to show ---------- */
 const row=(u,i,r)=>`<li class="${u===ME?'y':''}"><i>${i+1}</i><span data-k="${esc((P[u]||{}).ch)}" data-s="30"></span>${esc(nm(u))}<b>${r}</b></li>`;
-const swap=(k,h,brand=true)=>{if(key===k)return false;key=k;stop();document.body.dataset.ph='';$('brand').hidden=!brand;body.innerHTML=h;fill();scrollTo(0,0);return true};
+const ico=s=>s.replace(/\u{1F955}/gu,'<img src="img/gold_carrot.webp" alt="Golden Carrots" class="gi">').replace(/\u{1FA99}/gu,'<img src="img/cult_coin.webp" alt="Cult Coins" class="gi">');
+const swap=(k,h,brand=true)=>{if(key===k)return false;key=k;stop();document.body.dataset.ph='';$('brand').hidden=!brand;body.innerHTML=ico(h);fill();scrollTo(0,0);return true};
 function lobby(msg){
   const us=Object.keys(P),B=st.board||{},ids=Object.keys(B).filter(u=>P[u]).sort((a,b)=>B[b].pts-B[a].pts||B[b].wins-B[a].wins);
   swap('lobby'+msg+JSON.stringify([us.map(u=>[P[u].name,P[u].ch]),ids.map(u=>B[u].pts)]),`<div class="me"><span data-k="${esc(P[ME].ch)}" data-s="92"></span><div><h2>You\u2019re in, ${esc(P[ME].name)}!</h2><p>${msg}</p></div></div>
@@ -90,9 +92,9 @@ function render(){
   if(!P)return;const me=P[ME];if(!me){if(joined){joined=false;sel=null;key=''}return join()}
   if(!joined){joined=true;online()}
   const c=st.challenge||{},gm=G.gameById(c.id),ph=gm?st.phase:'lobby';
-  if(ph==='prechallenge'){const tm=c.tm;if(swap('pre'+c.seed,`<p>${c.party?'Mini game, round '+c.r+' of '+c.R:'Up next'}</p><h2>${esc(gm.name)}</h2>${tm?`<p style="font:400 22px 'Lilita One',sans-serif;color:${tm[ME]?'#ffd84d':'#ff9a4a'}">You\u2019re on Team ${tm[ME]?'Kumquat':'Carrot'}</p><p>Both teams play the same game. The team that places better gets 6 extra Carrots each.</p>`:''}<p style="font-size:17px;color:var(--ink)">${esc(gm.rules)}</p><p><b>Starting soon. Get ready!</b></p>`))buzz(100,()=>G.tone(520,.1,'triangle',.05,1.3));return}
+  if(ph==='prechallenge'){const tm=c.tm;if(swap('pre'+c.seed,`<p>${c.party?'Mini game, round '+c.r+' of '+c.R:'Up next'}</p><h2>${esc(gm.name)}</h2>${tm?`<p style="font:400 22px 'Lilita One',sans-serif;color:${tm[ME]?'#ffd84d':'#ff9a4a'}">You\u2019re on Team ${tm[ME]?'Kumquat':'Carrot'}</p><p>Both teams play the same game. The team that places better gets 6 extra Cult Coins each.</p>`:''}<p style="font-size:17px;color:var(--ink)">${esc(gm.rules+((gm.more||{})[(c.opts||{}).board]||''))}</p><p><b>Starting soon. Get ready!</b></p>`))buzz(100,()=>G.tone(520,.1,'triangle',.05,1.3));return}
   if(ph==='challenge'){if(!cs.us)return;if(!cs.us.includes(ME))return lobby(esc(gm.name)+' is being played right now. You\u2019ll be in the next game.');return play(c,gm)}
-  if(ph==='results'&&c.party){const R=(st.results||[]).filter(u=>P[u]),i=R.indexOf(ME),L=st.last||{},v=L[ME]||0;if(swap('res'+c.seed,`<p>${esc(gm.name)}</p><div class="place">${i<0?'Results':i?'You placed '+(i+1)+' of '+R.length:'You won!'}</div>${i<0?'':`<p style="font-size:20px;color:#ffb070">\u{1F955} ${v<0?'\u2212'+-v:'+'+v} Carrots</p>`}<ol class="res">${R.map((u,k)=>row(u,k,'\u{1F955} '+((L[u]||0)<0?'\u2212'+-L[u]:'+'+(L[u]||0)))).join('')}</ol><p>Back to the board in a moment.</p>`)&&i===0)buzz([60,40,60,40,300],G.SFX.win);return}
+  if(ph==='results'&&c.party){const R=(st.results||[]).filter(u=>P[u]),i=R.indexOf(ME),L=st.last||{},v=L[ME]||0;if(swap('res'+c.seed,`<p>${esc(gm.name)}</p><div class="place">${i<0?'Results':i?'You placed '+(i+1)+' of '+R.length:'You won!'}</div>${i<0?'':`<p style="font-size:20px;color:#ffb070">\u{1FA99} ${v<0?'\u2212'+-v:'+'+v} Cult Coins</p>`}<ol class="res">${R.map((u,k)=>row(u,k,'\u{1FA99} '+((L[u]||0)<0?'\u2212'+-L[u]:'+'+(L[u]||0)))).join('')}</ol><p>Back to the board in a moment.</p>`)&&i===0)buzz([60,40,60,40,300],G.SFX.win);return}
   if(ph==='results'){const R=(st.results||[]).filter(u=>P[u]),i=R.indexOf(ME),L=st.last||{},b=(st.board||{})[ME]||{pts:0};
     if(swap('res'+c.seed,`<p>${esc(gm.name)}</p><div class="place">${i<0?'Results':i?'You placed '+(i+1)+' of '+R.length:'You won!'}</div>${i<0?'':`<p>+${L[ME]||0} point${L[ME]===1?'':'s'} this game, <b>${b.pts}</b> in total</p>`}<ol class="res">${R.map((u,k)=>row(u,k,'+'+(L[u]||0))).join('')}</ol><p>The host is picking the next game.</p>`)&&i===0)buzz([60,40,60,40,300],G.SFX.win);return}
   lobby('Hang tight. The host is picking a game.')}
@@ -102,7 +104,7 @@ function play(c,gm){
   /* the board takes whatever room the buttons leave, on any phone */
   const fit=()=>{const e=$('chalCtrl');if(e)$('chalStage').style.setProperty('--sw',Math.max(200,(innerHeight-e.offsetHeight-62)*360/560)+'px')};if(ro)ro.disconnect();ro=new ResizeObserver(fit);ro.observe($('chalCtrl'));ro.observe(document.documentElement);fit();
   let pubT=0,pubL='',raw=null,val={};const sh=SH[c.id];painted(c.party);const rep=s=>S.set('live/'+ME,Object.assign({},s,{seed:c.seed}));
-  const extra={me:ME,cs:()=>Object.assign({adv:{}},cs),name:nm,now:S.now,lv:()=>live,av:avOf,send:m=>S.push('inputs/'+ME,Object.assign({t:S.TS(),seed:c.seed},m,{k:'cg'})),
+  const extra={me:ME,ico:x=>ico(esc(x)),cs:()=>Object.assign({adv:{}},cs),name:nm,now:S.now,lv:()=>live,av:avOf,send:m=>S.push('inputs/'+ME,Object.assign({t:S.TS(),seed:c.seed},m,{k:'cg'})),
     priv:()=>{const q=priv.cg;if(!q||q.seed!==c.seed)return{};if(q!==raw){raw=q;val=S.dec(q.v)||{}}return val},
     pub:x=>{const n=performance.now(),j=JSON.stringify(x);if(j===pubL||n-pubT<100)return;pubT=n;pubL=j;S.set('live/'+ME,Object.assign({seed:c.seed},x))}};
   chal=G.runChallenge({canvas:$('chalCv'),ctrlEl:$('chalCtrl'),msgEl:$('chalMsg'),statEl:$('chalStat'),clockEl:$('chalClk'),gameId:c.id,opts:c.opts,seed:c.seed,t0:performance.now()+(c.startAt-S.now()),mount:sh.mount,extra,avatar:avOf(ME),...(sh.solo?{onReport:rep,onEnd:s=>rep(Object.assign({},s,{ended:1}))}:{})});

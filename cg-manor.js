@@ -4,7 +4,7 @@ import { L, F, OL, T, man } from './cg-bowling-derby.js';
 import { sparkles, sparkReady } from './cg-sparkles.js';
 
 /* ROOM NAMES: change them here and everything else follows. Left to right, top to bottom. */
-export const ROOMS = ['Stream Room', 'Shad\u2019s Bar', 'Ferb\u2019s Garage', 'Kumquat Kitchen', 'Wheel of Doom', 'Bathroom', 'Chickie\u2019s Craft Room', 'Dookee Lounge', 'Sparkles\u2019 Stable'];
+export const ROOMS = ['Stream Room', 'Shad\u2019s Bar', 'Ferb\u2019s Garage', 'Kumquat Kitchen', 'Wheel of Doom', 'Bathroom', 'Chickie\u2019s Craft Room', 'Dookie Lounge', 'Sparkles\u2019 Stable'];
 export const COLS = 21, ROWS = 18; const CX = [[0, 6], [8, 5], [15, 6]], CY = [[0, 5], [7, 4], [13, 5]];
 export const rect = (p) => [CX[p % 3][0], CY[Math.floor(p / 3)][0], CX[p % 3][1], CY[Math.floor(p / 3)][1]];
 /* doors: the hallway square outside, and which way you walk in */

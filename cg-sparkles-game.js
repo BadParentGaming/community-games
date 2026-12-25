@@ -1,6 +1,6 @@
 // BAD PARENT GAMING community games: Corrupt Sparkles. Two secret teams and one unicorn.
 // The Protectors want her clean and happy, the Corrupters want her muddy and mean. Nobody knows who is on which side.
-import { panel } from './cg-paint.js';
+import { panel, clouds } from './cg-paint.js';
 import { W, H, clamp, SFX, mkRng, rrect, local } from './cg-games.js';
 import { L, OL, put, lerp, T, F7, man, pop, say, confetti, drawConf, backdrop } from './cg-bowling-derby.js';
 import { sparkles, sparkReady } from './cg-sparkles.js';
@@ -139,7 +139,7 @@ export function install(SH) {
       } };
     },
     watch() { const V = {}; sparkReady(); return (g, vw, vh, api, t, dt) => { const cs = api.cs(); if (!cs.us || !cs.sp) return; g.fillStyle = '#4c9c3c'; g.fillRect(0, 0, vw, vh); { const q = g.createRadialGradient(vw / 2, vh / 2, vh * 0.2, vw / 2, vh / 2, vw * 0.7); q.addColorStop(0, 'rgba(160,230,110,.35)'); q.addColorStop(1, 'rgba(10,50,20,.6)'); g.fillStyle = q; g.fillRect(0, 0, vw, vh); }
-      const w = vw * 0.79, s = Math.min(w / WW, vh * 0.655 / WH), x = vw * 0.012 + (w - WW * s) / 2, y = vh * 0.112; g.save(); g.translate(x, y); g.fillStyle = OL; rrect(g, -6, -6, WW * s + 12, WH * s + 12, 16); g.fill(); rrect(g, 0, 0, WW * s, WH * s, 11); g.clip(); g.scale(s, s); world(g, api, cs, t, dt, { V, fz: 17 }); g.restore();
+      clouds(g, vw, vh, 0.26); const w = vw * 0.79, s = Math.min(w / WW, vh * 0.655 / WH), x = vw * 0.012 + (w - WW * s) / 2, y = vh * 0.112; g.save(); g.translate(x, y); g.fillStyle = OL; rrect(g, -6, -6, WW * s + 12, WH * s + 12, 16); g.fill(); rrect(g, 0, 0, WW * s, WH * s, 11); g.clip(); g.scale(s, s); world(g, api, cs, t, dt, { V, fz: 17 }); g.restore();
       const now = api.now(); if (t < 0) { T(g, 'Trust nobody!', x + WW * s / 2, vh * 0.4, vh * 0.1, '#ff9ad5', 'center', vh * 0.018); T(g, 'Everyone just got their secret team', x + WW * s / 2, vh * 0.49, vh * 0.042, '#fff', 'center', vh * 0.009); } feed(g, cs, x + WW * s / 2, y + WH * s - vh * 0.03, vh * 0.033, now, 3); meter(g, vw * 0.225, vh * 0.815, vw * 0.55, vh * 0.135, cs.m, t);
       if (cs.ph === 'show') reveal(g, api, cs, x + WW * s * 0.06, y + vh * 0.01, WW * s * 0.88, WH * s - vh * 0.02, t, V); }; },
     bot(b, sx, send, dt, now, pt) {

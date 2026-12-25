@@ -1,4 +1,4 @@
-// BAD PARENT GAMING community games: BPG Clue. Someone stole the Golden Kumquat: who, with what, and where?
+// BAD PARENT GAMING community games: BPG Clue. Someone stole the Golden Carrot: who, with what, and where?
 // Played like the real thing: roll the dice, walk the halls, and you can only ask about the room you are standing in.
 // Cards are secret, so each player's hand and answers go only to that player's own phone.
 import { panel, cover, scene } from './cg-paint.js';
