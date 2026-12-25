@@ -2,6 +2,7 @@
 // Everyone plays at the same time, each with their own avatar, and the stream shows everyone side by side.
 import { panel, txt, cached, puffs, glow, pic, cover } from './cg-paint.js';
 import { W, H, clamp, SFX, mkRng, rrect, drawAvFor, local } from './cg-games.js';
+import { acts, act } from './cg-acts.js';
 
 export const L = '"Lilita One",sans-serif', F = '"Fredoka",sans-serif', OL = '#22180f', TAU = 6.2832;
 export const put = (o, k, v) => Object.assign({}, o || {}, { [k]: v });
@@ -81,16 +82,18 @@ const BC = [['#ff9a4a', '#8a2a08'], ['#7ab8ff', '#123a8a'], ['#8af0a0', '#0f6a34
 const hsh = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
 /* st: {sim, mask, x, held, walk, mood} */
 const drawLane = (g, st, av, col, t) => {
-  backdrop(g, 'lane', laneBG); const S = st.sim, bx = S ? S.ball.x : st.x, it = [];
+  backdrop(g, 'lane', laneBG); const A = acts(av), AHt = 168; if (A) col = NAVY; const S = st.sim, bx = S ? S.ball.x : st.x, it = [];
   if (S) S.pins.forEach((p) => { if (p.gone) return; const [x, y, s] = pr(p.x, p.z); it.push({ z: p.z, f: () => { const h = 15 * s; if (!p.d) { g.fillStyle = 'rgba(60,25,0,.3)'; g.beginPath(); g.ellipse(x, y, h * 0.17, h * 0.05, 0, 0, 7); g.fill(); } pinArt(g, x, y - (p.d ? Math.max(0, Math.sin(Math.min(3.1, p.ft * 6))) * 7 * Math.min(1, Math.hypot(p.vx, p.vz) / 80) : 0), h, p.a, p.vx >= 0 ? 1 : -1); } }); });
   else PINS.forEach((p, i) => { if (!(st.mask & (1 << i))) return; const [x, y, s] = pr(p[0], p[1]); it.push({ z: p[1], f: () => { g.fillStyle = 'rgba(60,25,0,.3)'; g.beginPath(); g.ellipse(x, y, 7.5, 2.4, 0, 0, 7); g.fill(); pinArt(g, x, y, 15 * s, 0, 1); } }); });
-  if (S && S.ball.on) { const [x, y, s] = pr(S.ball.x, S.ball.z); it.push({ z: S.ball.z, f: () => bowlBall(g, x, y + (S.ball.gut ? 3 : 0), BR * s * 1.12, S.ball.r, col) }); }
+  if (S && S.ball.on && !(A && S.t < 0.07)) { const [x, y, s] = pr(S.ball.x, S.ball.z); it.push({ z: S.ball.z, f: () => bowlBall(g, x, y + (S.ball.gut ? 3 : 0), BR * s * 1.12 * (A ? Math.min(1, 0.66 + S.t * 1.6) : 1), S.ball.r, col) }); }
   it.sort((a, b) => b.z - a.z).forEach((q) => q.f());
   /* sweep of light on a strike */ if (st.flash > 0) { glow(g, 180, 170, 170, '255,220,120', st.flash * 0.7); }
   const [mx] = pr(bx, 0), step = S ? Math.min(1, S.t * 2.4) : 0; const px = clamp((S ? st.px : mx) - 52, 34, 300);
+  if (A && !st.mood) { if (!S) act(g, av, mx - A.hb[0] * AHt, 534, AHt, 'bhold'); else act(g, av, st.px - A.rb[0] * AHt, 528, AHt, S.t < 0.07 ? 'broll' : S.t < 1 ? 'broll2' : 'kset'); return; }
   man(g, av, px, 548 - step * 16, 128, { pose: st.mood || (S ? (S.t < 0.35 ? 'jump' : 'neutral') : 'neutral'), pf: false });
   if (!S) { const [x, y, s] = pr(st.x, 0); bowlBall(g, x, y + 12, BR * s * 1.12, t * 0.5, col); }
 };
+const NAVY = ['#7d869c', '#1b2030'];
 const nF = (o) => clamp(Math.round(Number(o.frames)) || 5, 1, 10);
 const throwOf = (u) => BC[hsh(String(u)) % BC.length];
 
@@ -117,7 +120,7 @@ const drawPark = (g, st, av, t) => {
   backdrop(g, 'park', parkBG); const h = st.hit, wd = st.wind || 0; g.save(); g.translate(184, 284); g.rotate(-wd * 0.16); man(g, pitcher(), 0, 0, 62, { pose: null, shadow: false }); g.restore();
   if (h && h.k !== 'miss') { const u = Math.min(1, h.t / (h.k === 'hr' ? 2.0 : 1.5)), R = h.D ? h.D / 470 : 0.5, a = h.sp / 57.3, ex = 180 + Math.sin(a) * 250 * R, gy = 470 - 290 * Math.pow(u, 0.62) * Math.min(1, R * 1.12), x = lerp(180 + (st.p ? st.p.x : 0), ex, u), arc = Math.sin(u * 3.1416) * (h.k === 'gr' ? 14 : h.k === 'hr' ? 165 : 120), rad = lerp(13, 3, Math.pow(u, 0.5)); if (h.k !== 'hr' || u < 0.86) { g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x, gy + 3, rad, rad * 0.4, 0, 0, 7); g.fill(); } if (u < 1 || h.k !== 'hr') { for (let i = 1; i < 7; i++) { const v = Math.max(0, u - i * 0.018), yy = 470 - 290 * Math.pow(v, 0.62) * Math.min(1, R * 1.12) - Math.sin(v * 3.1416) * (h.k === 'gr' ? 14 : h.k === 'hr' ? 165 : 120); g.fillStyle = `rgba(255,255,255,${0.3 - i * 0.04})`; g.beginPath(); g.arc(lerp(180 + (st.p ? st.p.x : 0), ex, v), yy, rad * 0.8, 0, 7); g.fill(); } baseball(g, x, gy - arc, rad, t * 20); } else puffs(g, ex, 176, 10 + (h.t - 2) * 30, Math.max(0, 0.7 - (h.t - 2)), '255,240,200'); if (h.k !== 'foul') T(g, Math.round(h.D * u) + ' ft', 180, 236, 26, h.k === 'hr' ? '#ffe14a' : '#fff', 'center', 6); }
   else if (st.p && st.u > 0 && st.u < 1.16) { const b = ballAt(st.p, st.u); g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(b.x, lerp(290, 512, Math.min(1, st.u) ** 3), b.r, b.r * 0.35, 0, 0, 7); g.fill(); baseball(g, b.x, b.y, b.r, t * 14); }
-  const sw = st.sw == null ? -1 : st.sw, k = sw < 0 ? 0 : Math.min(1, sw / 0.16), bx = 74, by = 556; man(g, av, bx, by, 196, { pose: st.mood || 'neutral', pf: false }); const A = sw < 0 ? -0.35 + Math.sin(t * 3) * 0.05 : lerp(-0.35, 2.15, 1 - Math.pow(1 - k, 2)); bat(g, bx + 44, by - 74, A, 1.25); g.fillStyle = 'rgba(0,0,0,0)'; if (sw >= 0 && sw < 0.22) { g.strokeStyle = `rgba(255,255,255,${0.55 - sw * 2.4})`; g.lineWidth = 16; g.beginPath(); g.arc(bx + 44, by - 74, 84, -1.9, -1.9 + 2.4 * k); g.stroke(); }
+  const sw = st.sw == null ? -1 : st.sw, k = sw < 0 ? 0 : Math.min(1, sw / 0.16), bx = 74, by = 556; const own = !st.mood && act(g, av, bx + (sw >= 0.13 ? 40 : 10), by, 196, sw < 0 ? 'bat1' : sw < 0.13 ? 'bat2' : 'bat3', { rot: sw < 0 ? Math.sin(t * 3) * 0.012 : 0 }); if (!own) man(g, av, bx, by, 196, { pose: st.mood || 'neutral', pf: false }); const A = sw < 0 ? -0.35 + Math.sin(t * 3) * 0.05 : lerp(-0.35, 2.15, 1 - Math.pow(1 - k, 2)); if (!own && !(st.mood && acts(av))) bat(g, bx + 44, by - 74, A, 1.25); g.fillStyle = 'rgba(0,0,0,0)'; if (sw >= 0 && sw < 0.22 && !acts(av)) { g.strokeStyle = `rgba(255,255,255,${0.55 - sw * 2.4})`; g.lineWidth = 16; g.beginPath(); g.arc(bx + 44, by - 74, 84, -1.9, -1.9 + 2.4 * k); g.stroke(); }
 };
 
 export function install(SH) {
