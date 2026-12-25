@@ -57,7 +57,7 @@ import {CH} from './cg-cast.js';
 import * as G from './cg-games.js';
 import {createEngine,createBots} from './cg-engine.js';
 const {esc,fmt}=S,$=id=>document.getElementById(id);await S.init('host');
-const ICON={'bowling':'🎳','home-run-derby':'⚾','free-throws':'🏀','field-goal':'🏈','track-meet':'🏃','guess-who':'🕵️','cornered':'🧩','bpg-clue':'🔎','bpg-risk':'🌍','corrupt-sparkles':'🦄'};
+const ICON={'bad-parent-party':'🎉','bowling':'🎳','home-run-derby':'⚾','free-throws':'🏀','field-goal':'🏈','track-meet':'🏃','guess-who':'🕵️','cornered':'🧩','bpg-clue':'🔎','bpg-risk':'🌍','corrupt-sparkles':'🦄'};
 let E=null,sayT=0;const say=m=>{$('say').textContent=m||'';clearTimeout(sayT);sayT=setTimeout(()=>{$('say').textContent=''},7000)};
 const PC={};const pic=k=>{const c=document.createElement('canvas');c.width=c.height=60;const ch=CH[k];if(!ch)return c;const d=()=>{const s=Math.min(54/ch.w,54/ch.h);c.getContext('2d').drawImage(ch.img,0,0,ch.w,ch.h,30-ch.w*s/2,58-ch.h*s,ch.w*s,ch.h*s)};ch.img.complete?d():ch.img.addEventListener('load',d);return c};
 if(!S.SV.uid){$('login').hidden=false;const go=async()=>{$('lerr').textContent='';try{await S.hostLogin($('em').value,$('pw').value);location.reload()}catch(e){$('lerr').textContent='Sign-in failed. Check the email and password.'}};$('go').onclick=go;$('pw').onkeydown=e=>{if(e.key==='Enter')go()}}
@@ -74,7 +74,7 @@ async function start(){
   $('setPass').onclick=()=>{const v=$('passIn').value.trim().toUpperCase();if(!v){$('passIn').value=code;return}setCode(v);say('Join code saved: '+v)};
   $('newPass').onclick=()=>{if(confirm('Make a new join code? The old one stops working for anyone who has not joined yet.')){setCode(mk());say('New join code made.')}};
   $('botAdd').onclick=async()=>{const n=await B.add(Math.max(1,Math.min(14,Number($('botN').value)||4)));say(n+' bot'+(n===1?'':'s')+' joined.')};$('botDel').onclick=()=>{B.removeAll();say('Bots removed.')};
-  $('bNext').onclick=()=>E.next();$('bAdd').onclick=()=>E.addTime(30);
+  $('bNext').onclick=()=>{if(E.inParty()&&E.eng.phase==='challenge'&&!E.eng.challenge.party&&!confirm('End the whole party now? The standings right now become the final result.'))return;E.next()};$('bAdd').onclick=()=>E.addTime(30);
   $('bLobby').onclick=()=>{if(['prechallenge','challenge'].includes(E.eng.phase)&&!confirm('Stop this game and go back to the lobby? It will not score.'))return;E.toLobby()};
   $('lbReset').onclick=()=>{if(confirm('Reset everyone\'s points to zero?'))E.resetBoard()};$('reset').onclick=async()=>{if(confirm('Start a new night? Every player and score is removed.')){await E.reset();say('Ready for a new night.')}};
   $('sBuy').value=E.eng.settings.rules;$('sBuy').onchange=()=>{const v=Math.max(3,Math.min(90,Number($('sBuy').value)||15));$('sBuy').value=v;E.setRules(v)};
@@ -89,14 +89,14 @@ async function start(){
 const clock=()=>{const e=E.eng,l=e.endsAt?(e.endsAt-S.now())/1000:0;$('clk').textContent=l>0?fmt(l):''};
 let pKey='';
 function render(){
-  const e=E&&E.eng,P=E.players;if(!e||!$('games').children.length)return;const g=e.challenge&&G.gameById(e.challenge.id),nx=e.next&&G.gameById(e.next.id),n=nx?nx.name:'a game';
-  $('ph').textContent={lobby:'Lobby',prechallenge:'Reading the rules: ',challenge:'Playing: ',results:'Results: '}[e.phase]+(g&&e.phase!=='lobby'?g.name:'');
-  $('bNext').textContent=e.phase==='prechallenge'?'Start now':e.phase==='challenge'?'Finish game':'Start '+n;$('bAdd').disabled=!e.endsAt;$('bLobby').disabled=e.phase==='lobby';clock();
+  const e=E&&E.eng,P=E.players;if(!e||!$('games').children.length)return;const pt=E.inParty(),mini=pt&&e.challenge.party,g=e.challenge&&G.gameById(e.challenge.id),nx=e.next&&G.gameById(e.next.id),n=nx?nx.name:'a game';
+  $('ph').textContent={lobby:'Lobby',prechallenge:'Reading the rules: ',challenge:'Playing: ',results:'Results: '}[e.phase]+(g&&e.phase!=='lobby'?(mini?'Party round '+e.challenge.r+' of '+e.challenge.R+': ':'')+g.name:'');
+  $('bNext').textContent=e.phase==='prechallenge'?'Start now':e.phase==='challenge'?(pt&&!mini?'End the party now':mini?'Finish mini game':'Finish game'):e.phase==='results'&&mini?'Back to the board':'Start '+n;$('bAdd').disabled=!e.endsAt;$('bLobby').disabled=e.phase==='lobby';clock();
   $('games').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',nx&&b.dataset.g===nx.id));
   const Bd=e.board,us=Object.keys(P).sort((a,b)=>(P[a].joinedAt||0)-(P[b].joinedAt||0)),k=JSON.stringify(us.map(u=>[u,P[u].name,P[u].ch,(E.pos[u]||{}).off]));$('pc').textContent=us.length+' joined';
   if(k!==pKey){pKey=k;const tb=$('ptab');tb.innerHTML=us.length?'':'<tr><td class="note">Nobody yet. Share the link and code below.</td></tr>';us.forEach(u=>{const tr=document.createElement('tr');tr.innerHTML=`<td style="width:42px"></td><td><b>${esc(P[u].name)}</b>${P[u].bot?' <span class="tag">bot</span>':''}${(E.pos[u]||{}).off?' <span class="tag r">Offline</span>':''}</td><td style="text-align:right"></td>`;tr.children[0].append(pic(P[u].ch));const b=document.createElement('button');b.className='s';b.textContent='Remove';b.onclick=()=>{if(confirm('Remove '+P[u].name+'?'))E.kick(u)};tr.children[2].append(b);tb.append(tr)})}
   const ids=Object.keys(Bd).filter(u=>P[u]).sort((a,b)=>Bd[b].pts-Bd[a].pts||Bd[b].wins-Bd[a].wins);$('lbN').textContent=e.played?e.played+' game'+(e.played>1?'s':'')+' played':'';
-  $('lb').innerHTML=ids.map((u,i)=>`<tr><td style="width:28px"><b>${i+1}</b></td><td>${esc(E.name(u))}</td><td><b>${Bd[u].pts}</b> pts${e.phase==='results'&&(e.lastPts||{})[u]?` <span class="tag">+${e.lastPts[u]}</span>`:''}</td><td class="note">${Bd[u].wins} win${Bd[u].wins===1?'':'s'}</td></tr>`).join('')||'<tr><td class="note">No games played yet.</td></tr>';
+  $('lb').innerHTML=ids.map((u,i)=>`<tr><td style="width:28px"><b>${i+1}</b></td><td>${esc(E.name(u))}</td><td><b>${Bd[u].pts}</b> pts${e.phase==='results'&&!mini&&(e.lastPts||{})[u]?` <span class="tag">+${e.lastPts[u]}</span>`:''}</td><td class="note">${Bd[u].wins} win${Bd[u].wins===1?'':'s'}</td></tr>`).join('')||'<tr><td class="note">No games played yet.</td></tr>';
   if(g&&(e.phase==='challenge'||e.phase==='results')){$('chH').textContent=(e.phase==='results'?'Final order: ':'Standings: ')+g.name;$('chLive').innerHTML=E.rank().map((r,i)=>`<div class="row" style="margin:3px 0"><b style="width:22px">${i+1}</b><span style="width:140px">${esc(E.name(r.u))}</span><div class="bar"><i style="width:${Math.round(Math.min(1,r.done?1:r.p||0)*100)}%"></i></div><span class="note" style="width:150px;text-align:right">${esc(r.lab||'')}</span></div>`).join('')}
   else{$('chH').textContent='Standings';$('chLive').innerHTML='<p class="note" style="margin:0">Live scores show here while a game is on.</p>'}
 }

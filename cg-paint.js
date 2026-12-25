@@ -4,10 +4,9 @@ const IM={};
 const img=n=>{let i=IM[n];if(!i){i=IM[n]=new Image();i.decoding='async';i.src='img/sc_'+n+'.webp'}return i.complete&&i.naturalWidth?i:null};
 export const preload=(...n)=>n.forEach(img);
 /* full-width backdrop. y shifts it down; tall ones are 360 wide like the rest */
-/* the game room: deep purple with faint controller shapes. Painted once per size and reused */
-const RM={};const room=(vw,vh)=>{const k=Math.round(vw)+'x'+Math.round(vh);if(RM[k])return RM[k];const s=vw<700?2:1,c=document.createElement('canvas');c.width=vw*s;c.height=vh*s;const q=c.getContext('2d');q.scale(s,s);const z=q.createRadialGradient(vw/2,-vh*.1,0,vw/2,vh*.3,Math.max(vw,vh)*.95);z.addColorStop(0,'#5a2cb8');z.addColorStop(.45,'#2c165c');z.addColorStop(1,'#120925');q.fillStyle=z;q.fillRect(0,0,vw,vh);
-  const u=Math.min(vw,vh)*.12;q.lineWidth=u*.07;q.lineJoin=q.lineCap='round';for(let r=0,y=u*.6;y<vh+u;r++,y+=u*1.45)for(let i=0,x=(r%2?u*.4:u*1.2);x<vw+u;i++,x+=u*1.6){q.save();q.translate(x,y);q.rotate(((r*7+i*13)%9-4)*.12);q.strokeStyle='rgba(211,178,255,.09)';q.beginPath();const n=(r*3+i*5)%4,a=u*.3;if(n===0)q.arc(0,0,a,0,7);else if(n===1){q.moveTo(-a,-a);q.lineTo(a,a);q.moveTo(a,-a);q.lineTo(-a,a)}else if(n===2)q.rect(-a,-a,a*2,a*2);else{q.moveTo(0,-a*1.1);q.lineTo(a*1.1,a*.8);q.lineTo(-a*1.1,a*.8);q.closePath()}q.stroke();q.restore()}return RM[k]=c};
-export const scene=g=>{g.drawImage(room(360,560),0,0,360,560);return true};
+/* party mini games keep their own painted backdrops, everything else sits in the game room */
+let IS=false;export const painted=v=>{IS=!!v};
+const oScene=(g,n,y=0,c='#2f7d8a')=>{const i=img(n);if(!i){g.fillStyle=c;g.fillRect(0,0,360,560);return false}g.drawImage(i,0,y,360,360*i.naturalHeight/i.naturalWidth);return true};
 export const tileScene=(g,n,y,c)=>{const i=img(n);if(!i){g.fillStyle=c||'#1c85ae';g.fillRect(0,0,360,560);return}y=((y%560)+560)%560;g.drawImage(i,0,y-560,360,560.6);g.drawImage(i,0,y,360,560.6)};
 export const has=()=>!!img('props');
 export const spr=(g,k,x,y,s=1,o)=>{const i=img('props'),a=A[k];if(!i||!a)return false;const q=s/a[6];if(o){g.save();g.translate(x,y);if(o.a!=null)g.globalAlpha*=o.a;if(o.rot)g.rotate(o.rot);if(o.flip)g.scale(-1,1);if(o.sx||o.sy)g.scale(o.sx||1,o.sy||1);g.drawImage(i,a[0],a[1],a[2],a[3],-a[4]*s,-a[5]*s,a[2]*q,a[3]*q);g.restore()}else g.drawImage(i,a[0],a[1],a[2],a[3],x-a[4]*s,y-a[5]*s,a[2]*q,a[3]*q);return true};
@@ -18,6 +17,10 @@ const rnd=s=>()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296};
 /* small pictures are painted once at 3x and reused */
 let CA=new Map();
 export const cached=(g,key,w,h,pad,x,y,f)=>{let c=CA.get(key);if(!c){if(CA.size>260)CA=new Map();c=document.createElement('canvas');const K=3;c.width=Math.ceil((w+pad*2)*K);c.height=Math.ceil((h+pad*2)*K);const q=c.getContext('2d');q.scale(K,K);q.translate(pad,pad);f(q);CA.set(key,c)}g.drawImage(c,x-pad,y-pad,w+pad*2,h+pad*2);return c};
+/* the game room: deep purple with faint controller shapes. Painted once per size and reused */
+const RM={};const room=(vw,vh)=>{const k=Math.round(vw)+'x'+Math.round(vh);if(RM[k])return RM[k];const s=vw<700?2:1,c=document.createElement('canvas');c.width=vw*s;c.height=vh*s;const q=c.getContext('2d');q.scale(s,s);const z=q.createRadialGradient(vw/2,-vh*.1,0,vw/2,vh*.3,Math.max(vw,vh)*.95);z.addColorStop(0,'#5a2cb8');z.addColorStop(.45,'#2c165c');z.addColorStop(1,'#120925');q.fillStyle=z;q.fillRect(0,0,vw,vh);
+  const u=Math.min(vw,vh)*.12;q.lineWidth=u*.07;q.lineJoin=q.lineCap='round';for(let r=0,y=u*.6;y<vh+u;r++,y+=u*1.45)for(let i=0,x=(r%2?u*.4:u*1.2);x<vw+u;i++,x+=u*1.6){q.save();q.translate(x,y);q.rotate(((r*7+i*13)%9-4)*.12);q.strokeStyle='rgba(211,178,255,.09)';q.beginPath();const n=(r*3+i*5)%4,a=u*.3;if(n===0)q.arc(0,0,a,0,7);else if(n===1){q.moveTo(-a,-a);q.lineTo(a,a);q.moveTo(a,-a);q.lineTo(-a,a)}else if(n===2)q.rect(-a,-a,a*2,a*2);else{q.moveTo(0,-a*1.1);q.lineTo(a*1.1,a*.8);q.lineTo(-a*1.1,a*.8);q.closePath()}q.stroke();q.restore()}return RM[k]=c};
+export const scene=(g,...a)=>{if(IS)return oScene(g,...a);g.drawImage(room(360,560),0,0,360,560);return true};
 /* score bar: near-black purple with the logo's teal to lavender edge */
 export const panel=(g,x,y,w,h,r=10,k='')=>{w=Math.round(w);h=Math.round(h);if(w<4||h<4)return;cached(g,'p'+w+'_'+h+'_'+r+k,w,h,7,x,y,q=>{
   q.save();q.shadowColor='rgba(0,0,0,.45)';q.shadowBlur=12;q.shadowOffsetY=6;RR(q,0,0,w,h,r);q.fillStyle='#0f0820';q.fill();q.restore();RR(q,0,0,w,h,r);q.fillStyle=G(q,0,0,0,h,'#2a1852','#1a0f36','#0f0820');q.fill();
@@ -54,4 +57,5 @@ let mpi=null;
 export const mprop=(g,k,x,y,s=1,o)=>{if(!mpi){mpi=new Image();mpi.src='img/map_props.webp'}const p=PROPS[k];if(!p||!mpi.complete||!mpi.naturalWidth)return false;if(o){g.save();if(o.a!=null)g.globalAlpha*=o.a;if(o.flip){g.translate(x,0);g.scale(-1,1);g.translate(-x,0)}}g.drawImage(mpi,p[0],p[1],p[2],p[3],x-p[4]*s,y-p[5]*s,p[2]/p[6]*s,p[3]/p[6]*s);if(o)g.restore();return true};
 export const pic=n=>img(n);
 /* the game room at any size */
-export const cover=(g,n,vw,vh)=>g.drawImage(room(vw,vh),0,0,vw,vh);
+export const cover=(g,n,vw,vh,...a)=>IS&&n!=="room"?oCover(g,n,vw,vh,...a):g.drawImage(room(vw,vh),0,0,vw,vh);
+const oCover=(g,n,vw,vh,c='#22403a')=>{const i=img(n);if(!i){g.fillStyle=c;g.fillRect(0,0,vw,vh);return}const w=vh*i.naturalWidth/i.naturalHeight;for(let k=0,x=0;x<vw;k++,x+=w){g.save();if(k%2){g.translate(x+w,0);g.scale(-1,1);g.drawImage(i,0,0,w+.6,vh)}else g.drawImage(i,x,0,w+.6,vh);g.restore()}};
