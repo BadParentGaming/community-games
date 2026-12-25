@@ -34,6 +34,7 @@ export function createEngine(ui) {
   function startGame() { const us = alive(), gm = G.gameById(eng.challenge.id); if (!us.length || (gm.max && us.length > gm.max)) { ui.say(us.length ? gm.name + ' works with up to ' + gm.max + ' players, and you have ' + us.length + '.' : 'Nobody is here to play.'); return toLobby(); } const c = eng.challenge; c.startAt = now() + 5000; makeSx(c, us); SH[c.id].host.init(sx); sx.pub(); setPhase('challenge', c.startAt + c.limit * 1000 + 2500); }
   const rank = () => { const c = eng.challenge; return sx && c && sx.id === c.id ? SH[c.id].host.rank(sx) : (eng.results || []).map((u) => ({ u, lab: '' })); };
   function endGame() {
+    if (sx && eng.challenge && sx.id === eng.challenge.id && SH[sx.id].host.end) SH[sx.id].host.end(sx);
     const rk = rank().filter((r) => players[r.u]), n = rk.length; eng.results = rk.map((r) => r.u); eng.lastPts = {}; eng.played++;
     /* last place gets 1 point, each place above gets one more, and the winner gets a bonus point */
     rk.forEach((r, i) => { const p = n - i + (i === 0 && n > 1 ? 1 : 0), b = eng.board[r.u] || (eng.board[r.u] = { pts: 0, wins: 0, games: 0 }); b.pts += p; b.games++; if (!i) b.wins++; eng.lastPts[r.u] = p; });

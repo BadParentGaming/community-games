@@ -53,7 +53,7 @@ const frame=now=>{const dt=Math.min(.1,(now-last)/1000);last=now;const c=st.chal
   if(on){if(!wat||wat.seed!==c.seed)wat={seed:c.seed,draw:SH[c.id].watch()};const o=Object.assign(G.defaults(gm),c.opts||{}),lv={};Object.keys(live).forEach(u=>{if(live[u]&&live[u].seed===c.seed)lv[u]=live[u]});
     try{g.save();wat.draw(g,w,h,{me:null,seed:c.seed,opts:o,limit:c.limit||G.limitOf(gm,o),cs:()=>cs,lv:()=>lv,av,name:nm,now:S.now},(S.now()-c.startAt)/1000,dt);g.restore()}catch(e){console.error('stream view',e)}}
   else{wat=null;g.clearRect(0,0,w,h);cover(g,'room',w,h)}cams(g,w,h);
-  const left=st.endsAt?(st.endsAt-S.now())/1000:0;txt('clk',left>0&&ph!=='results'?fmt(left):'');txt('ph',ph==='lobby'?'Community Games':ph==='prechallenge'?'Up next':gm.name+(ph==='results'?' results':''));
+  const left=st.endsAt?(st.endsAt-S.now())/1000-(ph==='challenge'&&gm.tail||0):0;txt('clk',left>0&&ph!=='results'&&!(ph==='challenge'&&gm.noClock)?fmt(left):'');txt('ph',ph==='lobby'?'Community Games':ph==='prechallenge'?'Up next':gm.name+(ph==='results'?' results':''));
   const B=st.board||{},ids=Object.keys(B).filter(u=>P[u]).sort((a,b)=>B[b].pts-B[a].pts||B[b].wins-B[a].wins),L=st.last||{};
   put('side',on?`<h3>Standings</h3>`+(cs.rank||[]).slice(0,13).map((r,i)=>`<div style="${r.fail?'opacity:.45':''}"><i>${i+1}</i>${p(r.u)}${esc(nm(r.u))}<b>${esc(r.lab)}</b></div>`).join(''):ids.length?`<h3>Leaderboard</h3>`+ids.slice(0,13).map((u,i)=>`<div><i>${i+1}</i>${p(u)}${esc(nm(u))}<b>${B[u].pts}</b></div>`).join(''):'');
   const us=Object.keys(P);let pn='';
