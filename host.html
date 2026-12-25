@@ -59,7 +59,7 @@ import * as G from './cg-games.js';
 import {createEngine,createBots} from './cg-engine.js';
 const ico=s=>s.replace(/\u{1F955}/gu,'<img src="img/gold_carrot.webp" alt="Golden Carrots" class="gi">').replace(/\u{1FA99}/gu,'<img src="img/cult_coin.webp" alt="Cult Coins" class="gi">');
 const {esc,fmt}=S,$=id=>document.getElementById(id);await S.init('host');
-const ICON={'bad-parent-party':'🎉','bowling':'🎳','home-run-derby':'⚾','free-throws':'🏀','field-goal':'🏈','track-meet':'🏃','guess-who':'🕵️','cornered':'🧩','bpg-clue':'🔎','bpg-risk':'🌍','corrupt-sparkles':'🦄','jump-hoops':'🎪'};
+const ICON={'bad-parent-party':'🎉','bowling':'🎳','home-run-derby':'⚾','free-throws':'🏀','field-goal':'🏈','track-meet':'🏃','guess-who':'🕵️','cornered':'🧩','bpg-clue':'🔎','bpg-risk':'🌍','corrupt-sparkles':'🦄','jump-hoops':'🎪','rps-tourney':'✊','busy-streets':'🚕','pick-side':'🚪','parent-ball':'⚽','pixel-painter':'🟧','laser-dodge':'🚨'};
 let E=null,sayT=0;const say=m=>{$('say').textContent=m||'';clearTimeout(sayT);sayT=setTimeout(()=>{$('say').textContent=''},7000)};
 const PC={};const pic=k=>{const c=document.createElement('canvas');c.width=c.height=60;const ch=CH[k];if(!ch)return c;const d=()=>{const s=Math.min(54/ch.w,54/ch.h);c.getContext('2d').drawImage(ch.img,0,0,ch.w,ch.h,30-ch.w*s/2,58-ch.h*s,ch.w*s,ch.h*s)};ch.img.complete?d():ch.img.addEventListener('load',d);return c};
 if(!S.SV.uid){$('login').hidden=false;const go=async()=>{$('lerr').textContent='';try{await S.hostLogin($('em').value,$('pw').value);location.reload()}catch(e){$('lerr').textContent='Sign-in failed. Check the email and password.'}};$('go').onclick=go;$('pw').onkeydown=e=>{if(e.key==='Enter')go()}}

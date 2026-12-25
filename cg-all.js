@@ -31,3 +31,5 @@ import { install as i13 } from './cg-risk.js'; i13(SH);
 import { install as i14 } from './cg-sparkles-game.js'; i14(SH);
 import { install as i15 } from './cg-party.js'; i15(SH);
 import { install as i16 } from './cg-hoops.js'; i16(SH);
+import { install as i17 } from './cg-four.js'; i17(SH);
+import { install as i18 } from './cg-pixel-laser.js'; i18(SH);
