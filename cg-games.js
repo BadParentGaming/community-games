@@ -3,6 +3,7 @@ import { scene, tileScene, spr, panel, bar, txt, ball, block, rope, flame, puffs
 import { SPR } from "./cg-avatars.js";
 import { sparkles, sparkReady } from "./cg-sparkles.js";
 import { beachBG, basket, snack as snackArt, cookie as cookieArt, cookieTable, COOKIE_KINDS } from "./cg-art.js";
+var BOTS = ["Chickie", "Duke", "Puppet"];
 var CUR = { opts: {} };
 var W = 360;
 var H = 560;
@@ -192,6 +193,1148 @@ try {
   if (document.fonts) document.fonts.load('20px "Lilita One"');
 } catch (e) {
 }
+var LETTER = {
+  id: "letter-stack",
+  name: "Letter Stack",
+  rules: "There is a secret word, and you are not told what it is. You are only given its letters, all jumbled up (no extras), so you have to work out the word yourself. The finished tower must spell the word reading from the top down, so you build it from the bottom up, starting with the LAST letter. Pick a letter from your rack. It slides across the top: tap the screen or Drop to let it fall. Blocks that land off-center hang over the edge, and the taller the tower, the more it sways. If it topples, or you built the wrong word, knock it down and try again. You will know you have it when the tower locks in. First to spell the word wins.",
+  settings: [
+    { id: "word", label: "Word (8 to 14 letters)", type: "text", def: "PENALIZED" },
+    { id: "time", label: "Time limit (seconds)", type: "number", def: 150, min: 30, max: 900 },
+    { id: "wob", label: "Tower wobble", type: "select", def: "normal", opts: ["gentle", "normal", "wild"] },
+    { id: "clue", label: "Clue shown to players (optional, e.g. a category)", type: "text", def: "" },
+    { id: "adv", label: "Advantage: bottom 3 letters already stacked", type: "check", def: false }
+  ],
+  check: (o) => {
+    const w = String(o.word || "").toUpperCase().trim();
+    if (!/^[A-Z]+$/.test(w)) return "The word can only use the letters A to Z.";
+    if (w.length < 8) return "The word needs at least 8 letters.";
+    if (w.length > 14) return "Keep the word to 14 letters or fewer.";
+    return "";
+  },
+  botTime: (o) => 40 + String(o.word).length * 9,
+  label: (p, s) => s.done ? "Spelled it" : (s.n || 0) + "/" + s.len + " stacked",
+  mount(api) {
+    const o = api.opts, word = String(o.word).toUpperCase().trim(), len = word.length, r = mkRng(api.seed);
+    const need = word.split("").reverse().join("");
+    const BW = 58, BH = 34, BASE = 500, PLW = 116;
+    const advN = o.adv ? 3 : 0, WOB = { gentle: 0.6, normal: 1, wild: 1.5 }[o.wob] || 1;
+    const rackSrc = need.slice(advN).split("");
+    for (let i = rackSrc.length - 1; i > 0; i--) {
+      const j = Math.floor(r() * (i + 1));
+      [rackSrc[i], rackSrc[j]] = [rackSrc[j], rackSrc[i]];
+    }
+    const rack = rackSrc.map((ch, i) => ({ ch, i, used: false }));
+    const st = { stack: [], slider: null, fall: null, debris: [], camY: 0, sel: null, phase: r() * 6, shake: 0, risk: 0, rest: 0, flash: "", lean: 0, sw: 0, swT: r() * 6 };
+    for (let i = 0; i < advN; i++) st.stack.push({ ch: need[i], x: 180, adv: true });
+    api.ctrl(`<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center" id="lsRack">${rack.map((t) => `<button class="tile" data-i="${t.i}" aria-label="Letter ${t.ch}">${t.ch}</button>`).join("")}</div>
+      <button class="big" id="lsDrop">Drop</button><button id="lsKnock">Knock down</button>`);
+    const rackBtns = [...document.querySelectorAll("#lsRack .tile")];
+    const syncRack = () => rackBtns.forEach((b, k) => {
+      const t = rack[k];
+      b.disabled = t.used;
+      b.classList.toggle("sel", st.slider && st.slider.t === t);
+    });
+    const correct = () => {
+      let n = 0;
+      for (let i = 0; i < st.stack.length; i++) {
+        if (st.stack[i].ch === need[i]) n++;
+        else break;
+      }
+      return n;
+    };
+    const report = () => {
+      const c = correct(), done = c === len && st.stack.length === len;
+      api.report({ p: c / len, done, len, n: st.stack.length });
+      return done;
+    };
+    report();
+    const pick = (t) => {
+      if (!api.live() || t.used || st.fall || st.rest > 0) return;
+      if (st.stack.length >= len) {
+        st.flash = "Tower is full";
+        return;
+      }
+      if (st.slider) {
+        st.slider.t.used = false;
+      }
+      t.used = true;
+      st.slider = { t, ch: t.ch };
+      SFX.tap();
+      syncRack();
+    };
+    rackBtns.forEach((b, k) => b.onclick = () => {
+      b.blur();
+      pick(rack[k]);
+    });
+    const sliderX = () => 180 + 100 * Math.sin(st.phase);
+    const drop = () => {
+      if (!api.live() || !st.slider || st.fall) return;
+      const n = st.stack.length;
+      st.fall = { t: st.slider.t, ch: st.slider.ch, x: sliderX(), y: topY(n) - 110, vy: 0 };
+      st.slider = null;
+      SFX.drop();
+      syncRack();
+    };
+    const topY = (n) => BASE - n * BH;
+    const knock = (manual) => {
+      const keep = st.stack.slice(0, advN);
+      st.stack.slice(advN).forEach((b, k) => {
+        st.debris.push({ ch: b.ch, x: b.x, y: topY(advN + k + 1), vx: (r() - 0.5) * 260 + (b.x - 180) * 2, vy: -120 - r() * 160, rot: 0, vr: (r() - 0.5) * 8 });
+      });
+      st.lean = 0;
+      st.sw = 0;
+      st.stack = keep;
+      rack.forEach((t) => {
+        if ((!st.slider || st.slider.t !== t) && (!st.fall || st.fall.t !== t)) t.used = false;
+      });
+      st.rest = 0.8;
+      SFX.bad();
+      syncRack();
+      report();
+      st.flash = manual ? "Knocked down" : "It toppled!";
+    };
+    $("lsDrop").onclick = (e) => {
+      e.currentTarget.blur();
+      drop();
+    };
+    $("lsKnock").onclick = () => {
+      if (api.live() && st.stack.length > advN) knock(true);
+    };
+    api.on("pointerdown", () => drop());
+    api.key((k) => {
+      if (k === " " || k === "Enter") drop();
+      else {
+        const t = rack.find((t2) => !t2.used && t2.ch === k.toUpperCase());
+        if (t) pick(t);
+      }
+    });
+    const off = (j) => j < advN ? 0 : (st.lean + st.sw) * Math.pow((j + 1) / 8, 1.15);
+    const ex = (j) => st.stack[j].x + off(j);
+    const balance = () => {
+      let worst = 0, fail = -1;
+      const s = st.stack;
+      for (let j = Math.max(advN, 0); j < s.length; j++) {
+        let sum = 0;
+        for (let k = j; k < s.length; k++) sum += ex(k);
+        const com = sum / (s.length - j);
+        const sx = j === 0 ? 180 : ex(j - 1), hw = j === 0 ? PLW / 2 : BW / 2, risk = Math.abs(com - sx) / (hw * 0.94);
+        if (risk > 1 && fail < 0) fail = j;
+        worst = Math.max(worst, risk);
+      }
+      return { worst, fail };
+    };
+    syncRack();
+    const drawBlock = (g, ch, x, y, adv, tint) => {
+      block(g, x - BW / 2, y, BW, BH, ch, adv ? "gold" : "wood");
+      if (adv) {
+        g.fillStyle = "#3b2410";
+        g.font = "bold 9px system-ui";
+        g.fillText("ADV", x + BW / 2 - 12, y + 8);
+      }
+    };
+    return {
+      frame(t, dt) {
+        const g = api.g;
+        if (t >= 0 && !api.over()) {
+          st.phase += dt * (1.6 + 0.13 * st.stack.length);
+        }
+        if (st.rest > 0) st.rest -= dt;
+        if (st.fall) {
+          const f = st.fall;
+          f.vy += 1900 * dt;
+          f.y += f.vy * dt;
+          const n = st.stack.length, land = topY(n + 1);
+          if (f.y >= land && !f.missed) {
+            const sx = n === 0 ? 180 : ex(n - 1), hw = n === 0 ? PLW / 2 : BW / 2, ov = BW / 2 + hw - Math.abs(f.x - sx);
+            if (ov <= 6) {
+              f.missed = true;
+            } else {
+              st.stack.push({ ch: f.ch, x: f.x - off(n) });
+              st.fall = null;
+              SFX.land();
+              const b2 = balance();
+              if (b2.fail >= 0) {
+                knock(false);
+              } else {
+                if (report()) {
+                  api.finish();
+                  SFX.win();
+                }
+              }
+            }
+          }
+          if (f && f.missed && f.y > H + 200 - st.camY) {
+            f.t.used = false;
+            st.fall = null;
+            st.flash = "Missed the tower";
+            SFX.bad();
+            syncRack();
+          }
+        }
+        st.debris.forEach((d) => {
+          d.vy += 1500 * dt;
+          d.x += d.vx * dt;
+          d.y += d.vy * dt;
+          d.rot += d.vr * dt;
+        });
+        st.debris = st.debris.filter((d) => d.y < H + 400 - st.camY);
+        if (t >= 0 && !api.over() && st.rest <= 0) {
+          const n = st.stack.length, m = n - advN;
+          if (m > 0) {
+            let sum = 0;
+            for (let j = advN; j < n; j++) sum += st.stack[j].x;
+            const imb = sum / m - 180;
+            st.windT = (st.windT || r() * 9) + dt * 0.37;
+            const wind = Math.sin(st.windT) * Math.sin(st.windT * 0.61 + 1) * n * 0.28 * WOB;
+            st.lean = clamp(st.lean + clamp(((imb + st.lean * 0.35) * 0.011 * n + wind) * WOB, -18 * WOB, 18 * WOB) * dt, -60, 60);
+            st.swT += dt * (1.6 + n * 0.08);
+            st.sw = Math.max(0, n - 2) * 3 * WOB * Math.sin(st.swT);
+          } else {
+            st.lean *= Math.max(0, 1 - dt * 2);
+            st.sw = 0;
+          }
+        }
+        let b = balance();
+        if (b.fail >= 0 && api.live() && !st.fall) {
+          knock(false);
+          b = balance();
+        }
+        st.risk = b.worst;
+        const topN = st.stack.length, targetCam = Math.max(0, BASE - topN * BH < 230 ? 230 - (BASE - topN * BH) : 0);
+        st.camY += (targetCam - st.camY) * Math.min(1, dt * 4);
+        scene(g, "beach", Math.min(0, -300 + st.camY * 0.34), "#7ec8e8");
+        g.save();
+        g.translate(0, st.camY);
+        g.fillStyle = "rgba(90,56,20,.3)";
+        g.beginPath();
+        g.ellipse(184, BASE + 36, 46, 9, 0, 0, 7);
+        g.fill();
+        block(g, 160, BASE + 8, 40, 28, "", "stone", 4);
+        block(g, 180 - PLW / 2, BASE, PLW, 12, "", "wood", 4);
+        st.stack.forEach((bk, i) => {
+          const x = ex(i), y = topY(i + 1), tilt = Math.atan((i ? off(i) - off(i - 1) : off(0)) / BH) * 0.8;
+          g.save();
+          g.translate(x, y + BH / 2);
+          g.rotate(tilt);
+          drawBlock(g, bk.ch, 0, -BH / 2, bk.adv, null);
+          g.restore();
+        });
+        if (st.slider && api.live()) {
+          const y = topY(st.stack.length) - 110, x = sliderX();
+          g.strokeStyle = "rgba(255,255,255,.5)";
+          g.setLineDash([4, 6]);
+          g.beginPath();
+          g.moveTo(x, y + BH);
+          g.lineTo(x, topY(st.stack.length));
+          g.stroke();
+          g.setLineDash([]);
+          drawBlock(g, st.slider.ch, x, y);
+        }
+        if (st.fall) drawBlock(g, st.fall.ch, st.fall.x, st.fall.y);
+        st.debris.forEach((d) => {
+          g.save();
+          g.translate(d.x, d.y + BH / 2);
+          g.rotate(d.rot);
+          drawBlock(g, d.ch, 0, -BH / 2);
+          g.restore();
+        });
+        g.restore();
+        const cw = Math.min(30, (W - 24) / len), x0 = (W - cw * len) / 2, c = correct();
+        panel(g, x0 - 8, 10, cw * len + 16, 44, 10);
+        for (let i = 0; i < len; i++) {
+          const lv = len - 1 - i, placed = st.stack[lv];
+          g.fillStyle = placed ? "#f6ead0" : "rgba(246,234,208,.35)";
+          g.font = `${Math.round(cw * 0.85)}px "Lilita One",sans-serif`;
+          g.textAlign = "center";
+          g.textBaseline = "middle";
+          g.fillText(placed ? placed.ch : "_", x0 + cw * i + cw / 2, 33);
+        }
+        g.fillStyle = "rgba(246,234,208,.85)";
+        g.font = '700 12px "Fredoka",sans-serif';
+        g.textAlign = "center";
+        txt(g, o.clue ? "Clue: " + String(o.clue).slice(0, 40) : "Work out the secret word. Build from its last letter up.", W / 2, 65, 12.5, "#fff3d2");
+        if (st.risk > 0.55 && api.live()) {
+          g.fillStyle = "#ff6b5b";
+          g.font = '700 16px "Fredoka",sans-serif';
+          g.textAlign = "center";
+          {
+            let top = st.stack.length - 1, dir = 0;
+            for (let j = Math.max(advN, 0); j <= top; j++) dir += ex(j) - (j === 0 ? 180 : ex(j - 1));
+            txt(g, dir > 0 ? "Leaning right!" : "Leaning left!", W / 2, 88, 20, "#ff7a5e");
+          }
+        }
+        if (st.stack.length >= len && c < len && api.live()) {
+          g.fillStyle = "#ffd77a";
+          g.font = '700 15px "Fredoka",sans-serif';
+          g.textAlign = "center";
+          txt(g, "Not the word. Knock it down and rethink!", W / 2, 110, 15, "#ffd77a");
+        }
+        if (st.flash) {
+          api.status(st.flash);
+          st.flash = "";
+        }
+        if (!st.slider && !st.fall && api.live() && st.stack.length < len) {
+          panel(g, W / 2 - 110, H - 44, 220, 32, 10);
+          g.fillStyle = "#f0d48a";
+          g.font = '700 16px "Fredoka",sans-serif';
+          g.textAlign = "center";
+          g.fillText("Pick your next letter", W / 2, H - 27);
+        }
+      }
+    };
+  }
+};
+var FIRE = {
+  id: "fire-rope",
+  name: "Fire and Rope",
+  rules: "Stoke the fire when the marker crosses the glowing zone: tap the screen, Stoke, or the space bar. One good stoke per pass. Stoke at the wrong moment, or twice in one pass, and you smother it with smoke. Get the flames up to the rope and keep them there until it burns through.",
+  settings: [
+    { id: "time", label: "Time limit (seconds)", type: "number", def: 120, min: 30, max: 600 },
+    { id: "diff", label: "Difficulty", type: "select", def: "normal", opts: ["easy", "normal", "hard"] },
+    { id: "adv", label: "Advantage: fire already going, rope frayed", type: "check", def: false }
+  ],
+  botTime: (o) => ({ easy: 45, normal: 60, hard: 80 })[o.diff] || 60,
+  label: (p, s) => s.done ? "Rope burned" : "Rope " + Math.round((s.b || 0) * 100) + "%",
+  mount(api) {
+    const o = api.opts, win = { easy: 0.44, normal: 0.34, hard: 0.26 }[o.diff] || 0.34, P = 1.15;
+    const st = { f: o.adv ? 0.42 : 0.05, b: o.adv ? 0.25 : 0, lastPass: -1, parts: [], smoke: [], snapT: -1, hint: "", hintT: 0, peak: 0 };
+    api.ctrl(`<button class="big" id="frStoke">Stoke</button>`);
+    const ROPE = 130, GROUND = 470;
+    const pass = (t) => Math.floor(t / (P / 2)), marker = (t) => {
+      const u = t / (P / 2) % 2;
+      return u < 1 ? u : 2 - u;
+    };
+    const report = () => api.report({ p: st.snapT >= 0 ? 1 : clamp(st.b * 0.85 + Math.min(1, st.f) * 0.15, 0, 0.99), done: st.snapT >= 0, b: st.b });
+    report();
+    const stoke = () => {
+      if (!api.live()) return;
+      const t = api.t(), m = marker(t), w = win * (1 - 0.15 * Math.min(1, st.f)), ps = pass(t);
+      const inZone = Math.abs(m - 0.5) < w / 2, dup = ps === st.lastPass;
+      if (inZone && !dup) {
+        st.f = Math.min(1.12, st.f + 0.12 * (1 - 0.25 * st.f));
+        st.lastPass = ps;
+        SFX.good();
+        st.hint = "Good!";
+        st.hintT = 0.6;
+        for (let i = 0; i < 14; i++) st.parts.push({ x: 180 + (Math.random() - 0.5) * 50, y: GROUND - 20, vx: (Math.random() - 0.5) * 80, vy: -160 - Math.random() * 200, l: 1 });
+      } else {
+        st.f = Math.max(0, st.f - 0.045);
+        st.lastPass = ps;
+        SFX.bad();
+        st.hint = inZone && dup ? "Too much!" : "Smothered";
+        st.hintT = 0.8;
+        for (let i = 0; i < 8; i++) st.smoke.push({ x: 180 + (Math.random() - 0.5) * 60, y: GROUND - 30 - st.f * 120, vx: (Math.random() - 0.5) * 30, vy: -40 - Math.random() * 40, r: 10 + Math.random() * 10, l: 1 });
+      }
+    };
+    $("frStoke").onclick = (e) => {
+      e.currentTarget.blur();
+      stoke();
+    };
+    api.on("pointerdown", stoke);
+    api.key((k) => {
+      if (k === " " || k === "Enter") stoke();
+    });
+    return {
+      frame(t, dt) {
+        const g = api.g;
+        if (t >= 0 && !api.over()) {
+          st.f = Math.max(0, st.f - dt * (0.02 + 0.016 * st.f));
+          if (st.f >= 0.9 && st.snapT < 0) {
+            st.b = Math.min(1, st.b + dt / 6);
+            if (st.b >= 1) {
+              st.snapT = t;
+              SFX.win();
+              report();
+              api.finish();
+            }
+          }
+          report();
+        }
+        st.peak = Math.max(st.peak, st.f);
+        scene(g, "dusk", 0, "#4a2263");
+        const burnt = st.b, snapped = st.snapT >= 0, drop = snapped ? Math.min(1, (t - st.snapT) * 2) : 0;
+        g.lineWidth = 7;
+        g.lineCap = "round";
+        if (!snapped) {
+          rope(g, [[50, ROPE], [180, ROPE + 10, 310, ROPE]], 7);
+          g.lineCap = "round";
+          g.strokeStyle = `rgba(34,14,6,${0.25 + burnt * 0.7})`;
+          g.lineWidth = 7 + burnt * 2;
+          g.beginPath();
+          g.moveTo(180 - 18 - burnt * 14, ROPE + 5);
+          g.lineTo(180 + 18 + burnt * 14, ROPE + 5);
+          g.stroke();
+          if (burnt > 0.02) {
+            for (let i = 0; i < 9; i++) {
+              const q = (i / 8 - 0.5) * 2 * (18 + burnt * 14);
+              g.fillStyle = `rgba(255,${120 + 60 * Math.sin(t * 9 + i * 2) | 0},40,${0.35 + 0.5 * burnt})`;
+              g.beginPath();
+              g.arc(180 + q, ROPE + 5 + Math.sin(i * 5) * 3, 1.3 + burnt, 0, 7);
+              g.fill();
+            }
+          }
+          if (st.f >= 0.9) {
+            glow(g, 180, ROPE + 5, 34, "255,190,80", 0.8);
+            flame(g, 180, ROPE + 9, 24 + Math.sin(t * 20) * 3, 9 + burnt * 8, t * 1.3, 3);
+          }
+        } else {
+          const c = Math.cos(drop * 1.3), q = Math.sin(drop * 1.3);
+          rope(g, [[50, ROPE], [50 + 86 * c, ROPE + 90 * q]], 7);
+          rope(g, [[310, ROPE], [310 - 86 * c, ROPE + 90 * q]], 7);
+        }
+        const by = snapped ? ROPE - 60 - drop * 0 : ROPE - 60;
+        if (snapped) {
+          block(g, 102, ROPE - 74 - drop * 40, 156, 54, "", "gold", 9);
+          txt(g, "IMMUNE", 180, ROPE - 46 - drop * 40, 31, "#fff6d8");
+        }
+        const fh = 20 + Math.min(1.12, st.f) * (GROUND - ROPE - 10);
+        if (st.f > 0.02) {
+          g.globalCompositeOperation = "lighter";
+          glow(g, 180, GROUND - fh * 0.35, fh * 0.95 + 30, "255,140,50", 0.5);
+          glow(g, 180, GROUND + 6, 170, "255,120,40", 0.3 + st.f * 0.3);
+          g.globalCompositeOperation = "source-over";
+          flame(g, 180, GROUND - 12, fh, 34 + st.f * 28, t);
+        }
+        st.parts.forEach((p) => {
+          p.vy += 60 * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.l -= dt * 0.9;
+          g.fillStyle = `rgba(255,${180 + Math.random() * 60 | 0},80,${Math.max(0, p.l)})`;
+          g.beginPath();
+          g.arc(p.x, p.y, 1.9, 0, 7);
+          g.fill();
+        });
+        st.parts = st.parts.filter((p) => p.l > 0);
+        if (st.f > 0.3 && Math.random() < dt * 20 * st.f) st.parts.push({ x: 180 + (Math.random() - 0.5) * 40, y: GROUND - fh * 0.6, vx: (Math.random() - 0.5) * 40, vy: -80 - Math.random() * 90, l: 0.8 });
+        st.smoke.forEach((s) => {
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+          s.r += dt * 14;
+          s.l -= dt * 0.6;
+          puffs(g, s.x, s.y, s.r * 1.35, Math.max(0, s.l * 0.85), "92,88,98");
+        });
+        st.smoke = st.smoke.filter((s) => s.l > 0);
+        if (!snapped) {
+          g.strokeStyle = "rgba(255,255,255,.35)";
+          g.setLineDash([3, 5]);
+          g.beginPath();
+          g.moveTo(80, ROPE + 14);
+          g.lineTo(280, ROPE + 14);
+          g.stroke();
+          g.setLineDash([]);
+        }
+        const mx = 40, mw = W - 80, my = 508, w = win * (1 - 0.15 * Math.min(1, st.f));
+        panel(g, mx - 10, my - 12, mw + 20, 36, 12);
+        bar(g, mx, my, mw, 12, 0);
+        const zg = g.createLinearGradient(mx + mw * (0.5 - w / 2), 0, mx + mw * (0.5 + w / 2), 0);
+        zg.addColorStop(0, "#ff8a1f");
+        zg.addColorStop(0.5, "#ffd34a");
+        zg.addColorStop(1, "#ff8a1f");
+        g.fillStyle = zg;
+        rrect(g, mx + mw * (0.5 - w / 2), my, mw * w, 12, 6);
+        g.fill();
+        const m = t >= 0 && !api.over() ? marker(t) : 0.5;
+        g.fillStyle = "#fff";
+        g.beginPath();
+        g.moveTo(mx + mw * m, my - 6);
+        g.lineTo(mx + mw * m - 7, my - 14);
+        g.lineTo(mx + mw * m + 7, my - 14);
+        g.closePath();
+        g.fill();
+        g.fillRect(mx + mw * m - 2, my - 6, 4, 24);
+        panel(g, 10, 70, 40, 190, 10);
+        g.fillStyle = "#120a05";
+        rrect(g, 21, 81, 18, 168, 7);
+        g.fill();
+        const fv = Math.min(1, st.f);
+        if (fv > 0.02) {
+          const q = Math.max(6, 166 * fv);
+          g.fillStyle = lin(g, 22, 0, 38, 0, fv >= 0.9 ? "#fff0a0" : "#ffc46a", fv >= 0.9 ? "#f0a818" : "#e2560f");
+          rrect(g, 22, 248 - q, 16, q, Math.min(6, q / 2));
+          g.fill();
+          g.fillStyle = "rgba(255,255,255,.35)";
+          rrect(g, 24, 250 - q, 4, Math.max(1, q - 5), 2);
+          g.fill();
+        }
+        g.fillStyle = "#fff";
+        g.fillRect(18, 82 + 166 * 0.1, 24, 2);
+        g.fillStyle = "#f6ead0";
+        txt(g, "FIRE", 30, 276, 15, "#ffd77a");
+        panel(g, W - 110, 70, 100, 40, 10);
+        g.fillStyle = "#f6ead0";
+        g.font = '700 15px "Fredoka",sans-serif';
+        g.fillText("Rope " + Math.round(st.b * 100) + "%", W - 60, 95);
+        if (st.hintT > 0) {
+          st.hintT -= dt;
+          g.globalAlpha = Math.min(1, st.hintT * 2);
+          txt(g, st.hint, 180, GROUND - fh - 26 > ROPE + 40 ? GROUND - fh - 26 : ROPE + 50, 30, st.hint === "Good!" ? "#9af0a0" : "#ff8a76");
+          g.globalAlpha = 1;
+        }
+      }
+    };
+  }
+};
+var SIM = {
+  id: "simmotion",
+  name: "Simmotion",
+  rules: "Balls roll down the sculpture and drop out at the bottom left and bottom right. Tap a ball before it hits the sand to catch it, then tap the funnel at the top (or Drop in) to send it back down. You have two hands. A new ball joins every few seconds. Let one hit the sand and you are out. Last one standing wins.",
+  settings: [
+    { id: "time", label: "Time limit (seconds)", type: "number", def: 180, min: 30, max: 900 },
+    { id: "every", label: "New ball every (seconds)", type: "number", def: 14, min: 5, max: 60 },
+    { id: "speed", label: "Ball speed", type: "select", def: "normal", opts: ["slow", "normal", "fast"] },
+    { id: "adv", label: "Advantage: one free save", type: "check", def: false }
+  ],
+  survival: true,
+  label: (p, s) => s.fail ? "Out at " + fmt(s.at || 0) : s.done ? "Survived" : "Juggling " + (s.n || 0) + (s.n === 1 ? " ball" : " balls"),
+  mount(api) {
+    const o = api.opts, v0 = { slow: 58, normal: 74, fast: 92 }[o.speed] || 74, every = Math.max(5, Number(o.every) || 14);
+    const L = [[180, 96], [62, 138], [298, 190], [62, 242], [298, 294], [62, 346], [30, 366]], R = L.map(([x, y]) => [360 - x, y]);
+    const prep = (pts) => {
+      const seg = [];
+      let tot = 0;
+      for (let i = 1; i < pts.length; i++) {
+        const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+        seg.push(l);
+        tot += l;
+      }
+      return { pts, seg, tot };
+    };
+    const PATHS = [prep(L), prep(R)];
+    const at = (P, d) => {
+      let i = 0;
+      while (i < P.seg.length - 1 && d > P.seg[i]) {
+        d -= P.seg[i];
+        i++;
+      }
+      const a = P.pts[i], b = P.pts[i + 1], u = clamp(d / P.seg[i], 0, 1);
+      return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+    };
+    const COLORS = ["#ff6b5b", "#ffd34a", "#7fe08a", "#4fb3ff", "#ff5fd2", "#ff9a3c", "#c6ff4f", "#b38bff", "#fff"];
+    const st = { balls: [], hands: [], next: 0, flip: 0, spawned: 0, save: !!o.adv, flash: "", flashT: 0, out: false, ghosts: [] };
+    const GROUND = 540, FUN = { x: 180, y: 58, r: 46 };
+    api.ctrl(`<button class="big" id="smIn">Drop in</button><p class="note" id="smHands"></p>`);
+    const hands = () => {
+      $("smHands").textContent = "Hands: " + st.hands.length + " of 2" + (st.save ? " · 1 save left" : "");
+    };
+    hands();
+    const insert = (col) => {
+      const pi = st.flip;
+      st.flip ^= 1;
+      st.balls.push({ col, path: pi, d: 0, state: "track", lip: 0, x: 180, y: 70, vx: 0, vy: 0 });
+    };
+    const report = (t) => api.report({ p: clamp(t / api.limit, 0, 1), n: st.balls.length + st.hands.length });
+    const dropIn = () => {
+      if (!api.live() || !st.hands.length) return;
+      insert(st.hands.shift());
+      SFX.drop();
+      hands();
+    };
+    $("smIn").onclick = (e) => {
+      e.currentTarget.blur();
+      dropIn();
+    };
+    api.on("pointerdown", (e) => {
+      if (!api.live()) return;
+      const [x, y] = local(e);
+      if (Math.hypot(x - FUN.x, y - FUN.y) < FUN.r) {
+        dropIn();
+        return;
+      }
+      let best = null, bd = 46;
+      st.balls.forEach((b) => {
+        if (b.state === "track") return;
+        const d = Math.hypot(b.x - x, b.y - y);
+        if (d < bd) {
+          bd = d;
+          best = b;
+        }
+      });
+      if (best) {
+        if (st.hands.length >= 2) {
+          st.flash = "Hands full";
+          st.flashT = 0.7;
+          SFX.bad();
+          return;
+        }
+        st.balls.splice(st.balls.indexOf(best), 1);
+        st.hands.push(best.col);
+        SFX.good();
+        hands();
+      }
+    });
+    api.key((k) => {
+      if (k === " " || k === "Enter") dropIn();
+    });
+    return {
+      frame(t, dt) {
+        const g = api.g, live = t >= 0 && !api.over();
+        if (live) {
+          if (t >= st.next) {
+            insert(COLORS[st.spawned % COLORS.length]);
+            st.spawned++;
+            st.next = st.spawned === 1 ? every * 0.6 : st.next + every;
+            if (st.spawned > 1) {
+              st.flash = "+1 ball";
+              st.flashT = 1;
+              SFX.tick();
+            }
+          }
+          const v = v0 + t * 0.18;
+          st.balls.forEach((b) => {
+            if (b.state === "track") {
+              b.d += v * dt;
+              const P = PATHS[b.path];
+              if (b.d >= P.tot) {
+                b.state = "lip";
+                b.lip = 0.32;
+                const e = P.pts[P.pts.length - 1];
+                b.x = e[0];
+                b.y = e[1];
+              } else {
+                [b.x, b.y] = at(P, b.d);
+              }
+            } else if (b.state === "lip") {
+              b.lip -= dt;
+              if (b.lip <= 0) {
+                b.state = "fall";
+                b.vx = b.path ? 16 : -16;
+                b.vy = 10;
+              }
+            } else {
+              b.vy += 460 * dt;
+              b.x += b.vx * dt;
+              b.y += b.vy * dt;
+              if (b.y >= GROUND - 9) {
+                b.y = GROUND - 9;
+                b.dead = true;
+              }
+            }
+          });
+          const dead = st.balls.filter((b) => b.dead);
+          dead.forEach((b) => {
+            if (st.save) {
+              st.save = false;
+              st.balls.splice(st.balls.indexOf(b), 1);
+              st.hands.length < 2 ? st.hands.push(b.col) : insert(b.col);
+              st.flash = "Saved!";
+              st.flashT = 1;
+              SFX.good();
+              hands();
+            } else if (!st.out) {
+              st.out = true;
+              st.ghosts.push(b);
+              SFX.bad();
+              api.fail();
+            }
+          });
+          report(t);
+          if (t >= api.limit) {
+            api.finish();
+          }
+        }
+        scene(g, "cove", 0, "#86cde8");
+        cached(g, "simtrack", W, H, 0, 0, 0, (g2) => {
+          const post = (x, y, w, h, v) => {
+            g2.fillStyle = v ? lin(g2, x, 0, x + w, 0, "#d39a5c", "#5e3717") : lin(g2, 0, y, 0, y + h, "#d39a5c", "#5e3717");
+            rrect(g2, x, y, w, h, 4);
+            g2.fill();
+            g2.strokeStyle = "#22180f";
+            g2.lineWidth = 1.8;
+            g2.stroke();
+            g2.strokeStyle = "rgba(44,20,4,.35)";
+            g2.lineWidth = 0.8;
+            for (let i = 1; i < 4; i++) {
+              g2.beginPath();
+              if (v) {
+                g2.moveTo(x + w * i / 4, y + 6);
+                g2.lineTo(x + w * i / 4, y + h - 4);
+              } else {
+                g2.moveTo(x + 6, y + h * i / 4);
+                g2.lineTo(x + w - 6, y + h * i / 4);
+              }
+              g2.stroke();
+            }
+          };
+          g2.fillStyle = "rgba(90,56,20,.3)";
+          [20, 340].forEach((x) => {
+            g2.beginPath();
+            g2.ellipse(x + 4, GROUND + 3, 20, 6, 0, 0, 7);
+            g2.fill();
+          });
+          post(13, 66, 14, GROUND - 64, 1);
+          post(333, 66, 14, GROUND - 64, 1);
+          post(6, 66, 348, 14, 0);
+          [[20, 73], [340, 73]].forEach(([x, y]) => {
+            for (let i = -2; i < 3; i++) {
+              g2.beginPath();
+              g2.moveTo(x - 10, y + i * 4 - 3);
+              g2.lineTo(x + 10, y + i * 4 + 3);
+              g2.strokeStyle = "#22180f";
+              g2.lineWidth = 4.4;
+              g2.stroke();
+              g2.strokeStyle = "#e2c88e";
+              g2.lineWidth = 2.8;
+              g2.stroke();
+            }
+          });
+          g2.lineCap = g2.lineJoin = "round";
+          PATHS.forEach((P) => {
+            const L2 = (o2, c, w) => {
+              g2.beginPath();
+              P.pts.forEach((p, i) => i ? g2.lineTo(p[0], p[1] + o2) : g2.moveTo(p[0], p[1] + o2));
+              g2.strokeStyle = c;
+              g2.lineWidth = w;
+              g2.stroke();
+            };
+            L2(13, "rgba(20,40,50,.22)", 13);
+            L2(7, "#22180f", 17);
+            L2(8, "#6b4420", 13.4);
+            L2(6.4, "#b67c42", 11);
+            L2(4.6, "#e5b578", 6.4);
+            L2(5, "#8f5e30", 3.2);
+          });
+          [[30, 366], [330, 366]].forEach(([x, y]) => {
+            const d = x < 180 ? -12 : 12;
+            g2.fillStyle = lin(g2, 0, y + 12, 0, y + 27, "#ffc06a", "#e0560f");
+            g2.beginPath();
+            g2.moveTo(x, y + 13);
+            g2.lineTo(x + d, y + 27);
+            g2.lineTo(x - d, y + 27);
+            g2.closePath();
+            g2.fill();
+            g2.strokeStyle = "#22180f";
+            g2.lineWidth = 1.8;
+            g2.stroke();
+          });
+        });
+        spr(g, "funnel", 180, 30);
+        if (st.hands.length && api.live()) {
+          g.strokeStyle = `rgba(255,255,255,${0.5 + 0.4 * Math.sin(t * 8)})`;
+          g.lineWidth = 3;
+          g.beginPath();
+          g.arc(FUN.x, FUN.y, FUN.r, 0, 7);
+          g.stroke();
+        }
+        g.save();
+        g.translate(180, 100);
+        g.rotate(st.flip ? 0.5 : -0.5);
+        g.fillStyle = "#22180f";
+        rrect(g, -5, -4, 10, 25, 5);
+        g.fill();
+        g.fillStyle = lin(g, -4, 0, 4, 0, "#ffc878", "#e0560f");
+        rrect(g, -3.4, -2.4, 6.8, 21.6, 3.4);
+        g.fill();
+        g.restore();
+        ball(g, 180, 100, 4, "#e8c878");
+        st.balls.concat(st.ghosts).forEach((b) => {
+          g.fillStyle = "rgba(0,0,0,.2)";
+          g.beginPath();
+          g.ellipse(b.x, b.state === "fall" ? GROUND : b.y + 9, 8, 3, 0, 0, 7);
+          g.fill();
+          ball(g, b.x, b.y, 9.4, b.col);
+          if (b.state !== "track" && api.live()) {
+            g.strokeStyle = "rgba(255,255,255,.85)";
+            g.lineWidth = 2;
+            g.beginPath();
+            g.arc(b.x, b.y, 16 + Math.sin(t * 14) * 2, 0, 7);
+            g.stroke();
+          }
+        });
+        for (let i = 0; i < 2; i++) {
+          const x = W / 2 - 38 + i * 76, y = H - 34;
+          spr(g, "hand", x, y, 0.92, { flip: !!i });
+          if (st.hands[i]) ball(g, x, y - 1, 10, st.hands[i]);
+        }
+        panel(g, W - 122, 8, 114, 30, 9);
+        g.fillStyle = "#f6ead0";
+        g.font = '700 15px "Fredoka",sans-serif';
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText("Balls " + (st.balls.length + st.hands.length), W - 65, 24);
+        if (st.flashT > 0) {
+          st.flashT -= dt;
+          g.globalAlpha = Math.min(1, st.flashT * 2);
+          txt(g, st.flash, W / 2, 150, 28, st.flash === "Hands full" ? "#ff8a76" : "#fff");
+          g.globalAlpha = 1;
+        }
+      }
+    };
+  }
+};
+var DIG = {
+  id: "dig-puzzle",
+  name: "Dig-up Puzzle",
+  rules: "Your puzzle pieces are buried in the sand. Rub the sand away to uncover them: once a piece is mostly showing it jumps out. When you have them all, drag each piece onto the board. Tap a piece to turn it. A piece only locks in when it is in the right spot and the right way up.",
+  settings: [
+    { id: "time", label: "Time limit (seconds)", type: "number", def: 180, min: 30, max: 900 },
+    { id: "grid", label: "Puzzle size", type: "select", def: "3x3", opts: ["3x3", "4x4"] },
+    { id: "depth", label: "Sand depth", type: "select", def: "normal", opts: ["shallow", "normal", "deep"] },
+    { id: "hard", label: "Hard mode: no faint picture on the board to follow", type: "check", def: false },
+    { id: "adv", label: "Advantage: 2 pieces already on the board", type: "check", def: false }
+  ],
+  botTime: (o) => (o.grid === "4x4" ? 120 : 85) * ({ shallow: 0.85, normal: 1, deep: 1.2 }[o.depth] || 1),
+  label: (p, s) => s.done ? "Puzzle solved" : s.phase === "dig" ? "Dug " + (s.found || 0) + "/" + (s.total || 9) : "Placed " + (s.placed || 0) + "/" + (s.total || 9),
+  mount(api) {
+    const o = api.opts, N = o.grid === "4x4" ? 4 : 3, r = mkRng(api.seed), S = 270, PS = S / N, total = N * N;
+    const ERASE = { shallow: 0.34, normal: 0.2, deep: 0.12 }[o.depth] || 0.2;
+    const img = document.createElement("canvas");
+    img.width = S * 3;
+    img.height = S * 3;
+    {
+      const g = img.getContext("2d");
+      g.scale(3, 3);
+      const gr = g.createLinearGradient(0, 0, 0, S);
+      gr.addColorStop(0, "#3b1f5a");
+      gr.addColorStop(0.45, "#ff7a3a");
+      gr.addColorStop(0.62, "#ffd06a");
+      g.fillStyle = gr;
+      g.fillRect(0, 0, S, S);
+      g.fillStyle = "#ffe9a8";
+      g.beginPath();
+      g.arc(190, 160, 46, 0, 7);
+      g.fill();
+      g.fillStyle = "#1f6f8a";
+      g.fillRect(0, 175, S, 95);
+      g.fillStyle = "#4fb3cf";
+      for (let y = 185; y < 270; y += 12) for (let x = y % 24; x < S; x += 34) g.fillRect(x, y, 18, 3);
+      g.fillStyle = "#e3c272";
+      g.beginPath();
+      g.ellipse(90, 232, 110, 34, 0, 0, 7);
+      g.fill();
+      g.strokeStyle = "#3b2410";
+      g.lineWidth = 9;
+      g.beginPath();
+      g.moveTo(70, 226);
+      g.quadraticCurveTo(60, 150, 92, 92);
+      g.stroke();
+      g.fillStyle = "#1d5424";
+      [[-2.6, 70], [-1.9, 64], [-1.2, 58], [-0.5, 66], [0.2, 56]].forEach(([a, l]) => {
+        g.save();
+        g.translate(92, 92);
+        g.rotate(a);
+        g.beginPath();
+        g.ellipse(l / 2, 0, l / 2, 9, 0, 0, 7);
+        g.fill();
+        g.restore();
+      });
+      g.fillStyle = "#6b4a2b";
+      g.fillRect(218, 150, 8, 80);
+      g.fillStyle = "#ff8a1f";
+      g.beginPath();
+      g.moveTo(222, 118);
+      g.quadraticCurveTo(238, 140, 222, 152);
+      g.quadraticCurveTo(206, 140, 222, 118);
+      g.fill();
+      g.fillStyle = "#ffd34a";
+      g.beginPath();
+      g.arc(222, 142, 6, 0, 7);
+      g.fill();
+      g.fillStyle = "#fff";
+      g.font = '54px "Lilita One",sans-serif';
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.lineWidth = 6;
+      g.strokeStyle = "#3b1f5a";
+      g.strokeText("BPG", 135, 44);
+      g.fillText("BPG", 135, 44);
+      g.strokeStyle = "#3b2410";
+      g.lineWidth = 6;
+      g.strokeRect(3, 3, S - 6, S - 6);
+    }
+    const pieces = [];
+    for (let i = 0; i < total; i++) {
+      const c = document.createElement("canvas");
+      c.width = PS * 3;
+      c.height = PS * 3;
+      const g = c.getContext("2d");
+      g.scale(3, 3);
+      rrect(g, 0.6, 0.6, PS - 1.2, PS - 1.2, 5);
+      g.save();
+      g.clip();
+      g.drawImage(img, i % N * PS * 3, Math.floor(i / N) * PS * 3, PS * 3, PS * 3, 0, 0, PS, PS);
+      g.fillStyle = lin(g, 0, 0, 0, PS * 0.16, "rgba(255,255,255,.4)", "rgba(255,255,255,0)");
+      g.fillRect(0, 0, PS, PS * 0.16);
+      g.fillStyle = lin(g, 0, PS * 0.86, 0, PS, "rgba(0,0,0,0)", "rgba(0,0,0,.35)");
+      g.fillRect(0, PS * 0.86, PS, PS * 0.14);
+      g.restore();
+      rrect(g, 1, 1, PS - 2, PS - 2, 5);
+      g.strokeStyle = "#22180f";
+      g.lineWidth = 2;
+      g.stroke();
+      pieces.push({ i, c, rot: Math.floor(r() * 4), x: 0, y: 0, bx: 0, by: 0, found: false, locked: false, anim: 0 });
+    }
+    const BX = (W - S) / 2, BY = 46;
+    const advIdx = o.adv ? [0, total - 1] : [];
+    advIdx.forEach((i) => {
+      const p = pieces[i];
+      p.found = p.locked = true;
+      p.rot = 0;
+      p.x = BX + i % N * PS;
+      p.y = BY + Math.floor(i / N) * PS;
+    });
+    const D = Math.min(PS, 88), placed = [];
+    pieces.filter((p) => !p.found).forEach((p) => {
+      for (let k = 0; k < 400; k++) {
+        const x = 16 + r() * (W - 32 - D), y = 70 + r() * (H - 150 - D);
+        if (placed.every((q) => Math.abs(q[0] - x) > D + 6 || Math.abs(q[1] - y) > D + 6) || k > 380) {
+          p.bx = x;
+          p.by = y;
+          placed.push([x, y]);
+          break;
+        }
+      }
+    });
+    const DK = 2, sand = document.createElement("canvas");
+    sand.width = W * DK;
+    sand.height = H * DK;
+    const sg = sand.getContext("2d", { willReadFrequently: true });
+    sg.scale(DK, DK);
+    {
+      sg.fillStyle = "#ecd08a";
+      sg.fillRect(0, 0, W, H);
+      const pic = new Image();
+      pic.onload = () => {
+        sg.save();
+        sg.globalCompositeOperation = "source-atop";
+        sg.drawImage(pic, 0, 0, W, H);
+        sg.restore();
+      };
+      pic.src = "img/sc_sandtop.webp";
+    }
+    const st = { phase: pieces.every((p) => p.found) ? "build" : "dig", last: null, drag: null, checkT: 0, flash: "", flashT: 0, doneT: -1 };
+    api.ctrl(`<p class="note" id="dgNote"></p>`);
+    const counts = () => ({ found: pieces.filter((p) => p.found).length, placed: pieces.filter((p) => p.locked).length });
+    const report = () => {
+      const c = counts(), done = c.placed === total;
+      api.report({ p: done ? 1 : c.found / total * 0.5 + c.placed / total * 0.5, done, phase: st.phase, found: c.found, placed: c.placed, total });
+      $("dgNote").textContent = st.phase === "dig" ? `Rub the sand: ${c.found} of ${total} pieces found` : `Drag pieces onto the board, tap to turn: ${c.placed} of ${total} placed`;
+      return done;
+    };
+    report();
+    const startBuild = () => {
+      st.phase = "build";
+      let k = 0;
+      const loose = pieces.filter((p) => !p.locked);
+      for (let i = loose.length - 1; i > 0; i--) {
+        const j = Math.floor(r() * (i + 1));
+        [loose[i], loose[j]] = [loose[j], loose[i]];
+      }
+      loose.forEach((p) => {
+        if (p.locked) return;
+        const col = k % 4, row = Math.floor(k / 4);
+        p.x = 14 + col * 86 + r() * 6;
+        p.y = BY + S + 22 + row * (PS * 0.72 + 8);
+        k++;
+      });
+      SFX.win();
+      st.flash = "All found! Build it";
+      st.flashT = 1.4;
+      report();
+    };
+    const rub = (x, y) => {
+      sg.save();
+      sg.globalCompositeOperation = "destination-out";
+      const gr = sg.createRadialGradient(x, y, 4, x, y, 26);
+      gr.addColorStop(0, `rgba(0,0,0,${ERASE})`);
+      gr.addColorStop(1, "rgba(0,0,0,0)");
+      sg.fillStyle = gr;
+      sg.beginPath();
+      sg.arc(x, y, 26, 0, 7);
+      sg.fill();
+      sg.restore();
+    };
+    const checkFound = () => {
+      pieces.forEach((p) => {
+        if (p.found) return;
+        const d = sg.getImageData(Math.round(p.bx * DK), Math.round(p.by * DK), Math.round(D * DK), Math.round(D * DK)).data;
+        let a = 0, n = 0;
+        for (let i = 3; i < d.length; i += 60) {
+          a += d[i];
+          n++;
+        }
+        if (a / n / 255 < 0.38) {
+          p.found = true;
+          p.anim = 1;
+          SFX.good();
+          report();
+        }
+      });
+      if (pieces.every((p) => p.found) && st.phase === "dig") startBuild();
+    };
+    const pieceAt = (x, y) => {
+      for (let i = pieces.length - 1; i >= 0; i--) {
+        const p = pieces[i];
+        if (!p.found || p.locked) continue;
+        const sz = PS * 0.72;
+        if (x >= p.x && x <= p.x + sz && y >= p.y && y <= p.y + sz) return p;
+      }
+      return null;
+    };
+    api.on("pointerdown", (e) => {
+      if (!api.live()) return;
+      const [x, y] = local(e);
+      if (st.phase === "dig") {
+        st.last = [x, y];
+        rub(x, y);
+      } else {
+        const p = pieceAt(x, y);
+        if (p) {
+          pieces.splice(pieces.indexOf(p), 1);
+          pieces.push(p);
+          st.drag = { p, ox: x - p.x, oy: y - p.y, sx: x, sy: y, moved: false, big: false };
+        }
+      }
+    });
+    api.on("pointermove", (e) => {
+      if (!api.live()) return;
+      const [x, y] = local(e);
+      if (st.phase === "dig" && st.last) {
+        const [lx, ly] = st.last, d = Math.hypot(x - lx, y - ly), n = Math.max(1, Math.ceil(d / 6));
+        for (let k = 1; k <= n; k++) rub(lx + (x - lx) * k / n, ly + (y - ly) * k / n);
+        st.last = [x, y];
+      } else if (st.drag) {
+        const dr = st.drag;
+        if (Math.hypot(x - dr.sx, y - dr.sy) > 8) dr.moved = true;
+        if (dr.moved) {
+          dr.big = true;
+          dr.p.x = x - dr.ox * (PS / (PS * 0.72));
+          dr.p.y = y - dr.oy * (PS / (PS * 0.72));
+        }
+      }
+    });
+    const up = () => {
+      st.last = null;
+      if (!st.drag) return;
+      const dr = st.drag, p = dr.p;
+      st.drag = null;
+      if (!dr.moved) {
+        p.rot = (p.rot + 1) % 4;
+        SFX.tap();
+        return;
+      }
+      const tx = BX + p.i % N * PS, ty = BY + Math.floor(p.i / N) * PS;
+      if (Math.hypot(p.x - tx, p.y - ty) < PS * 0.38 && p.rot === 0) {
+        p.x = tx;
+        p.y = ty;
+        p.locked = true;
+        SFX.good();
+        if (report()) {
+          api.finish();
+          SFX.win();
+        }
+      } else if (Math.hypot(p.x - tx, p.y - ty) < PS * 0.38) {
+        st.flash = "Right spot, turn it";
+        st.flashT = 1;
+        SFX.bad();
+      }
+    };
+    api.on("pointerup", up);
+    api.on("pointercancel", up);
+    return {
+      frame(t, dt) {
+        const g = api.g;
+        if (st.phase === "dig" && api.live()) {
+          st.checkT -= dt;
+          if (st.checkT <= 0) {
+            st.checkT = 0.18;
+            checkFound();
+          }
+        }
+        if (st.phase === "dig") {
+          scene(g, "damp", 0, "#8f6838");
+          pieces.forEach((p) => {
+            if (p.found) return;
+            g.save();
+            g.translate(p.bx + D / 2, p.by + D / 2);
+            g.rotate(p.rot * Math.PI / 2);
+            g.drawImage(p.c, -D / 2, -D / 2, D, D);
+            g.restore();
+          });
+          g.save();
+          g.shadowColor = "rgba(40,20,4,.7)";
+          g.shadowBlur = 7;
+          g.shadowOffsetY = 3;
+          g.drawImage(sand, 0, 0, W, H);
+          g.restore();
+          pieces.forEach((p) => {
+            if (!p.anim) return;
+            p.anim = Math.max(0, p.anim - dt * 1.6);
+            const k = 1 - p.anim;
+            g.globalAlpha = p.anim;
+            g.save();
+            g.translate(p.bx + D / 2, p.by + D / 2 - k * 60);
+            g.rotate(p.rot * Math.PI / 2 + k * 3);
+            g.drawImage(p.c, -D / 2, -D / 2, D, D);
+            g.restore();
+            g.globalAlpha = 1;
+          });
+          const c = counts();
+          panel(g, 10, 10, W - 20, 40, 10);
+          for (let i = 0; i < total; i++) {
+            const x = W / 2 - total * 16 / 2 + i * 16 + 8;
+            if (i < c.found) ball(g, x, 30, 6.4, "#ffc53a");
+            else {
+              g.fillStyle = "rgba(0,0,0,.5)";
+              g.beginPath();
+              g.arc(x, 30, 5.6, 0, 7);
+              g.fill();
+              g.strokeStyle = "rgba(217,166,83,.6)";
+              g.lineWidth = 1;
+              g.stroke();
+            }
+          }
+        } else {
+          scene(g, "sandtop", 0, "#ecd08a");
+          pframe(g, BX, BY, S, S, 12, "#3b2714");
+          g.strokeStyle = "rgba(255,255,255,.12)";
+          g.lineWidth = 1;
+          for (let i = 1; i < N; i++) {
+            g.beginPath();
+            g.moveTo(BX + i * PS, BY);
+            g.lineTo(BX + i * PS, BY + S);
+            g.moveTo(BX, BY + i * PS);
+            g.lineTo(BX + S, BY + i * PS);
+            g.stroke();
+          }
+          if (!o.hard) {
+            g.globalAlpha = 0.1;
+            g.drawImage(img, BX, BY, S, S);
+            g.globalAlpha = 1;
+          }
+          pieces.forEach((p) => {
+            if (!p.found) return;
+            const big = p.locked || st.drag && st.drag.p === p && st.drag.big, sz = big ? PS : PS * 0.72;
+            g.save();
+            g.translate(p.x + sz / 2, p.y + sz / 2);
+            g.rotate(p.rot * Math.PI / 2);
+            if (!p.locked) {
+              g.shadowColor = "rgba(0,0,0,.45)";
+              g.shadowBlur = 8;
+              g.shadowOffsetY = 3;
+            }
+            g.drawImage(p.c, -sz / 2, -sz / 2, sz, sz);
+            g.restore();
+          });
+          txt(g, "Drag onto the board · tap to turn", W / 2, 20, 16, "#fff3d2");
+        }
+        if (st.flashT > 0) {
+          st.flashT -= dt;
+          g.globalAlpha = Math.min(1, st.flashT * 2);
+          g.fillStyle = "#fff";
+          g.font = '28px "Lilita One",sans-serif';
+          g.textAlign = "center";
+          g.textBaseline = "middle";
+          g.lineWidth = 5;
+          g.strokeStyle = "rgba(0,0,0,.5)";
+          g.strokeText(st.flash, W / 2, H / 2);
+          g.fillText(st.flash, W / 2, H / 2);
+          g.globalAlpha = 1;
+        }
+      }
+    };
+  }
+};
 var ozPct = (f) => (Math.floor(Math.min(1, f || 0) * 1e3 + 1e-3) / 10).toFixed(1);
 var OUNCE = {
   id: "five-ounces",
@@ -549,8 +1692,1637 @@ var OUNCE = {
     };
   }
 };
+var shark = (g, a, mid) => {
+  const O = "#16242f";
+  g.lineJoin = g.lineCap = "round";
+  g.lineWidth = 2.6;
+  g.strokeStyle = O;
+  const sk = lin(g, 0, -42, 0, 36, "#8fb0c4", "#5b7f97", "#3f5e74"), P = (c, f) => {
+    g.beginPath();
+    f();
+    g.closePath();
+    g.fillStyle = c;
+    g.fill();
+    g.stroke();
+  };
+  P(sk, () => {
+    g.moveTo(-84, -6);
+    g.quadraticCurveTo(-112, -20, -130, -48);
+    g.quadraticCurveTo(-116, -6, -122, 28);
+    g.quadraticCurveTo(-102, 14, -84, 8);
+  });
+  P(sk, () => {
+    g.moveTo(-22, -34);
+    g.quadraticCurveTo(-24, -62, -46, -76);
+    g.quadraticCurveTo(-52, -44, -58, -28);
+  });
+  P(sk, () => {
+    g.moveTo(-96, 0);
+    g.quadraticCurveTo(-48, -40, 18, -40);
+    g.lineTo(40, -34);
+    g.lineTo(40, 30);
+    g.lineTo(14, 36);
+    g.quadraticCurveTo(-48, 34, -96, 4);
+  });
+  g.fillStyle = "#eef5f8";
+  g.beginPath();
+  g.moveTo(-86, 5);
+  g.quadraticCurveTo(-40, 12, 38, 10);
+  g.lineTo(38, 29);
+  g.lineTo(14, 34.5);
+  g.quadraticCurveTo(-46, 33, -86, 5);
+  g.fill();
+  const e = [94 * Math.cos(a), 94 * Math.sin(a)];
+  P("#8e1f2c", () => {
+    g.moveTo(24, 2);
+    g.lineTo(e[0], -e[1]);
+    g.quadraticCurveTo(40 + 30 * Math.cos(a), 0, e[0] * 0.92, e[1] * 0.92);
+  });
+  mid && mid();
+  const teeth = (d, n, x0, x1) => {
+    g.fillStyle = "#fff";
+    g.lineWidth = 1.2;
+    for (let i = 0; i < n; i++) {
+      const x = x0 + (x1 - x0) * i / n, w = (x1 - x0) / n;
+      g.beginPath();
+      g.moveTo(x, 0);
+      g.lineTo(x + w / 2, d * 11);
+      g.lineTo(x + w, 0);
+      g.closePath();
+      g.fill();
+      g.stroke();
+    }
+    g.lineWidth = 2.6;
+  };
+  g.save();
+  g.translate(24, 4);
+  g.rotate(a * 0.8);
+  teeth(-1, 7, 14, 64);
+  P(sk, () => {
+    g.moveTo(0, 0);
+    g.lineTo(66, 0);
+    g.quadraticCurveTo(62, 22, -8, 32);
+  });
+  g.fillStyle = "#eef5f8";
+  g.beginPath();
+  g.moveTo(2, 3);
+  g.lineTo(62, 2);
+  g.quadraticCurveTo(56, 19, -6, 29);
+  g.fill();
+  g.restore();
+  g.save();
+  g.translate(24, 2);
+  g.rotate(-a);
+  teeth(1, 8, 12, 72);
+  P(sk, () => {
+    g.moveTo(0, 0);
+    g.lineTo(76, 0);
+    g.quadraticCurveTo(84, -10, 70, -20);
+    g.quadraticCurveTo(40, -42, -10, -42);
+  });
+  g.fillStyle = "#fff";
+  g.beginPath();
+  g.arc(34, -20, 6.4, 0, 7);
+  g.fill();
+  g.stroke();
+  g.fillStyle = "#111";
+  g.beginPath();
+  g.arc(36, -19, 3, 0, 7);
+  g.fill();
+  g.lineWidth = 3.4;
+  g.beginPath();
+  g.moveTo(25, -30);
+  g.lineTo(43, -24);
+  g.stroke();
+  g.fillStyle = "rgba(20,36,48,.6)";
+  g.beginPath();
+  g.ellipse(68, -13, 2.4, 1.6, 0, 0, 7);
+  g.fill();
+  g.restore();
+  g.lineWidth = 2.2;
+  for (let i = 0; i < 3; i++) {
+    g.beginPath();
+    g.moveTo(4 - i * 9, -18);
+    g.quadraticCurveTo(-3 - i * 9, -4, 3 - i * 9, 8);
+    g.stroke();
+  }
+  g.lineWidth = 2.6;
+  P(sk, () => {
+    g.moveTo(-6, 20);
+    g.quadraticCurveTo(-22, 46, -48, 54);
+    g.quadraticCurveTo(-38, 34, -34, 22);
+  });
+};
+var sharkFin = (g, x, y, k, dir) => {
+  g.save();
+  g.translate(x, y);
+  g.scale(k * dir, k);
+  g.fillStyle = lin(g, 0, -34, 0, 2, "#7d9db2", "#3f5e74");
+  g.strokeStyle = "#16242f";
+  g.lineWidth = 2.4;
+  g.lineJoin = "round";
+  g.beginPath();
+  g.moveTo(16, 2);
+  g.quadraticCurveTo(8, -20, -14, -34);
+  g.quadraticCurveTo(-10, -14, -16, 2);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  g.strokeStyle = "rgba(255,255,255,.8)";
+  g.lineWidth = 2.4;
+  g.lineCap = "round";
+  g.beginPath();
+  g.moveTo(24, 3);
+  g.quadraticCurveTo(0, 8, -28, 4);
+  g.moveTo(-34, 6);
+  g.lineTo(-52, 8);
+  g.moveTo(-30, 0);
+  g.lineTo(-44, -1);
+  g.stroke();
+  g.restore();
+};
+var POLE = {
+  id: "pole-balance",
+  name: "Pole Balance",
+  rules: "You are standing on a pole above the water. Hold Left or Right (or the arrow keys, or press and hold either side of the screen) to lean against the tilt. The wind picks up the longer you last. Small, steady corrections work best. Lean too far and you fall in, and there is a shark waiting. Last one standing wins.",
+  settings: [
+    { id: "time", label: "Time limit (seconds)", type: "number", def: 150, min: 30, max: 900 },
+    { id: "diff", label: "Wind", type: "select", def: "normal", opts: ["calm", "normal", "stormy"] },
+    { id: "adv", label: "Advantage: wider safe zone for the first 30 seconds", type: "check", def: false }
+  ],
+  survival: true,
+  label: (p, s) => s.fail ? "Eaten at " + fmt(s.at || 0) : s.done ? "Survived" : "Balancing",
+  endText: (y) => y.fail ? "You fell in!" : "Survived!",
+  mount(api) {
+    const o = api.opts, D = { calm: 0.7, normal: 1, stormy: 1.35 }[o.diff] || 1, r = mkRng(api.seed);
+    const st = { th: (r() - 0.5) * 0.05, w: 0, inL: false, inR: false, kL: false, kR: false, fell: false, fallT: 0, ph: [r() * 9, r() * 9, r() * 9] };
+    api.ctrl(`<button class="big" id="pbL">◀ Left</button><button class="big" id="pbR">Right ▶</button>`);
+    const hold = (id, k) => {
+      const b = $(id);
+      const on = (e) => {
+        e.preventDefault();
+        st[k] = true;
+        try {
+          b.setPointerCapture(e.pointerId);
+        } catch (_) {
+        }
+      };
+      const off = () => st[k] = false;
+      b.addEventListener("pointerdown", on);
+      ["pointerup", "pointercancel", "lostpointercapture"].forEach((t) => b.addEventListener(t, off));
+      b.addEventListener("contextmenu", (e) => e.preventDefault());
+    };
+    hold("pbL", "inL");
+    hold("pbR", "inR");
+    let cvSide = 0;
+    api.on("pointerdown", (e) => {
+      const [x] = local(e);
+      cvSide = x < W / 2 ? -1 : 1;
+    });
+    api.on("pointerup", () => cvSide = 0);
+    api.on("pointercancel", () => cvSide = 0);
+    api.key((k) => {
+      if (k === "ArrowLeft" || k === "a" || k === "A") st.kL = true;
+      if (k === "ArrowRight" || k === "d" || k === "D") st.kR = true;
+    });
+    api.keyUp((k) => {
+      if (k === "ArrowLeft" || k === "a" || k === "A") st.kL = false;
+      if (k === "ArrowRight" || k === "d" || k === "D") st.kR = false;
+    });
+    const lim = (t) => o.adv && t < 30 ? 0.82 : 0.6;
+    api.report({ p: 0 });
+    return {
+      frame(t, dt) {
+        const g = api.g;
+        if (api.live() && !st.fell) {
+          const gust = (Math.sin(t * 0.7 + st.ph[0]) * 0.6 + Math.sin(t * 1.9 + st.ph[1]) * 0.3 + Math.sin(t * 0.23 + st.ph[2]) * 0.5) * (0.5 + t * 0.012) * D;
+          const input = (st.inR || st.kR || cvSide > 0 ? 1 : 0) - (st.inL || st.kL || cvSide < 0 ? 1 : 0);
+          const k = (1.6 + t * 0.012) * D;
+          st.w += (k * Math.sin(st.th) + gust * 0.55 + input * 2.6 - st.w * 0.9) * dt;
+          st.th += st.w * dt;
+          st.gust = gust;
+          if (Math.abs(st.th) > lim(t)) {
+            st.fell = true;
+            st.fallT = 0;
+            SFX.bad();
+            api.fail();
+          }
+          api.report({ p: clamp(t / api.limit, 0, 1) });
+        }
+        if (st.fell) {
+          st.fallT += dt;
+          st.w += Math.sign(st.th) * 4 * dt;
+          st.th += st.w * dt;
+          if (Math.abs(st.th) > 1.5) {
+            st.th = Math.sign(st.th) * 1.5;
+            st.w = 0;
+          }
+        }
+        if (!st.sc) {
+          st.sc = 1;
+          st.wd = 0;
+          st.off = 0;
+          st.birds = [];
+          st.nextBird = 2;
+          st.clouds = [{ x: 40, y: 150, s: 1 }, { x: 200, y: 215, s: 0.75 }, { x: 310, y: 120, s: 0.9 }, { x: 120, y: 290, s: 0.6 }];
+        }
+        const wdT = api.live() && !st.fell ? clamp((st.gust || 0) / 0.9, -1, 1) : 0;
+        st.wd += (wdT - st.wd) * Math.min(1, dt * 1.3);
+        const wd = st.wd;
+        st.off += wd * dt * 70;
+        const hz = 388, tm = Math.max(0, t);
+        {
+          const sg = g.createLinearGradient(0, 0, 0, hz);
+          sg.addColorStop(0, "#4aa9e0");
+          sg.addColorStop(1, "#cdeef6");
+          g.fillStyle = sg;
+          g.fillRect(0, 0, W, hz + 2);
+          const gl = g.createRadialGradient(272, 300, 6, 272, 300, 110);
+          gl.addColorStop(0, "rgba(255,250,200,.95)");
+          gl.addColorStop(0.25, "rgba(255,240,170,.45)");
+          gl.addColorStop(1, "rgba(255,240,170,0)");
+          g.fillStyle = gl;
+          g.fillRect(150, 180, 220, 220);
+          g.fillStyle = "#fffbe0";
+          g.beginPath();
+          g.arc(272, 300, 26, 0, 7);
+          g.fill();
+          g.strokeStyle = "rgba(255,255,255,.22)";
+          g.lineWidth = 2;
+          g.lineCap = "round";
+          const sw = Math.abs(wd);
+          if (sw > 0.12) for (let i = 0; i < 7; i++) {
+            const yy = 70 + i * 53 % 300, L2 = 28 + sw * 60, xx = ((i * 91 + tm * wd * 150) % (W + 120) + W + 120) % (W + 120) - 60;
+            g.globalAlpha = Math.min(0.55, sw * 0.7);
+            g.beginPath();
+            g.moveTo(xx, yy);
+            g.lineTo(xx + (wd > 0 ? 1 : -1) * L2, yy + Math.sin(i) * 2);
+            g.stroke();
+          }
+          g.globalAlpha = 1;
+          st.clouds.forEach((c) => {
+            c.x += (wd * 20 + 3) * dt * c.s;
+            if (c.x > W + 90) c.x = -90;
+            if (c.x < -90) c.x = W + 90;
+            spr(g, "cloud", c.x, c.y, c.s * 0.86);
+          });
+          if (tm >= st.nextBird) {
+            const dir = Math.abs(wd) > 0.1 ? Math.sign(wd) : Math.random() < 0.5 ? -1 : 1, n = 1 + Math.floor(Math.random() * 4), by = 110 + Math.random() * 190;
+            for (let i = 0; i < n; i++) st.birds.push({ x: (dir > 0 ? -20 : W + 20) - dir * i * 26, y: by + (Math.random() - 0.5) * 40 + i * 6, v: dir * (55 + Math.random() * 30) + wd * 35, ph: Math.random() * 6, s: 0.8 + Math.random() * 0.5 });
+            st.nextBird = tm + 5 + Math.random() * 8;
+          }
+          g.strokeStyle = "#22364a";
+          g.lineWidth = 2;
+          g.lineCap = "round";
+          g.lineJoin = "round";
+          st.birds.forEach((b) => {
+            b.x += b.v * dt;
+            b.ph += dt * 9;
+            const f = Math.sin(b.ph) * 6 * b.s;
+            g.beginPath();
+            g.moveTo(b.x - 9 * b.s, b.y - f);
+            g.quadraticCurveTo(b.x - 4 * b.s, b.y - 4 * b.s, b.x, b.y);
+            g.quadraticCurveTo(b.x + 4 * b.s, b.y - 4 * b.s, b.x + 9 * b.s, b.y - f);
+            g.stroke();
+          });
+          st.birds = st.birds.filter((b) => b.x > -60 && b.x < W + 60);
+          const sea = g.createLinearGradient(0, hz, 0, H);
+          sea.addColorStop(0, "#62cde6");
+          sea.addColorStop(0.3, "#2f9cc8");
+          sea.addColorStop(1, "#0a3f6e");
+          g.fillStyle = sea;
+          g.fillRect(0, hz, W, H - hz);
+          g.fillStyle = "rgba(255,255,255,.35)";
+          g.fillRect(0, hz, W, 2);
+          for (let i = 0; i < 16; i++) {
+            const yy = hz + 5 + i * i * 0.85, xx = 272 + Math.sin(tm * 2.1 + i * 2.7) * (3 + i * 2.2), ww = 4 + i * 2.4;
+            g.fillStyle = `rgba(255,250,210,${0.55 - i * 0.028})`;
+            g.fillRect(xx - ww / 2, yy, ww, 1.6 + i * 0.12);
+          }
+          const wave = (b, x, u, amp, wl, sp) => b + Math.sin((x - sp) / wl * 6.283 + u * 40) * amp + Math.sin((x * 1.7 - sp * 1.3) / wl * 6.283 + u * 11) * amp * 0.4;
+          for (let bi = 0; bi < 24; bi++) {
+            const u = bi / 23, y0 = hz + 8 + Math.pow(u, 1.75) * (H - hz - 14), amp = 1 + u * 5.5, wl = 30 + u * 80, sp = st.off * (0.35 + u * 1.1);
+            g.strokeStyle = `rgba(255,255,255,${0.07 + u * 0.17})`;
+            g.lineWidth = 1 + u * 2.2;
+            g.beginPath();
+            for (let x = -10; x <= W + 10; x += 8) {
+              const yy = wave(y0, x, u, amp, wl, sp);
+              x === -10 ? g.moveTo(x, yy) : g.lineTo(x, yy);
+            }
+            g.stroke();
+            if (bi % 2 === 0) {
+              g.fillStyle = `rgba(255,255,255,${0.3 + u * 0.4})`;
+              for (let k = 0; k < 5; k++) {
+                const fx2 = ((k * 97 + bi * 53 + sp * (1 + u * 0.5)) % (W + 80) + W + 80) % (W + 80) - 40, yy = wave(y0, fx2, u, amp, wl, sp);
+                g.fillRect(fx2, yy - 1.5, 8 + u * 16, 1.5 + u * 2.2);
+              }
+            }
+          }
+          const slot = Math.floor(tm / 9), rr = mkRng((api.seed | 0) * 31 + slot * 7919 >>> 0);
+          if (rr() < 0.8) {
+            const kind = rr() < 0.35 ? "whale" : "dolphin", n = kind === "dolphin" ? 1 + Math.floor(rr() * 3) : 1, t0 = slot * 9 + rr() * 5, dir = rr() < 0.5 ? -1 : 1, x0 = 50 + rr() * 200, yw = 430 + rr() * 50;
+            for (let k = 0; k < n; k++) {
+              const T0 = t0 + k * 0.38, dur = kind === "whale" ? 2.8 : 1.4, Lx = kind === "whale" ? 190 : 120, Hh = kind === "whale" ? 125 : 72, sx = x0 + dir * k * 34, age = tm - T0;
+              if (age < -0.1 || age > dur + 1) continue;
+              const u = clamp(age / dur, 0, 1);
+              if (age >= 0 && age <= dur) {
+                const px = sx + dir * Lx * u, py = yw - Hh * 4 * u * (1 - u), ang = Math.atan2(-Hh * 4 * (1 - 2 * u), Lx), sc = kind === "whale" ? 1.05 : 0.95;
+                g.save();
+                g.beginPath();
+                g.rect(0, 0, W, yw + 3);
+                g.clip();
+                g.translate(px, py);
+                g.scale(dir, 1);
+                g.rotate(ang);
+                g.scale(sc, sc);
+                if (kind === "whale") {
+                  g.fillStyle = "#34526b";
+                  g.beginPath();
+                  g.moveTo(60, 2);
+                  g.quadraticCurveTo(48, -26, 10, -26);
+                  g.quadraticCurveTo(-34, -24, -64, -6);
+                  g.lineTo(-86, -28);
+                  g.quadraticCurveTo(-76, -8, -80, 0);
+                  g.quadraticCurveTo(-76, 10, -86, 30);
+                  g.lineTo(-64, 8);
+                  g.quadraticCurveTo(-30, 26, 10, 26);
+                  g.quadraticCurveTo(46, 26, 60, 2);
+                  g.closePath();
+                  g.fillStyle = lin(g, 0, -28, 0, 28, "#5b84a4", "#27435a");
+                  g.fill();
+                  g.strokeStyle = "#152634";
+                  g.lineWidth = 2.2;
+                  g.lineJoin = "round";
+                  g.stroke();
+                  g.fillStyle = "#d6e6ee";
+                  g.beginPath();
+                  g.moveTo(56, 6);
+                  g.quadraticCurveTo(40, 24, 6, 24);
+                  g.quadraticCurveTo(-28, 24, -58, 8);
+                  g.quadraticCurveTo(-28, 13, 8, 13);
+                  g.quadraticCurveTo(38, 13, 56, 6);
+                  g.fill();
+                  g.strokeStyle = "rgba(60,90,115,.45)";
+                  g.lineWidth = 1.2;
+                  for (let q = 0; q < 5; q++) {
+                    g.beginPath();
+                    g.moveTo(-30 + q * 14, 14);
+                    g.lineTo(-24 + q * 14, 22);
+                    g.stroke();
+                  }
+                  g.fillStyle = "#2c465c";
+                  g.beginPath();
+                  g.moveTo(14, 15);
+                  g.quadraticCurveTo(2, 42, -24, 46);
+                  g.quadraticCurveTo(-8, 28, -6, 15);
+                  g.fill();
+                  g.fillStyle = "#fff";
+                  g.beginPath();
+                  g.arc(40, -4, 3.2, 0, 7);
+                  g.fill();
+                  g.fillStyle = "#111";
+                  g.beginPath();
+                  g.arc(41, -4, 1.6, 0, 7);
+                  g.fill();
+                } else {
+                  g.fillStyle = "#5d7f99";
+                  g.beginPath();
+                  g.moveTo(30, 0);
+                  g.quadraticCurveTo(14, -10, -6, -9);
+                  g.quadraticCurveTo(-18, -7, -30, -3);
+                  g.lineTo(-38, -11);
+                  g.lineTo(-35, -2);
+                  g.lineTo(-39, 7);
+                  g.lineTo(-30, 2);
+                  g.quadraticCurveTo(-16, 7, -4, 9);
+                  g.quadraticCurveTo(14, 9, 30, 0);
+                  g.closePath();
+                  g.fillStyle = lin(g, 0, -11, 0, 10, "#8fb4cf", "#456882");
+                  g.fill();
+                  g.strokeStyle = "#1c3040";
+                  g.lineWidth = 1.8;
+                  g.lineJoin = "round";
+                  g.stroke();
+                  g.fillStyle = "#dbe8ef";
+                  g.beginPath();
+                  g.moveTo(26, 2);
+                  g.quadraticCurveTo(10, 9, -6, 8);
+                  g.quadraticCurveTo(10, 3, 26, 2);
+                  g.fill();
+                  g.fillStyle = "#5d7f99";
+                  g.beginPath();
+                  g.moveTo(2, -9);
+                  g.lineTo(-7, -20);
+                  g.lineTo(-10, -8);
+                  g.closePath();
+                  g.fill();
+                  g.fillStyle = "#4a6a82";
+                  g.beginPath();
+                  g.moveTo(8, 5);
+                  g.lineTo(-1, 15);
+                  g.lineTo(-3, 5);
+                  g.closePath();
+                  g.fill();
+                  g.fillStyle = "#fff";
+                  g.beginPath();
+                  g.arc(19, -3, 2, 0, 7);
+                  g.fill();
+                  g.fillStyle = "#111";
+                  g.beginPath();
+                  g.arc(19.6, -3, 1, 0, 7);
+                  g.fill();
+                }
+                g.restore();
+              }
+              [[sx, 0], [sx + dir * Lx, dur]].forEach(([ex, off]) => {
+                const a2 = age - off;
+                if (a2 < 0 || a2 > 0.9) return;
+                g.fillStyle = `rgba(255,255,255,${0.85 * (1 - a2 / 0.9)})`;
+                const big = kind === "whale" ? 1.8 : 1;
+                for (let q = 0; q < 10; q++) {
+                  const an = -Math.PI / 2 + (q - 4.5) * 0.3;
+                  g.beginPath();
+                  g.arc(ex + Math.cos(an) * a2 * 60 * big, yw + Math.sin(an) * a2 * 85 * big + a2 * a2 * 150, (2.5 + q % 3) * big, 0, 7);
+                  g.fill();
+                }
+                g.strokeStyle = `rgba(255,255,255,${0.6 * (1 - a2 / 0.9)})`;
+                g.lineWidth = 2;
+                g.beginPath();
+                g.ellipse(ex, yw + 2, 12 * big + a2 * 50 * big, 3 + a2 * 10, 0, 0, 7);
+                g.stroke();
+              });
+            }
+          }
+        }
+        const F = st.fallT, sd = Math.sign(st.th) || 1;
+        if (!st.fell) st.fa = (st.fa || r() * 6) + dt * (0.55 + Math.abs(st.th) * 2.6);
+        const fx = 180 + Math.cos(st.fa) * (128 - Math.min(0.6, Math.abs(st.th)) * 70), fz = Math.sin(st.fa), finOn = !st.fell || F < 0.25 || F > 2.3, fin = () => {
+          if (st.fell && F > 2.3) {
+            const u = (F - 2.3) * 46;
+            sharkFin(g, ((180 + sd * u + 60) % (W + 120) + W + 120) % (W + 120) - 60, 486 + Math.sin(F * 2) * 2, 1.05, sd);
+          } else sharkFin(g, fx, 474 + fz * 18, 0.86 + fz * 0.2, -Math.sign(fz) || 1);
+        };
+        if (finOn && !st.fell && fz < 0) fin();
+        spr(g, "perch", 180, 325);
+        const drop = st.fell ? Math.min(260, st.fallT * st.fallT * 300) : 0, BITE = 0.62, eaten = st.fell && F >= BITE;
+        if (eaten && !st.bit) {
+          st.bit = 1;
+          tone(120, 0.16, "square", 0.07, 0.4);
+          tone(70, 0.3, "triangle", 0.12, 0.5, 0.05);
+        }
+        const up = clamp((F - 0.18) / (BITE - 0.18), 0, 1), dn = clamp((F - 0.98) / 0.7, 0, 1), ny = 690 - 300 * (1 - (1 - up) * (1 - up)) - (F > BITE ? Math.sin(clamp((F - BITE) / 0.36, 0, 1) * 3.14) * 22 : 0) + dn * dn * 330;
+        const guy = () => {
+          if (eaten) return;
+          const by = 322 + drop, cy2 = ny - 82, inn = st.fell ? clamp((by - cy2) / 50, 0, 1) : 0;
+          g.save();
+          g.translate(180 + (st.fell ? sd * (Math.min(64, F * 110) + inn * 8) : 0), st.fell ? Math.min(by, cy2) : by);
+          g.rotate(st.th);
+          g.scale(1 - inn * 0.28, 1 - inn * 0.28);
+          const arm = -0.15 + (st.w || 0) * 0.25;
+          if (poseSet()) {
+            drawAv(g, 0, 2, 104, { shadow: false, pose: st.fell ? "stunned" : "balance" });
+          } else if (drawAv(g, 0, 2, 140, { shadow: false })) {
+            g.strokeStyle = "#6b4423";
+            g.lineWidth = 5;
+            g.lineCap = "round";
+            g.beginPath();
+            g.moveTo(-70, -76 + arm * 40);
+            g.lineTo(70, -76 - arm * 40);
+            g.stroke();
+            g.fillStyle = "#6b4423";
+            g.beginPath();
+            g.arc(-70, -76 + arm * 40, 5, 0, 7);
+            g.arc(70, -76 - arm * 40, 5, 0, 7);
+            g.fill();
+          } else {
+            g.strokeStyle = "#3b2410";
+            g.lineWidth = 7;
+            g.lineCap = "round";
+            g.beginPath();
+            g.moveTo(-8, 0);
+            g.lineTo(-4, -46);
+            g.moveTo(8, 0);
+            g.lineTo(4, -46);
+            g.stroke();
+            g.fillStyle = "#2f6ea8";
+            rrect(g, -14, -56, 28, 16, 4);
+            g.fill();
+            g.fillStyle = "#ff8a2a";
+            rrect(g, -15, -98, 30, 44, 8);
+            g.fill();
+            g.strokeStyle = "#e8b088";
+            g.lineWidth = 6;
+            g.beginPath();
+            g.moveTo(-12, -90);
+            g.lineTo(-52, -88 + arm * 30);
+            g.moveTo(12, -90);
+            g.lineTo(52, -88 - arm * 30);
+            g.stroke();
+            g.fillStyle = "#e8b088";
+            g.beginPath();
+            g.arc(0, -114, 15, 0, 7);
+            g.fill();
+            g.fillStyle = "#3b2410";
+            g.beginPath();
+            g.arc(0, -120, 15, Math.PI, 0);
+            g.fill();
+            g.fillStyle = "#ff6b5b";
+            g.fillRect(-16, -122, 32, 5);
+            g.fillStyle = "#2a1406";
+            g.fillRect(-6, -115, 3, 3);
+            g.fillRect(4, -115, 3, 3);
+          }
+          g.restore();
+        };
+        if (st.fell && F > 0.18 && F < 1.75) {
+          const open = F < BITE ? 0.2 + 0.55 * Math.min(1, up * 1.6) : Math.max(0, 0.75 - (F - BITE) * 13) + (F < 1.3 ? Math.abs(Math.sin((F - BITE) * 15)) * 0.09 : 0);
+          const M0 = g.getTransform();
+          g.save();
+          g.translate(180 + sd * 112, ny);
+          g.rotate(-Math.PI / 2 + sd * (0.06 + dn * 0.5));
+          g.scale(1.12, 1.12 * sd);
+          shark(g, open, () => {
+            g.save();
+            g.setTransform(M0);
+            guy();
+            g.restore();
+          });
+          g.restore();
+        } else guy();
+        if (finOn && (st.fell || fz >= 0)) fin();
+        {
+          const fy = 470, fg = g.createLinearGradient(0, fy, 0, H);
+          fg.addColorStop(0, "rgba(40,150,196,.62)");
+          fg.addColorStop(1, "rgba(8,60,110,.78)");
+          g.fillStyle = fg;
+          g.fillRect(0, fy, W, H - fy);
+          g.strokeStyle = "rgba(255,255,255,.55)";
+          g.lineWidth = 2;
+          g.beginPath();
+          for (let x = -6; x <= W + 6; x += 8) {
+            const yy = fy + Math.sin((x - st.off * 1.4) / 30 * 6.283) * 2.2 + Math.sin((x * 1.7 - st.off * 1.8) / 30 * 6.283) * 1;
+            x === -6 ? g.moveTo(x, yy) : g.lineTo(x, yy);
+          }
+          g.stroke();
+          for (let i = 0; i < 3; i++) {
+            const q = (tm * 0.5 + i / 3) % 1;
+            g.strokeStyle = `rgba(255,255,255,${0.5 * (1 - q)})`;
+            g.lineWidth = 2;
+            g.beginPath();
+            g.ellipse(180, fy + 3, 16 + q * 34, 4 + q * 8, 0, 0, 7);
+            g.stroke();
+          }
+        }
+        if (st.fell) {
+          const X = 180 + sd * 112;
+          [[0.3, 1], [1.5, 1.25]].forEach(([at, k]) => {
+            const a2 = F - at;
+            if (a2 < 0 || a2 > 1) return;
+            for (let i = 0; i < 22; i++) {
+              const an = -1.57 + (i - 10.5) * 0.115, v = (150 + i * 37 % 90) * k, x = X + Math.cos(an) * v * a2 * 0.9, y = 472 + Math.sin(an) * v * a2 * 1.5 + a2 * a2 * 330;
+              if (y > 486) continue;
+              g.fillStyle = `rgba(255,255,255,${0.95 * (1 - a2)})`;
+              g.beginPath();
+              g.arc(x, y, (3 + i % 4 * 1.3) * k, 0, 7);
+              g.fill();
+            }
+            g.strokeStyle = `rgba(255,255,255,${0.8 * (1 - a2)})`;
+            g.lineWidth = 3;
+            g.beginPath();
+            g.ellipse(X, 476, 30 + a2 * 70 * k, 6 + a2 * 13, 0, 0, 7);
+            g.stroke();
+          });
+          if (F > BITE && F < 1.9) {
+            const q = Math.min(1, (F - BITE) * 7), z = (1.3 - 0.3 * q) * 40;
+            g.save();
+            g.translate(X > 180 ? 98 : 262, 392);
+            g.rotate(-0.1 * sd);
+            g.globalAlpha = Math.min(1, (1.9 - F) * 4);
+            txt(g, "CHOMP!", 0, 0, z, "#ffe14a", "center", 10);
+            g.restore();
+          }
+          if (F > 2.1) for (let i = 0; i < 5; i++) {
+            const b = (F * 0.7 + i * 0.21) % 1;
+            g.strokeStyle = `rgba(255,255,255,${0.8 * (1 - b)})`;
+            g.lineWidth = 1.6;
+            g.beginPath();
+            g.arc(X + Math.sin(i * 2.4 + F * 2) * 14, 520 - b * 46, 2.5 + i % 3 * 1.6, 0, 7);
+            g.stroke();
+          }
+        }
+        const L = lim(Math.max(0, t)), cx = W / 2, cy = 110, R = 76;
+        panel(g, cx - 100, 42, 200, 86, 14);
+        g.lineCap = "butt";
+        g.lineWidth = 17;
+        g.strokeStyle = "#120a05";
+        g.beginPath();
+        g.arc(cx, cy, R - 20, -Math.PI / 2 - 1.14, -Math.PI / 2 + 1.14);
+        g.stroke();
+        g.lineWidth = 12;
+        g.strokeStyle = "#e5452f";
+        g.beginPath();
+        g.arc(cx, cy, R - 20, -Math.PI / 2 - 1.1, -Math.PI / 2 + 1.1);
+        g.stroke();
+        g.strokeStyle = "#58c95e";
+        g.beginPath();
+        g.arc(cx, cy, R - 20, -Math.PI / 2 - L * 1.1 / 0.82, -Math.PI / 2 + L * 1.1 / 0.82);
+        g.stroke();
+        g.lineWidth = 3;
+        g.strokeStyle = "rgba(255,255,255,.4)";
+        g.beginPath();
+        g.arc(cx, cy, R - 16.5, -Math.PI / 2 - 1.08, -Math.PI / 2 + 1.08);
+        g.stroke();
+        const a = -Math.PI / 2 + clamp(st.th / 0.82 * 1.1, -1.3, 1.3);
+        for (const [c, w] of [["#22180f", 6.4], ["#fff6dc", 3.4]]) {
+          g.lineCap = "round";
+          g.strokeStyle = c;
+          g.lineWidth = w;
+          g.beginPath();
+          g.moveTo(cx, cy);
+          g.lineTo(cx + Math.cos(a) * (R - 12), cy + Math.sin(a) * (R - 12));
+          g.stroke();
+        }
+        ball(g, cx, cy, 6.4, "#e8b84a");
+        if (o.adv && t < 30 && t >= 0 && api.live()) {
+          g.fillStyle = "#ffd77a";
+          g.font = '700 13px "Fredoka",sans-serif';
+          g.fillText("Wide zone: " + Math.ceil(30 - t) + "s", cx, 148);
+        }
+      }
+    };
+  }
+};
+var MAZE = {
+  id: "ball-maze",
+  name: "Ball Maze",
+  rules: "Tilt the board to roll your ball from the top corner to the flag. Drag anywhere (or use the arrow keys) to tilt: the ball rolls the opposite way, so tilt left to send it right and up to send it down. It keeps rolling, so ease off before corners. Fall in a hole and you go back to the start. First to the flag wins.",
+  settings: [
+    { id: "time", label: "Time limit (seconds)", type: "number", def: 150, min: 30, max: 900 },
+    { id: "size", label: "Maze size", type: "select", def: "small", opts: ["small", "large"] },
+    { id: "holes", label: "Holes", type: "select", def: "visible", opts: ["visible", "hidden"] },
+    { id: "adv", label: "Advantage: checkpoint halfway", type: "check", def: false }
+  ],
+  botTime: (o) => (o.size === "large" ? 95 : 60) * (o.holes === "hidden" ? 1.35 : 1),
+  label: (p, s) => s.done ? "Reached the flag" : Math.round(p * 100) + "% of the way",
+  mount(api) {
+    const o = api.opts, r = mkRng(api.seed), C = o.size === "large" ? 7 : 6, Rw = o.size === "large" ? 10 : 8;
+    const cell = Math.min((W - 24) / C, (H - 70) / Rw), X0 = (W - cell * C) / 2, Y0 = 52;
+    const wE = [], wS = [];
+    for (let c = 0; c < C; c++) {
+      wE[c] = [];
+      wS[c] = [];
+      for (let y = 0; y < Rw; y++) {
+        wE[c][y] = true;
+        wS[c][y] = true;
+      }
+    }
+    {
+      const seen = /* @__PURE__ */ new Set(["0,0"]), stack = [[0, 0]];
+      while (stack.length) {
+        const [c, y] = stack[stack.length - 1];
+        const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [c + a, y + b]).filter(([a, b]) => a >= 0 && b >= 0 && a < C && b < Rw && !seen.has(a + "," + b));
+        if (!nb.length) {
+          stack.pop();
+          continue;
+        }
+        const [nc, ny] = nb[Math.floor(r() * nb.length)];
+        if (nc > c) wE[c][y] = false;
+        else if (nc < c) wE[nc][y] = false;
+        else if (ny > y) wS[c][y] = false;
+        else wS[c][ny] = false;
+        seen.add(nc + "," + ny);
+        stack.push([nc, ny]);
+      }
+    }
+    const open = (c, y, a, b) => {
+      const nc = c + a, ny = y + b;
+      if (nc < 0 || ny < 0 || nc >= C || ny >= Rw) return false;
+      if (a === 1) return !wE[c][y];
+      if (a === -1) return !wE[nc][y];
+      if (b === 1) return !wS[c][y];
+      return !wS[c][ny];
+    };
+    const prev = {}, q = [[0, 0]];
+    prev["0,0"] = null;
+    while (q.length) {
+      const [c, y] = q.shift();
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (open(c, y, a, b) && !(c + a + "," + (y + b) in prev)) {
+        prev[c + a + "," + (y + b)] = [c, y];
+        q.push([c + a, y + b]);
+      }
+    }
+    const path = [];
+    let cur = [C - 1, Rw - 1];
+    while (cur) {
+      path.unshift(cur);
+      cur = prev[cur[0] + "," + cur[1]];
+    }
+    const pidx = {};
+    path.forEach(([c, y], i) => pidx[c + "," + y] = i);
+    const ctr = (c, y) => [X0 + (c + 0.5) * cell, Y0 + (y + 0.5) * cell];
+    const holes = [], BR = cell * 0.14, HR = cell * 0.18;
+    path.forEach(([c, y], i) => {
+      if (i < 2 || i > path.length - 3 || i % 3 !== 1) return;
+      const nx = path[i + 1], dx = nx[0] - c, dy = nx[1] - y, side = r() < 0.5 ? -1 : 1, [px, py] = ctr(c, y);
+      holes.push(dx ? [px, py + side * cell * 0.21] : [px + side * cell * 0.21, py]);
+    });
+    for (let c = 0; c < C; c++) for (let y = 0; y < Rw; y++) {
+      if (pidx[c + "," + y] != null || r() > 0.35) continue;
+      const [px, py] = ctr(c, y);
+      holes.push([px + (r() - 0.5) * cell * 0.3, py + (r() - 0.5) * cell * 0.3]);
+    }
+    const TH = Math.max(4, cell * 0.1), walls = [];
+    const addW = (x, y, w, h) => walls.push([x, y, w, h]);
+    addW(X0 - TH / 2, Y0 - TH / 2, cell * C + TH, TH);
+    addW(X0 - TH / 2, Y0 + cell * Rw - TH / 2, cell * C + TH, TH);
+    addW(X0 - TH / 2, Y0 - TH / 2, TH, cell * Rw + TH);
+    addW(X0 + cell * C - TH / 2, Y0 - TH / 2, TH, cell * Rw + TH);
+    for (let c = 0; c < C; c++) for (let y = 0; y < Rw; y++) {
+      if (c < C - 1 && wE[c][y]) addW(X0 + (c + 1) * cell - TH / 2, Y0 + y * cell - TH / 2, TH, cell + TH);
+      if (y < Rw - 1 && wS[c][y]) addW(X0 + c * cell - TH / 2, Y0 + (y + 1) * cell - TH / 2, cell + TH, TH);
+    }
+    const midI = Math.floor(path.length / 2), startCell = o.adv ? path[midI] : path[0], [sx, sy] = ctr(startCell[0], startCell[1]);
+    const goal = ctr(C - 1, Rw - 1);
+    const st = { x: sx, y: sy, vx: 0, vy: 0, best: o.adv ? midI : 0, fall: 0, seen: /* @__PURE__ */ new Set(), joy: null, keys: {} };
+    st.wood = new Image();
+    st.wood.src = "img/sc_woodl.webp";
+    if (o.adv) st.checkpoint = [sx, sy];
+    api.ctrl(`<p class="note">Drag or use the arrow keys to tilt. The ball rolls the opposite way.</p>`);
+    api.on("pointerdown", (e) => {
+      const [x, y] = local(e);
+      st.joy = { ox: x, oy: y, x, y };
+    });
+    api.on("pointermove", (e) => {
+      if (!st.joy) return;
+      const [x, y] = local(e);
+      st.joy.x = x;
+      st.joy.y = y;
+    });
+    const endJ = () => {
+      st.joy = null;
+    };
+    api.on("pointerup", endJ);
+    api.on("pointercancel", endJ);
+    const map = { ArrowLeft: "l", a: "l", A: "l", ArrowRight: "r", d: "r", D: "r", ArrowUp: "u", w: "u", W: "u", ArrowDown: "d", s: "d", S: "d" };
+    api.key((k) => {
+      if (map[k]) st.keys[map[k]] = true;
+    });
+    api.keyUp((k) => {
+      if (map[k]) st.keys[map[k]] = false;
+    });
+    const report = (done) => api.report({ p: done ? 1 : Math.min(0.98, st.best / (path.length - 1)), done });
+    report(false);
+    return {
+      frame(t, dt) {
+        const g = api.g;
+        if (api.live()) {
+          if (st.fall > 0) {
+            st.fall -= dt;
+            if (st.fall <= 0) {
+              [st.x, st.y] = st.checkpoint || [sx, sy];
+              st.vx = st.vy = 0;
+            }
+          } else {
+            let ax = 0, ay = 0;
+            if (st.joy) {
+              ax = clamp((st.joy.x - st.joy.ox) / 45, -1, 1);
+              ay = clamp((st.joy.y - st.joy.oy) / 45, -1, 1);
+            }
+            ax += (st.keys.r ? 1 : 0) - (st.keys.l ? 1 : 0);
+            ay += (st.keys.d ? 1 : 0) - (st.keys.u ? 1 : 0);
+            const al = Math.hypot(ax, ay);
+            if (al > 1) {
+              ax /= al;
+              ay /= al;
+            }
+            ax = -ax;
+            ay = -ay;
+            st.tilt = [ax, ay];
+            const acc = cell * 9;
+            st.vx += ax * acc * dt;
+            st.vy += ay * acc * dt;
+            const fr = Math.exp(-1.6 * dt);
+            st.vx *= fr;
+            st.vy *= fr;
+            const mv = cell * 6, sp = Math.hypot(st.vx, st.vy);
+            if (sp > mv) {
+              st.vx *= mv / sp;
+              st.vy *= mv / sp;
+            }
+            const steps = Math.ceil(Math.max(Math.abs(st.vx), Math.abs(st.vy)) * dt / (BR * 0.5)) || 1;
+            for (let s = 0; s < steps; s++) {
+              st.x += st.vx * dt / steps;
+              st.y += st.vy * dt / steps;
+              for (const [wx, wy, ww, wh] of walls) {
+                const cx = clamp(st.x, wx, wx + ww), cy = clamp(st.y, wy, wy + wh), dx = st.x - cx, dy = st.y - cy, d = Math.hypot(dx, dy);
+                if (d < BR) {
+                  if (d < 1e-6) {
+                    continue;
+                  }
+                  const nx = dx / d, ny = dy / d;
+                  st.x = cx + nx * BR;
+                  st.y = cy + ny * BR;
+                  const vn = st.vx * nx + st.vy * ny;
+                  if (vn < 0) {
+                    st.vx -= 1.35 * vn * nx;
+                    st.vy -= 1.35 * vn * ny;
+                  }
+                }
+              }
+            }
+            for (const h of holes) {
+              if (Math.hypot(st.x - h[0], st.y - h[1]) < HR * 0.8) {
+                st.fall = 0.7;
+                st.fx = h[0];
+                st.fy = h[1];
+                st.seen.add(h);
+                SFX.bad();
+                break;
+              }
+            }
+            const c = Math.floor((st.x - X0) / cell), y = Math.floor((st.y - Y0) / cell), pi = pidx[c + "," + y];
+            if (pi != null && pi > st.best) {
+              st.best = pi;
+              if (o.adv && pi >= midI) st.checkpoint = st.checkpoint || [sx, sy];
+            }
+            report(false);
+            if (Math.hypot(st.x - goal[0], st.y - goal[1]) < cell * 0.3) {
+              report(true);
+              SFX.win();
+              api.finish();
+            }
+          }
+        }
+        scene(g, "woodd", 0, "#5b3820");
+        const tl = st.tilt || [0, 0], mw = cell * C, mh = cell * Rw;
+        g.save();
+        g.shadowColor = "rgba(0,0,0,.6)";
+        g.shadowBlur = 26;
+        g.shadowOffsetX = 8 - tl[0] * 14;
+        g.shadowOffsetY = 12 - tl[1] * 14;
+        g.fillStyle = "#d2a164";
+        g.fillRect(X0, Y0, mw, mh);
+        g.restore();
+        cached(g, "mzf" + (st.wood && st.wood.complete && st.wood.naturalWidth ? 1 : 0) + cell.toFixed(2) + api.seed, mw, mh, 0, X0, Y0, (q2) => {
+          q2.fillStyle = "#d9ab6c";
+          q2.fillRect(0, 0, mw, mh);
+          const im = st.wood;
+          if (im && im.complete && im.naturalWidth) q2.drawImage(im, 0, 0, 720, 720 * mh / mw, 0, 0, mw, mh);
+        });
+        if (tl[0] || tl[1]) {
+          const gr2 = g.createLinearGradient(X0 + mw / 2 - tl[0] * mw / 2, Y0 + mh / 2 - tl[1] * mh / 2, X0 + mw / 2 + tl[0] * mw / 2, Y0 + mh / 2 + tl[1] * mh / 2);
+          gr2.addColorStop(0, "rgba(0,0,0,.24)");
+          gr2.addColorStop(1, "rgba(255,255,255,.2)");
+          g.fillStyle = gr2;
+          g.fillRect(X0, Y0, mw, mh);
+        }
+        g.fillStyle = "rgba(255,138,42,.25)";
+        const [s0x, s0y] = ctr(path[0][0], path[0][1]);
+        g.beginPath();
+        g.arc(s0x, s0y, cell * 0.34, 0, 7);
+        g.fill();
+        if (o.adv) {
+          const [mx, my] = ctr(path[midI][0], path[midI][1]);
+          g.strokeStyle = "rgba(255,215,122,.8)";
+          g.lineWidth = 2;
+          g.setLineDash([4, 4]);
+          g.beginPath();
+          g.arc(mx, my, cell * 0.34, 0, 7);
+          g.stroke();
+          g.setLineDash([]);
+        }
+        const showAll = o.holes !== "hidden" || t < 3;
+        holes.forEach((h) => {
+          if (!showAll && !st.seen.has(h)) return;
+          g.fillStyle = "rgba(255,236,190,.55)";
+          g.beginPath();
+          g.arc(h[0] + 0.6, h[1] + 1.2, HR + 1.8, 0, 7);
+          g.fill();
+          const hg = g.createRadialGradient(h[0], h[1] + HR * 0.5, HR * 0.1, h[0], h[1], HR);
+          hg.addColorStop(0, "#3a2210");
+          hg.addColorStop(1, "#0c0502");
+          g.fillStyle = hg;
+          g.beginPath();
+          g.arc(h[0], h[1], HR, 0, 7);
+          g.fill();
+          g.strokeStyle = "#5e3718";
+          g.lineWidth = 1.8;
+          g.stroke();
+        });
+        if (o.holes === "hidden" && t >= 0 && t < 3 && api.live()) {
+          txt(g, "Memorize the holes! " + Math.ceil(3 - t), W / 2, H - 13, 20, "#ffd77a");
+        }
+        cached(g, "mzw" + cell.toFixed(2) + api.seed, W, H, 0, 0, 0, (q2) => {
+          q2.save();
+          q2.shadowColor = "rgba(40,18,2,.6)";
+          q2.shadowBlur = 9;
+          q2.shadowOffsetX = 6;
+          q2.shadowOffsetY = 9;
+          q2.fillStyle = "#22180f";
+          walls.forEach(([x, y, w, h]) => {
+            rrect(q2, x - 0.8, y - 0.8, w + 1.6, h + 1.6, 2.4);
+            q2.fill();
+          });
+          q2.restore();
+          q2.fillStyle = "#22180f";
+          walls.forEach(([x, y, w, h]) => {
+            rrect(q2, x - 0.8, y - 0.8, w + 1.6, h + 1.6, 2.4);
+            q2.fill();
+          });
+          q2.fillStyle = "#8f5a2e";
+          walls.forEach(([x, y, w, h]) => {
+            rrect(q2, x + 0.6, y + 0.6, w - 1.2, h - 1.2, 1.6);
+            q2.fill();
+          });
+          q2.fillStyle = "#c98a4e";
+          walls.forEach(([x, y, w, h]) => {
+            if (w > h) q2.fillRect(x + 1.4, y + 1, w - 2.8, h * 0.4);
+            else q2.fillRect(x + 1, y + 1.4, w * 0.4, h - 2.8);
+          });
+          q2.fillStyle = "rgba(255,226,170,.6)";
+          walls.forEach(([x, y, w, h]) => {
+            if (w > h) q2.fillRect(x + 1.4, y + 1, w - 2.8, 0.9);
+            else q2.fillRect(x + 1, y + 1.4, 0.9, h - 2.8);
+          });
+        });
+        glow(g, goal[0], goal[1], cell * 0.5, "255,210,90", 0.4 + 0.2 * Math.sin(t * 4));
+        g.lineJoin = "round";
+        g.lineCap = "round";
+        for (const [c, w] of [["#22180f", 5], ["#d9a868", 2.6]]) {
+          g.strokeStyle = c;
+          g.lineWidth = w;
+          g.beginPath();
+          g.moveTo(goal[0], goal[1] - cell * 0.34);
+          g.lineTo(goal[0], goal[1] + cell * 0.2);
+          g.stroke();
+        }
+        {
+          const wv = Math.sin(t * 5) * cell * 0.03;
+          g.beginPath();
+          g.moveTo(goal[0] + 1.4, goal[1] - cell * 0.34);
+          g.quadraticCurveTo(goal[0] + cell * 0.16, goal[1] - cell * 0.36 + wv, goal[0] + cell * 0.32, goal[1] - cell * 0.22 + wv);
+          g.quadraticCurveTo(goal[0] + cell * 0.14, goal[1] - cell * 0.16 + wv, goal[0] + 1.4, goal[1] - cell * 0.08);
+          g.closePath();
+          g.fillStyle = lin(g, 0, goal[1] - cell * 0.34, 0, goal[1] - cell * 0.08, "#ffb45e", "#e0500f");
+          g.fill();
+          g.strokeStyle = "#22180f";
+          g.lineWidth = 1.6;
+          g.stroke();
+        }
+        const fs = st.fall > 0 ? Math.max(0.1, st.fall / 0.7) : 1, bx = st.fall > 0 ? st.fx + (st.x - st.fx) * fs : st.x, by = st.fall > 0 ? st.fy + (st.y - st.fy) * fs : st.y;
+        g.fillStyle = "rgba(0,0,0,.25)";
+        g.beginPath();
+        g.arc(bx + 2, by + 3, BR * fs, 0, 7);
+        g.fill();
+        const gr = g.createRadialGradient(bx - BR * 0.4, by - BR * 0.4, 1, bx, by, BR * fs);
+        gr.addColorStop(0, "#fff");
+        gr.addColorStop(1, "#9aa3a8");
+        g.fillStyle = gr;
+        g.beginPath();
+        g.arc(bx, by, BR * fs, 0, 7);
+        g.fill();
+        if (st.joy) {
+          g.strokeStyle = "rgba(255,255,255,.5)";
+          g.lineWidth = 2;
+          g.beginPath();
+          g.arc(st.joy.ox, st.joy.oy, 45, 0, 7);
+          g.stroke();
+          g.fillStyle = "rgba(255,255,255,.55)";
+          g.beginPath();
+          g.arc(st.joy.ox + clamp(st.joy.x - st.joy.ox, -45, 45), st.joy.oy + clamp(st.joy.y - st.joy.oy, -45, 45), 14, 0, 7);
+          g.fill();
+        }
+        g.fillStyle = "#f6ead0";
+        g.font = '700 15px "Fredoka",sans-serif';
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText(Math.round(Math.min(0.98, st.best / (path.length - 1)) * 100) + "% of the way", W / 2, 24);
+      }
+    };
+  }
+};
 var LIVE = {};
 var botLive = (b) => LIVE[b.n] || { p: 0 };
+var SNACK = {
+  id: "snack-attack",
+  name: "Snack Attack",
+  rules: "Everyone shares one beach and food falls from the sky. Slide your cup left and right (drag, or the arrow keys) to catch it. Other cups block your way, so hop over them: tap a Hop button, or press Up or Space to hop the way you are facing. You can catch things in mid-air too. Coconuts and bananas are 1 point, fish 2, golden coconuts 5. Catch a boulder and you are stunned for a few seconds. Most points when time runs out wins.",
+  settings: [
+    { id: "time", label: "Round length (seconds)", type: "number", def: 60, min: 30, max: 300 },
+    { id: "speed", label: "Drop speed", type: "select", def: "normal", opts: ["slow", "normal", "fast"] },
+    { id: "bots", label: "Bot skill", type: "select", def: "normal", opts: ["easy", "normal", "hard"] },
+    { id: "adv", label: "Advantage: shield from the first boulder", type: "check", def: false }
+  ],
+  noTime: true,
+  score: (s) => s.pts || 0,
+  label: (p, s) => (s.pts || 0) + " pts",
+  makeBot: (n) => ({ n }),
+  bot: botLive,
+  mount(api) {
+    const o = api.opts, r = mkRng(api.seed), SPD = { slow: 0.8, normal: 1, fast: 1.25 }[o.speed] || 1, L = api.limit, SK = { easy: 0.6, normal: 0.85, hard: 1.05 }[o.bots] || 0.85;
+    const TYPES = { coco: 1, banana: 1, fish: 2, gold: 5, rock: 0 };
+    const drops = [];
+    let tt = 0.8;
+    while (tt < L - 1) {
+      const u = tt / L, k = r(), rock = 0.14 + 0.12 * u;
+      const type = k < rock ? "rock" : k < rock + 0.05 ? "gold" : k < rock + 0.2 ? "fish" : k < rock + 0.46 ? "banana" : "coco";
+      drops.push({ t: tt, x: 24 + r() * (W - 48), type, v: (170 + 140 * u) * SPD * (0.85 + r() * 0.3), gone: false });
+      tt += Math.max(0.3, 0.8 - 0.45 * u) * (0.75 + r() * 0.5) / SPD;
+    }
+    const CY = 478, CW = 27, COL = ["#ff8a2a", "#ff6b5b", "#7fe08a", "#4fb3ff"];
+    const P = ["You", ...BOTS].map((n, i) => ({ n, me: i === 0, x: 60 + i * 80, tx: 60 + i * 80, pts: 0, stun: 0, shield: i === 0 && !!o.adv, col: COL[i], react: r() * 0.25, face: 1, air: 0, hx0: 0, hx1: 0, hopCd: 0 }));
+    const HOP = 0.5, HD = 2.6 * CW;
+    const hop = (p, d) => {
+      if (p.air > 0 || p.stun > 0 || p.hopCd > 0) return;
+      p.face = d;
+      p.air = HOP;
+      p.hx0 = p.x;
+      p.hx1 = clamp(p.x + d * HD, CW, W - CW);
+      p.hopCd = 0.15;
+      if (p.me) tone(520, 0.08, "triangle", 0.05, 1.6);
+    };
+    const lift = (p) => p.air > 0 ? Math.sin((1 - p.air / HOP) * Math.PI) * 70 : 0;
+    const st = { pops: [], keys: {}, drag: false };
+    api.ctrl(`<button class="big" id="saL" style="min-width:120px">◀ Hop</button><button class="big" id="saR" style="min-width:120px">Hop ▶</button><p class="note">Drag on the beach to slide. Hop over cups that are in your way.</p>`);
+    $("saL").addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      if (api.live()) hop(P[0], -1);
+    });
+    $("saR").addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      if (api.live()) hop(P[0], 1);
+    });
+    api.on("pointerdown", (e) => {
+      st.drag = true;
+      P[0].tx = local(e)[0];
+    });
+    api.on("pointermove", (e) => {
+      if (st.drag) P[0].tx = local(e)[0];
+    });
+    const up = () => {
+      st.drag = false;
+    };
+    api.on("pointerup", up);
+    api.on("pointercancel", up);
+    api.key((k) => {
+      if (k === "ArrowLeft" || k === "a" || k === "A") {
+        st.keys.l = true;
+        P[0].face = -1;
+      }
+      if (k === "ArrowRight" || k === "d" || k === "D") {
+        st.keys.r = true;
+        P[0].face = 1;
+      }
+      if ((k === "ArrowUp" || k === " " || k === "w" || k === "W") && api.live()) hop(P[0], P[0].face);
+    });
+    api.keyUp((k) => {
+      if (k === "ArrowLeft" || k === "a" || k === "A") st.keys.l = false;
+      if (k === "ArrowRight" || k === "d" || k === "D") st.keys.r = false;
+    });
+    const sync = () => P.forEach((p) => {
+      const s = { pts: p.pts, p: p.pts / 100 };
+      if (p.me) api.report(s);
+      else LIVE[p.n] = s;
+    });
+    sync();
+    const yOf = (d, t) => (t - d.t) * d.v;
+    const radg = (g, x, y, r0, r1, c0, c1) => {
+      const q = g.createRadialGradient(x, y, r0, x, y, r1);
+      q.addColorStop(0, c0);
+      q.addColorStop(1, c1);
+      return q;
+    };
+    const icon = (g, type, x, y, t, ph) => {
+      g.save();
+      g.translate(x, y);
+      g.scale(1.2, 1.2);
+      g.lineJoin = "round";
+      g.lineCap = "round";
+      const spin = type === "rock" ? Math.sin(t * 3 + ph) * 0.5 : type === "fish" ? Math.sin(t * 6 + ph) * 0.28 : Math.sin(t * 2.2 + ph) * 0.45;
+      g.rotate(spin);
+      if (type === "rock") {
+        g.fillStyle = "rgba(0,0,0,.22)";
+        g.beginPath();
+        g.ellipse(2, 14, 13, 4, 0, 0, 7);
+        g.fill();
+        const pts = [[-14, 3], [-11, -8], [-3, -14], [7, -12], [14, -3], [12, 8], [3, 14], [-8, 11]];
+        g.beginPath();
+        pts.forEach((q2, i) => i ? g.lineTo(q2[0], q2[1]) : g.moveTo(q2[0], q2[1]));
+        g.closePath();
+        g.fillStyle = radg(g, -5, -6, 2, 22, "#a7ada3", "#4d524c");
+        g.fill();
+        g.strokeStyle = "#2e322d";
+        g.lineWidth = 2;
+        g.stroke();
+        g.strokeStyle = "rgba(30,34,30,.7)";
+        g.lineWidth = 1.6;
+        g.beginPath();
+        g.moveTo(-2, -12);
+        g.lineTo(1, -4);
+        g.lineTo(-4, 2);
+        g.lineTo(2, 9);
+        g.stroke();
+        g.fillStyle = "rgba(255,255,255,.35)";
+        g.beginPath();
+        g.ellipse(-6, -7, 4, 2.2, -0.6, 0, 7);
+        g.fill();
+        g.fillStyle = "#ff6b5b";
+        g.font = '700 11px "Fredoka",sans-serif';
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.restore();
+        return;
+      }
+      if (type === "coco" || type === "gold") {
+        const G = type === "gold";
+        if (G) {
+          g.shadowColor = "#ffd34a";
+          g.shadowBlur = 16;
+        }
+        g.beginPath();
+        g.arc(0, 0, 13, 0, 7);
+        g.fillStyle = G ? radg(g, -4, -5, 1, 17, "#fff3a8", "#d99a10") : radg(g, -4, -5, 1, 17, "#a8743c", "#4a2c12");
+        g.fill();
+        g.shadowBlur = 0;
+        g.strokeStyle = G ? "#9a6a08" : "#2d1808";
+        g.lineWidth = 2;
+        g.stroke();
+        if (!G) {
+          g.strokeStyle = "rgba(40,22,8,.55)";
+          g.lineWidth = 1;
+          for (let k = 0; k < 7; k++) {
+            const a = k * 0.9 + 0.4;
+            g.beginPath();
+            g.moveTo(Math.cos(a) * 6, Math.sin(a) * 6);
+            g.lineTo(Math.cos(a) * 12, Math.sin(a) * 12);
+            g.stroke();
+          }
+        }
+        g.fillStyle = G ? "#b57a0a" : "#1d1006";
+        [[-4, 1], [4, 1], [0, 6]].forEach((q2) => {
+          g.beginPath();
+          g.arc(q2[0], q2[1], 2, 0, 7);
+          g.fill();
+        });
+        g.fillStyle = "rgba(255,255,255," + (G ? 0.8 : 0.35) + ")";
+        g.beginPath();
+        g.ellipse(-5, -7, 4.5, 2.6, -0.7, 0, 7);
+        g.fill();
+        if (G) {
+          g.fillStyle = "#fff";
+          const tw = Math.sin(t * 9 + ph) * 0.5 + 0.5;
+          g.globalAlpha = tw;
+          [[13, -12], [-14, -8], [12, 12]].forEach((q2, i) => {
+            const z = 2 + tw * 3 + i * 0.3;
+            g.beginPath();
+            g.moveTo(q2[0], q2[1] - z);
+            g.lineTo(q2[0] + z * 0.35, q2[1]);
+            g.lineTo(q2[0], q2[1] + z);
+            g.lineTo(q2[0] - z * 0.35, q2[1]);
+            g.closePath();
+            g.fill();
+          });
+          g.globalAlpha = 1;
+        }
+        g.restore();
+        return;
+      }
+      if (type === "banana") {
+        g.fillStyle = "rgba(0,0,0,.18)";
+        g.beginPath();
+        g.ellipse(1, 12, 12, 3, 0, 0, 7);
+        g.fill();
+        g.beginPath();
+        g.moveTo(-14, -7);
+        g.bezierCurveTo(-12, 10, 6, 15, 15, -2);
+        g.bezierCurveTo(8, 6, -4, 5, -9, -8);
+        g.closePath();
+        const q2 = g.createLinearGradient(0, -8, 0, 14);
+        q2.addColorStop(0, "#fff09a");
+        q2.addColorStop(0.5, "#ffd92e");
+        q2.addColorStop(1, "#e3a410");
+        g.fillStyle = q2;
+        g.fill();
+        g.strokeStyle = "#7a5208";
+        g.lineWidth = 2;
+        g.stroke();
+        g.strokeStyle = "rgba(255,255,255,.55)";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(-9, -3);
+        g.bezierCurveTo(-6, 6, 3, 9, 9, 2);
+        g.stroke();
+        g.fillStyle = "#5a3d12";
+        g.beginPath();
+        g.arc(-13, -8, 3.2, 0, 7);
+        g.fill();
+        g.beginPath();
+        g.arc(15, -3, 2.6, 0, 7);
+        g.fill();
+        g.restore();
+        return;
+      }
+      g.fillStyle = "rgba(0,0,0,.16)";
+      g.beginPath();
+      g.ellipse(0, 13, 13, 3, 0, 0, 7);
+      g.fill();
+      const wag = Math.sin(t * 10 + ph) * 3;
+      g.beginPath();
+      g.moveTo(10, 0);
+      g.quadraticCurveTo(21, -9 + wag, 22, -10 + wag);
+      g.quadraticCurveTo(18, 0, 22, 10 - wag);
+      g.quadraticCurveTo(21, 9 - wag, 10, 0);
+      g.fillStyle = "#ff9a3c";
+      g.fill();
+      g.strokeStyle = "#8a3d08";
+      g.lineWidth = 1.6;
+      g.stroke();
+      g.beginPath();
+      g.moveTo(-3, -7);
+      g.quadraticCurveTo(1, -15, 7, -8);
+      g.closePath();
+      g.fillStyle = "#ff9a3c";
+      g.fill();
+      g.stroke();
+      g.beginPath();
+      g.ellipse(0, 0, 14, 8, 0, 0, 7);
+      const q = g.createLinearGradient(0, -8, 0, 8);
+      q.addColorStop(0, "#5fd0ff");
+      q.addColorStop(0.55, "#2f93e8");
+      q.addColorStop(1, "#d6f1ff");
+      g.fillStyle = q;
+      g.fill();
+      g.strokeStyle = "#124a85";
+      g.lineWidth = 2;
+      g.stroke();
+      g.strokeStyle = "rgba(255,255,255,.4)";
+      g.lineWidth = 1;
+      for (let k = -1; k <= 1; k++) {
+        g.beginPath();
+        g.arc(k * 5, 0, 4, -1, 1);
+        g.stroke();
+      }
+      g.fillStyle = "#fff";
+      g.beginPath();
+      g.arc(-8, -2, 2.8, 0, 7);
+      g.fill();
+      g.fillStyle = "#10223a";
+      g.beginPath();
+      g.arc(-8.6, -2, 1.5, 0, 7);
+      g.fill();
+      g.strokeStyle = "#124a85";
+      g.lineWidth = 1.4;
+      g.beginPath();
+      g.arc(-11, 3, 2.2, 0.2, 1.8);
+      g.stroke();
+      g.restore();
+    };
+    return {
+      frame(t, dt) {
+        const g = api.g;
+        if (api.live()) {
+          const me = P[0];
+          if (st.keys.l) me.tx = me.x - 60;
+          if (st.keys.r) me.tx = me.x + 60;
+          if (!st.keys.l && !st.keys.r && !st.drag) me.tx = me.x;
+          P.slice(1).forEach((p) => {
+            if (p.stun > 0) {
+              p.tx = p.x;
+              return;
+            }
+            let best = null, bs = -1e9;
+            for (const d of drops) {
+              if (d.gone || t < d.t - 0.1) continue;
+              const y = yOf(d, t);
+              if (y > CY) continue;
+              const tl = (CY - y) / d.v, dist = Math.abs(d.x - p.x);
+              if (dist / (480 * SK) > tl + 0.05) continue;
+              const v = d.type === "rock" ? -1 : TYPES[d.type], sc = v * 3 - tl * 2 - dist / 200;
+              if (v > 0 && sc > bs) {
+                bs = sc;
+                best = d;
+              }
+            }
+            const threat = drops.find((d) => !d.gone && d.type === "rock" && t >= d.t && yOf(d, t) > CY - 110 && yOf(d, t) < CY && Math.abs(d.x - p.x) < CW + 16);
+            p.tx = threat ? p.x + (p.x < threat.x ? -80 : 80) : best ? best.x + Math.sin(t * 3 + p.react * 20) * 6 : p.x;
+            const dir = Math.sign(p.tx - p.x);
+            if (dir && Math.abs(p.tx - p.x) > CW * 1.5 && P.some((q) => q !== p && q.air <= 0 && Math.sign(q.x - p.x) === dir && Math.abs(q.x - p.x) < CW * 2.3 && Math.abs(q.x - p.x) < Math.abs(p.tx - p.x)) && r() < dt * 6 * SK) hop(p, dir);
+          });
+          P.forEach((p) => {
+            if (p.stun > 0) p.stun -= dt;
+            if (p.hopCd > 0 && p.air <= 0) p.hopCd -= dt;
+            if (p.air > 0) {
+              p.air -= dt;
+              const k = clamp(1 - p.air / HOP, 0, 1);
+              p.x = p.hx0 + (p.hx1 - p.hx0) * k;
+              if (p.air <= 0) {
+                p.air = 0;
+                p.x = p.hx1;
+                p.tx = p.x;
+                for (let it = 0; it < 6; it++) {
+                  const q = P.find((q2) => q2 !== p && q2.air <= 0 && Math.abs(q2.x - p.x) < CW * 2);
+                  if (!q) break;
+                  let nx = q.x + (p.x >= q.x ? 1 : -1) * CW * 2;
+                  if (nx < CW || nx > W - CW) nx = q.x - (p.x >= q.x ? 1 : -1) * CW * 2;
+                  p.x = clamp(nx, CW, W - CW);
+                }
+              }
+              return;
+            }
+            const sp = (p.me ? 520 : 480 * SK) * (p.stun > 0 ? 0 : 1);
+            let d = clamp(p.tx - p.x, -sp * dt, sp * dt);
+            if (d) p.face = Math.sign(d);
+            for (const q of P) {
+              if (q === p || q.air > 0) continue;
+              const gap = q.x - p.x;
+              if (d > 0 && gap > 0 && gap < CW * 2 + d) d = Math.max(0, gap - CW * 2);
+              if (d < 0 && gap < 0 && -gap < CW * 2 - d) d = Math.min(0, gap + CW * 2);
+            }
+            p.x = clamp(p.x + d, CW, W - CW);
+          });
+          for (const d of drops) {
+            if (d.gone || t < d.t) continue;
+            const y = yOf(d, t);
+            {
+              const p = P.filter((p2) => p2.stun <= 0 && Math.abs(d.x - p2.x) < CW + 5 && y >= CY - lift(p2) - 6 && y <= CY - lift(p2) + 14).sort((a, b) => Math.abs(d.x - a.x) - Math.abs(d.x - b.x))[0];
+              if (p) {
+                d.gone = true;
+                if (d.type === "rock") {
+                  if (p.shield) {
+                    p.shield = false;
+                    st.pops.push({ x: d.x, y: CY - 24, txt: "Blocked!", c: "#7fe08a", l: 1 });
+                  } else {
+                    p.stun = 2.5;
+                    st.pops.push({ x: d.x, y: CY - 24, txt: p.me ? "Stunned!" : p.n + " stunned", c: "#ff6b5b", l: 1 });
+                  }
+                  if (p.me) SFX.bad();
+                } else {
+                  p.pts += TYPES[d.type];
+                  st.pops.push({ x: d.x, y: CY - 24, txt: "+" + TYPES[d.type], c: p.col, l: 0.9 });
+                  if (p.me) SFX.good();
+                }
+                sync();
+              }
+            }
+            if (y > H + 30) d.gone = true;
+          }
+        }
+        beachBG(g, t);
+        if (t >= 0) for (const d of drops) {
+          if (d.gone || t < d.t) continue;
+          const y = yOf(d, t);
+          if (y < -20) continue;
+          snackArt(g, d.type, d.x, y, t, d.x * 0.37);
+        }
+        P.forEach((p) => {
+          const lf = lift(p);
+          if (lf) {
+            g.fillStyle = "rgba(0,0,0,.18)";
+            g.beginPath();
+            g.ellipse(p.x, CY + 30, CW * (1 - lf / 140), 5, 0, 0, 7);
+            g.fill();
+          }
+          const dim = p.stun > 0 ? 0.5 + 0.3 * Math.sin(t * 20) : 1;
+          g.save();
+          g.globalAlpha = dim;
+          if (p.me) drawAv(g, p.x, CY - lf + 79, 50, { pose: "cheer" });
+          basket(g, p.x, CY - lf, CW * 0.95, p.col);
+          g.restore();
+          if (p.shield) {
+            g.strokeStyle = "rgba(127,224,138,.8)";
+            g.lineWidth = 3;
+            g.beginPath();
+            g.arc(p.x, CY - lf + 8, CW + 8, Math.PI * 1.05, Math.PI * 1.95);
+            g.stroke();
+          }
+          g.fillStyle = p.col;
+          g.font = '700 12px "Fredoka",sans-serif';
+          g.textAlign = "center";
+          g.textBaseline = "middle";
+          g.lineWidth = 3;
+          g.strokeStyle = "rgba(30,20,8,.6)";
+          g.fillStyle = "#fff";
+          g.strokeText(p.me ? "You" : p.n, p.x, CY - lf + 17);
+          g.fillText(p.me ? "You" : p.n, p.x, CY - lf + 17);
+        });
+        st.pops.forEach((p) => {
+          p.l -= dt;
+          p.y -= 40 * dt;
+          g.globalAlpha = Math.max(0, p.l);
+          g.fillStyle = p.c;
+          g.font = '20px "Lilita One",sans-serif';
+          g.textAlign = "center";
+          g.fillText(p.txt, p.x, p.y);
+        });
+        st.pops = st.pops.filter((p) => p.l > 0);
+        g.globalAlpha = 1;
+        panel(g, 8, 8, W - 16, 34, 10);
+        g.font = '700 14px "Fredoka",sans-serif';
+        g.textBaseline = "middle";
+        P.forEach((p, i) => {
+          g.fillStyle = p.col;
+          g.textAlign = "center";
+          g.fillText(`${p.me ? "You" : p.n} ${p.pts}`, 8 + (W - 16) * (i + 0.5) / 4, 25);
+        });
+      }
+    };
+  }
+};
+var drumSong = (o, L, r) => {
+  const elim = o.mode === "elimination", SP = { slow: 0.8, normal: 1, fast: 1.2 }[o.speed] || 1;
+  const notes = [];
+  let t0 = 1.2, last = -1, rep = 0;
+  while (t0 < L - 0.6) {
+    const u = t0 / L, gap = Math.max(0.24, (0.6 - 0.3 * u) / SP) * (elim ? Math.max(0.6, 1 - t0 / 240) : 1);
+    let lane = Math.floor(r() * 4);
+    if (lane === last) {
+      rep++;
+      if (rep > 1) {
+        lane = (lane + 1 + Math.floor(r() * 3)) % 4;
+        rep = 0;
+      }
+    } else rep = 0;
+    last = lane;
+    notes.push({ t: t0, lane, hit: null });
+    if (r() < 0.12 + 0.1 * u) {
+      let l2 = (lane + 1 + Math.floor(r() * 3)) % 4;
+      notes.push({ t: t0, lane: l2, hit: null });
+    }
+    t0 += gap * (r() < 0.2 ? 0.5 : 1);
+  }
+  let mx = 0, cb = 0;
+  notes.forEach(() => {
+    cb++;
+    mx += Math.round(100 * Math.min(3, 1 + Math.floor(cb / 10) * 0.5));
+  });
+  return { notes, mx };
+};
+var DRUMS = {
+  id: "tiki-drums",
+  name: "Bongo Drums",
+  rules: "Notes fall down four lanes. Hit the matching drum (or the D, F, J and K keys) as each note crosses the line. A perfect hit is 100 points and a good one is 50. Every 10 hits in a row raises your bonus, up to 3 times the points, and a miss resets it. Hit a drum when no note is there and you lose 30 points and your bonus (in Elimination it counts as a miss). In Score mode the most points wins. In Elimination mode you are out after too many misses, and the notes keep speeding up.",
+  settings: [
+    { id: "time", label: "Round length (seconds)", type: "number", def: 60, min: 20, max: 300 },
+    { id: "mode", label: "Mode", type: "select", def: "score", opts: ["score", "elimination"] },
+    { id: "lives", label: "Misses allowed (elimination)", type: "number", def: 5, min: 1, max: 30 },
+    { id: "speed", label: "Note speed", type: "select", def: "normal", opts: ["slow", "normal", "fast"] },
+    { id: "adv", label: "Advantage: first 3 misses forgiven", type: "check", def: false }
+  ],
+  get survival() {
+    return (CUR.opts || {}).mode === "elimination";
+  },
+  noTime: true,
+  get score() {
+    return this.survival ? void 0 : ((s) => s.pts || 0);
+  },
+  label: (p, s) => s.fail ? "Out at " + fmt(s.at || 0) : DRUMS.survival ? s.done ? "Survived" : "Still drumming" : (s.pts || 0).toLocaleString("en-US") + " pts",
+  /* bots score real points too, out of the same song a player gets, so the board and the ranking always agree */
+  get makeBot() {
+    return this.survival ? void 0 : ((n, r, o, L) => ({ n, f: 0.2 + r() * 0.5, mx: drumSong(o, L, mkRng(Math.floor(r() * 1e9))).mx }));
+  },
+  get bot() {
+    return this.survival ? void 0 : ((b, t, L) => {
+      const p = b.f * Math.pow(Math.min(1, t / L), 1.25);
+      return { p, pts: Math.round(p * b.mx / 10) * 10 };
+    });
+  },
+  mount(api) {
+    const o = api.opts, L = api.limit, elim = o.mode === "elimination", Tt = { slow: 1.9, normal: 1.5, fast: 1.15 }[o.speed] || 1.5, { notes, mx } = drumSong(o, L, mkRng(api.seed));
+    const COL = ["#ff6b5b", "#ffd34a", "#7fe08a", "#4fb3ff"], KEYS = { d: 0, f: 1, j: 2, k: 3, D: 0, F: 1, J: 2, K: 3 }, LX = (i) => 45 + i * 90, HY = 470;
+    const st = { pts: 0, combo: 0, miss: 0, free: o.adv ? 3 : 0, pops: [], flash: [0, 0, 0, 0] };
+    api.ctrl(`<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%">${COL.map((c, i) => `<button id="dr${i}" style="min-height:64px;background:${c};border-color:${c};color:#2a1406;font-size:22px" aria-label="Drum ${i + 1}">${"DFJK"[i]}</button>`).join("")}</div>`);
+    const report = () => api.report(elim ? { p: clamp(api.t() / L, 0, 1) } : { p: mx ? st.pts / mx : 0, pts: st.pts });
+    report();
+    const missOne = () => {
+      st.combo = 0;
+      if (st.free > 0) {
+        st.free--;
+        st.pops.push({ x: W / 2, y: 300, txt: "Forgiven", c: "#7fe08a", l: 0.8 });
+        return;
+      }
+      st.miss++;
+      if (elim && st.miss > Number(o.lives || 5)) {
+        SFX.bad();
+        api.fail();
+      }
+    };
+    const hit = (lane) => {
+      if (!api.live()) return;
+      const t = api.t();
+      st.flash[lane] = 0.15;
+      tone(330 + lane * 110, 0.08, "triangle", 0.06);
+      let best = null, bd = 0.15;
+      for (const n of notes) {
+        if (n.hit || n.lane !== lane) continue;
+        const d = Math.abs(n.t - t);
+        if (d < bd) {
+          bd = d;
+          best = n;
+        }
+        if (n.t > t + 0.2) break;
+      }
+      if (!best) {
+        st.pops.push({ x: Math.max(LX(lane), 52), y: HY - 30, txt: "Wrong! -30", c: "#ff6b5b", l: 0.7 });
+        SFX.bad();
+        st.flash[lane] = 0;
+        if (elim) missOne();
+        else {
+          st.combo = 0;
+          st.pts = Math.max(0, st.pts - 30);
+          report();
+        }
+        return;
+      }
+      const perfect = bd < 0.07;
+      best.hit = perfect ? "p" : "g";
+      st.combo++;
+      const m = Math.min(3, 1 + Math.floor(st.combo / 10) * 0.5), gain = Math.round((perfect ? 100 : 50) * m);
+      st.pts += gain;
+      st.pops.push({ x: LX(lane), y: HY - 30, txt: perfect ? "Perfect" : "Good", c: perfect ? "#ffd34a" : "#fff", l: 0.6 });
+      report();
+    };
+    COL.forEach((c, i) => {
+      const b = $("dr" + i);
+      b.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        hit(i);
+      });
+      b.addEventListener("contextmenu", (e) => e.preventDefault());
+    });
+    api.on("pointerdown", (e) => {
+      const [x, y] = local(e);
+      if (y > 360) hit(clamp(Math.floor(x / 90), 0, 3));
+    });
+    api.key((k) => {
+      if (k in KEYS) hit(KEYS[k]);
+    });
+    return {
+      frame(t, dt) {
+        const g = api.g;
+        if (api.live()) {
+          for (const n of notes) {
+            if (n.hit) continue;
+            if (t - n.t > 0.15) {
+              n.hit = "m";
+              missOne();
+            } else if (n.t > t) break;
+          }
+          report();
+        }
+        scene(g, "night", 0, "#1b2358");
+        for (let i = 0; i < 4; i++) {
+          const x = LX(i);
+          g.fillStyle = lin(g, 0, 60, 0, HY, "rgba(12,8,30,0)", "rgba(12,8,30,.62)");
+          g.fillRect(x - 40, 56, 80, HY - 56);
+          g.fillStyle = lin(g, 0, 60, 0, HY, COL[i] + "00", COL[i] + "44");
+          g.fillRect(x - 40, 56, 80, HY - 56);
+          g.fillStyle = lin(g, 0, 60, 0, HY, COL[i] + "00", COL[i] + "cc");
+          g.fillRect(x - 40.6, 56, 1.6, HY - 56);
+          g.fillRect(x + 39, 56, 1.6, HY - 56);
+          if (st.flash[i] > 0) {
+            st.flash[i] -= dt;
+            g.fillStyle = lin(g, 0, 120, 0, HY, COL[i] + "00", COL[i] + "aa");
+            g.fillRect(x - 39, 120, 78, HY - 120);
+          }
+        }
+        for (let i = 0; i < 4; i++) {
+          const f = Math.max(0, st.flash[i]) / 0.15;
+          if (f > 0) glow(g, LX(i), HY, 66, "255,240,190", 0.6 * f);
+          spr(g, "drum" + i, LX(i), HY, 0.98, { sy: 1 - f * 0.09, sx: 1 + f * 0.05 });
+        }
+        for (const n of notes) {
+          if (n.hit && n.hit !== "m") continue;
+          const y = HY - (n.t - t) / Tt * (HY - 40);
+          if (y < -20) break;
+          if (y > H + 20) continue;
+          const q = clamp((y - 40) / (HY - 40), 0, 1);
+          if (!spr(g, "note" + n.lane, LX(n.lane), y, 0.8 + 0.2 * q, n.hit === "m" ? { a: 0.35 } : null)) {
+            g.fillStyle = COL[n.lane];
+            g.beginPath();
+            g.ellipse(LX(n.lane), y, 28, 11, 0, 0, 7);
+            g.fill();
+          }
+        }
+        st.pops.forEach((p) => {
+          p.l -= dt;
+          p.y -= 50 * dt;
+          g.globalAlpha = Math.max(0, p.l * 1.6);
+          txt(g, p.txt, p.x, p.y, 21, p.c);
+        });
+        st.pops = st.pops.filter((p) => p.l > 0);
+        g.globalAlpha = 1;
+        panel(g, 8, 8, W - 16, 40, 10);
+        g.fillStyle = "#f6ead0";
+        g.font = '700 16px "Fredoka",sans-serif';
+        g.textAlign = "left";
+        g.textBaseline = "middle";
+        g.fillText(elim ? `Misses ${st.miss}/${o.lives || 5}` + (st.free ? ` · ${st.free} free` : "") : st.pts.toLocaleString("en-US") + " pts", 20, 28);
+        g.textAlign = "right";
+        g.fillText(st.combo >= 10 ? "Combo " + st.combo + " ×" + Math.min(3, 1 + Math.floor(st.combo / 10) * 0.5) : "Combo " + st.combo, W - 20, 28);
+      }
+    };
+  }
+};
 var BRANCH = {
   id: "branch-leap",
   name: "Branch Leap",
@@ -1050,6 +3822,587 @@ var PLK = { board(g, o) {
     g.fill();
   }
 } };
+var PLINKO = {
+  id: "plinko",
+  name: "Plinko",
+  rules: "Everyone drops a ball on the same board at the same time. Slide your marker (drag, or the arrow keys) and press Drop before the countdown ends. Slot values are reshuffled every round. The lowest landing each round is eliminated, and the higher of the last two wins.",
+  settings: [
+    { id: "time", label: "Time limit (seconds)", type: "number", def: 300, min: 60, max: 900 },
+    { id: "mode", label: "Mode", type: "select", def: "survivor", opts: ["survivor"] },
+    { id: "aim", label: "Seconds to aim", type: "number", def: 8, min: 3, max: 30 },
+    { id: "adv", label: "Advantage: one re-drop", type: "check", def: false }
+  ],
+  noTime: true,
+  score: (s) => s.sc || 0,
+  label: (p, s) => s.lab || "Aiming",
+  endText: (y) => y.lab || "Done",
+  makeBot: (n) => ({ n }),
+  bot: botLive,
+  mount(api) {
+    const o = api.opts, r = mkRng(api.seed), least = o.mode === "least games", AIM = Math.max(3, Number(o.aim) || 8);
+    const PX0 = 24, PX1 = W - 24, TOP = 96, ROWS = 10, SY = 32, SX = 32, SLOTY = 430, BOTY = 500, NS = 9, SW = (PX1 - PX0) / NS, BR = 7, PR = 4;
+    const pegs = [];
+    for (let i = 0; i < ROWS; i++) {
+      const off = i % 2 ? SX / 2 : 0;
+      for (let x = PX0 + 12 + off; x <= PX1 - 10; x += SX) pegs.push([x, TOP + 40 + i * SY]);
+    }
+    const VALS = [10, 20, 30, 50, 80, 100, 150, 200, 500];
+    const shuffle = (a) => {
+      a = a.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(r() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    };
+    const COLS = ["#ff8a2a", "#ff6b5b", "#7fe08a", "#4fb3ff"];
+    const P = ["You", ...BOTS].map((n, i) => ({ n, me: i === 0, col: COLS[i], alive: true, safe: false, elimR: null, val: null, aimX: W / 2, ball: null, redrop: i === 0 && !!o.adv }));
+    const totalRounds = least ? 3 : P.length - 1;
+    const st = { round: 1, phase: "aim", pt: 0, slots: shuffle(VALS), log: "", done: false, keys: {} };
+    api.ctrl(`<button class="big" id="pkDrop">Drop</button><button id="pkRe" style="display:none">Re-drop</button>`);
+    const live = () => P.filter((p) => p.alive);
+    const inRound = () => live().filter((p) => !(least && p.safe));
+    const sync = () => {
+      P.forEach((p, i) => {
+        const place = p.place;
+        const sc = p.alive ? p.place ? 100 - p.place : 50 + (p.safe ? 1 : 0) + (p.val || 0) / 1e3 : 20 - (p.place || P.length);
+        const lab = p.place === 1 ? "Winner" : p.place ? "Placed " + p.place : !p.alive ? "Out in round " + p.elimR : p.safe ? "Safe" : p.val != null ? "Landed " + p.val : "Round " + st.round;
+        const s = { p: clamp(sc / 100, 0, 1), sc, lab, done: !!p.place, fail: !p.alive && !p.place };
+        if (p.me) api.report(s);
+        else LIVE[p.n] = s;
+      });
+    };
+    const dropBall = (p) => {
+      p.ball = { x: p.aimX + (r() - 0.5) * 2, y: TOP, vx: (r() - 0.5) * 12, vy: 0, done: false };
+      p.val = null;
+    };
+    const lockAll = () => {
+      inRound().forEach((p) => {
+        if (!p.ball) dropBall(p);
+      });
+      st.phase = "drop";
+      $("pkDrop").disabled = true;
+    };
+    $("pkDrop").onclick = (e) => {
+      e.currentTarget.blur();
+      const me = P[0];
+      if (!api.live() || st.phase !== "aim" || !me.alive || least && me.safe || me.ball) return;
+      dropBall(me);
+      SFX.drop();
+    };
+    $("pkRe").onclick = (e) => {
+      e.currentTarget.blur();
+      const me = P[0];
+      if (!me.redrop || st.phase !== "choice") return;
+      me.redrop = false;
+      $("pkRe").style.display = "none";
+      dropBall(me);
+      SFX.drop();
+      st.phase = "drop";
+    };
+    api.on("pointerdown", (e) => {
+      st.drag = true;
+      P[0].aimX = clamp(local(e)[0], PX0 + 8, PX1 - 8);
+    });
+    api.on("pointermove", (e) => {
+      if (st.drag && st.phase === "aim" && !P[0].ball) P[0].aimX = clamp(local(e)[0], PX0 + 8, PX1 - 8);
+    });
+    api.on("pointerup", () => st.drag = false);
+    api.on("pointercancel", () => st.drag = false);
+    api.key((k) => {
+      if (k === "ArrowLeft") st.keys.l = true;
+      if (k === "ArrowRight") st.keys.r = true;
+      if (k === " " || k === "Enter") $("pkDrop").click();
+    });
+    api.keyUp((k) => {
+      if (k === "ArrowLeft") st.keys.l = false;
+      if (k === "ArrowRight") st.keys.r = false;
+    });
+    P.slice(1).forEach((p) => {
+      p.aimX = PX0 + 20 + r() * (PX1 - PX0 - 40);
+    });
+    const step = (b, h) => {
+      b.vy += 900 * h;
+      b.x += b.vx * h;
+      b.y += b.vy * h;
+      for (const [px, py] of pegs) {
+        const dx = b.x - px, dy = b.y - py, d = Math.hypot(dx, dy);
+        if (d < BR + PR && d > 0) {
+          const nx = dx / d, ny = dy / d;
+          b.x = px + nx * (BR + PR);
+          b.y = py + ny * (BR + PR);
+          const vn = b.vx * nx + b.vy * ny;
+          if (vn < 0) {
+            b.vx -= 1.5 * vn * nx;
+            b.vy -= 1.5 * vn * ny;
+            b.vx += (r() - 0.5) * 18;
+            tone(900 + r() * 300, 0.02, "sine", 0.015);
+          }
+        }
+      }
+      if (b.x < PX0 + BR) {
+        b.x = PX0 + BR;
+        b.vx = Math.abs(b.vx) * 0.5;
+      }
+      if (b.x > PX1 - BR) {
+        b.x = PX1 - BR;
+        b.vx = -Math.abs(b.vx) * 0.5;
+      }
+      if (b.y > SLOTY) {
+        for (let k = 1; k < NS; k++) {
+          const dx = PX0 + k * SW;
+          if (Math.abs(b.x - dx) < BR + 1.5) {
+            b.x = b.x < dx ? dx - BR - 1.5 : dx + BR + 1.5;
+            b.vx *= -0.4;
+          }
+        }
+      }
+      if (b.y >= BOTY - BR) {
+        b.y = BOTY - BR;
+        b.vy = 0;
+        b.vx *= 0.5;
+        b.done = true;
+      }
+    };
+    const resolve = () => {
+      const rp = inRound();
+      rp.forEach((p) => {
+        const k = clamp(Math.floor((p.ball.x - PX0) / SW), 0, NS - 1);
+        p.val = st.slots[k];
+      });
+      const sorted = rp.slice().sort((a, b) => a.val - b.val || r() - 0.5);
+      if (!least) {
+        if (rp.length === 2) {
+          const [lo, hi] = sorted;
+          hi.place = 1;
+          lo.place = 2;
+          lo.alive = false;
+          lo.elimR = st.round;
+          st.log = `${hi.n} wins with ${hi.val}!`;
+          st.done = true;
+        } else {
+          const lo = sorted[0];
+          lo.alive = false;
+          lo.elimR = st.round;
+          lo.place = rp.length;
+          st.log = `${lo.n} is out with ${lo.val}`;
+        }
+      } else {
+        if (st.round < totalRounds) {
+          const hi = sorted[sorted.length - 1];
+          hi.safe = true;
+          st.log = `${hi.n} is safe with ${hi.val}`;
+        } else {
+          const lo = sorted[0];
+          lo.alive = false;
+          lo.elimR = st.round;
+          lo.place = P.length;
+          st.log = `${lo.n} is eliminated with ${lo.val}`;
+          st.done = true;
+          live().sort((a, b) => (b.safe ? 1 : 0) - (a.safe ? 1 : 0)).forEach((p, i) => p.place = i + 1);
+        }
+      }
+      sync();
+      SFX.tick();
+    };
+    sync();
+    return {
+      frame(t, dt) {
+        const g = api.g, me = P[0];
+        if (api.live() && !st.done) {
+          if (st.phase === "aim") {
+            st.pt += dt;
+            if (!me.ball) {
+              if (st.keys.l) me.aimX = clamp(me.aimX - 180 * dt, PX0 + 8, PX1 - 8);
+              if (st.keys.r) me.aimX = clamp(me.aimX + 180 * dt, PX0 + 8, PX1 - 8);
+            }
+            P.slice(1).forEach((p) => {
+              if (p.alive && !(least && p.safe) && !p.ball && st.pt > 1 + p.n.length % 3 * 1.3) dropBall(p);
+            });
+            const meDone = !me.alive || least && me.safe || me.ball;
+            if (st.pt >= AIM || meDone && inRound().every((p) => p.ball)) {
+              lockAll();
+            }
+          }
+          if (st.phase === "drop") {
+            let all = true;
+            inRound().forEach((p) => {
+              if (!p.ball.done) {
+                for (let k = 0; k < 6; k++) step(p.ball, dt / 6);
+                all = all && p.ball.done;
+              }
+            });
+            if (all) {
+              st.pt = 0;
+              if (me.redrop && inRound().includes(me)) {
+                st.phase = "choice";
+                $("pkRe").style.display = "";
+              } else {
+                st.phase = "reveal";
+                resolve();
+              }
+            }
+          } else if (st.phase === "choice") {
+            st.pt += dt;
+            if (st.pt > 3.5) {
+              $("pkRe").style.display = "none";
+              st.phase = "reveal";
+              st.pt = 0;
+              resolve();
+            }
+          } else if (st.phase === "reveal") {
+            st.pt += dt;
+            if (st.pt > 3.2) {
+              if (st.done) {
+                api.finish();
+              } else {
+                st.round++;
+                st.phase = "aim";
+                st.pt = 0;
+                st.slots = shuffle(VALS);
+                P.forEach((p) => {
+                  p.ball = null;
+                  p.val = null;
+                  if (!p.me) p.aimX = PX0 + 20 + r() * (PX1 - PX0 - 40);
+                });
+                $("pkDrop").disabled = false;
+                sync();
+              }
+            }
+          }
+        }
+        PLK.board(g, { PX0, PX1, TOP, SLOTY, BOTY, NS, SW, PR, pegs, slots: st.slots });
+        P.forEach((p) => {
+          if (!p.alive && !p.ball) return;
+          if (st.phase === "aim" && !p.ball && !(least && p.safe) && p.alive && (p.me || st.pt > 0.4)) {
+            g.globalAlpha = p.me ? 1 : 0.5;
+            g.fillStyle = p.col;
+            g.beginPath();
+            g.moveTo(p.aimX, TOP - 4);
+            g.lineTo(p.aimX - 8, TOP - 16);
+            g.lineTo(p.aimX + 8, TOP - 16);
+            g.fill();
+            g.globalAlpha = 1;
+          }
+          if (p.ball) {
+            ball(g, p.ball.x, p.ball.y, BR + 0.6, p.col, p.me ? "#ffffff" : void 0);
+          }
+        });
+        panel(g, 8, 8, W - 16, 64, 10);
+        g.fillStyle = "#f6ead0";
+        g.textAlign = "center";
+        g.font = '18px "Lilita One",sans-serif';
+        g.fillText(st.done ? "Game over" : `Round ${st.round} of ${totalRounds}` + (st.phase === "aim" ? ` · drop in ${Math.max(0, Math.ceil(AIM - st.pt))}` : ""), W / 2, 26);
+        g.font = '700 13px "Fredoka",sans-serif';
+        g.fillText(P.map((p) => `${p.me ? "You" : p.n}${!p.alive ? " ✗" : p.safe ? " ✓" : ""}`).join("   "), W / 2, 48);
+        if (st.phase === "choice") {
+          panel(g, 30, 236, W - 60, 44, 10);
+          g.fillStyle = "#7fe08a";
+          g.font = '18px "Lilita One",sans-serif';
+          g.fillText("Not happy? Re-drop in " + Math.ceil(3.5 - st.pt), W / 2, 258);
+        }
+        if (st.log && st.phase === "reveal" || st.done) {
+          panel(g, 30, 236, W - 60, 44, 10);
+          g.fillStyle = "#ffd77a";
+          g.font = '20px "Lilita One",sans-serif';
+          g.fillText(st.log, W / 2, 258);
+        }
+        if (least && me.safe && !st.done) {
+          g.fillStyle = "#7fe08a";
+          g.font = '700 14px "Fredoka",sans-serif';
+          g.fillText("You are safe this game", W / 2, 64);
+        }
+        if (!me.alive && !st.done) {
+          g.fillStyle = "#ff6b5b";
+          g.font = '700 14px "Fredoka",sans-serif';
+          g.fillText("You are out: watching", W / 2, 64);
+        }
+      }
+    };
+  }
+};
+var FACEQ = ["Who complains the most?", "Who is most likely to get PENALIZED tonight?", "Who would eat a baby carrot off the floor?", "Who would lose a fight with Sparkles the unicorn?", "Who is secretly the best player here?", "Who is most likely to blame lag?", "Who would forget their own birthday?", "Who would lose their car in a parking lot?", "Who is most likely to fall asleep on stream?", "Who would survive the longest in a zombie movie?", "Who would steal the Golden Carrot from a friend?", "Who talks the most trash?", "Who needs to go to bed right now?", "Who would be the worst babysitter?", "Who is most likely to say shut up Ferb?"];
+var FACE = {
+  id: "face-off",
+  name: "Face Off",
+  rules: "A question about everybody here appears. Pick the player you think most people will pick, yourself included. You score a point every time you match the most popular answer. If every name gets one vote, there is no majority and nobody scores. Most points after all the questions wins.",
+  settings: [
+    { id: "n", label: "Number of questions", type: "number", def: 6, min: 3, max: 20 },
+    { id: "secs", label: "Seconds per question", type: "number", def: 12, min: 5, max: 60 },
+    { id: "qs", label: "Your own questions (one per line, used first)", type: "area", def: "" },
+    { id: "adv", label: "Advantage: double points on question 1", type: "check", def: false }
+  ],
+  noTime: true,
+  limitFor: (o) => clamp((Number(o.n) || 6) * ((Number(o.secs) || 12) + 5) + 10, 30, 1800),
+  score: (s) => s.sc || 0,
+  label: (p, s) => (s.pts || 0) + " pts",
+  makeBot: (n) => ({ n }),
+  bot: botLive,
+  mount(api) {
+    const o = api.opts, r = mkRng(api.seed), N = clamp(Number(o.n) || 6, 3, 20), SEC = clamp(Number(o.secs) || 12, 5, 60);
+    const own = String(o.qs || "").split("\n").map((s) => s.trim()).filter(Boolean);
+    const pool = FACEQ.slice();
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(r() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const qs = own.concat(pool).slice(0, N);
+    while (qs.length < N) qs.push(pool[qs.length % pool.length]);
+    const names = ["You", ...BOTS], pts = [0, 0, 0, 0];
+    const st = { q: 0, phase: "ask", pt: 0, pick: null, votes: null, top: [] };
+    api.ctrl(`<div id="foBtns" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%">${names.map((n, i) => `<button id="fo${i}">${i === 0 ? "Me" : esc(n)}</button>`).join("")}</div>`);
+    const sync = () => {
+      names.forEach((n, i) => {
+        const s = { pts: pts[i], sc: pts[i] + (i === 0 ? 1e-3 : 0), p: pts[i] / N };
+        if (i === 0) api.report(s);
+        else LIVE[n] = s;
+      });
+    };
+    const choose = (i) => {
+      if (!api.live() || st.phase !== "ask") return;
+      st.pick = i;
+      SFX.tap();
+      names.forEach((n, k) => $("fo" + k).setAttribute("aria-pressed", k === i));
+    };
+    names.forEach((n, k) => $("fo" + k).onclick = (e) => {
+      e.currentTarget.blur();
+      choose(k);
+    });
+    api.key((k) => {
+      if (k >= "1" && k <= "4") choose(Number(k) - 1);
+    });
+    const reveal = () => {
+      const fav = Math.floor(r() * 4), votes = [st.pick];
+      for (let v = 1; v < 4; v++) {
+        votes.push(r() < 0.6 ? fav : Math.floor(r() * 4));
+      }
+      const cnt = [0, 0, 0, 0];
+      votes.forEach((v) => {
+        if (v != null) cnt[v]++;
+      });
+      const mx = Math.max(...cnt);
+      st.top = mx <= 1 ? [] : cnt.map((c, i) => c === mx ? i : -1).filter((i) => i >= 0);
+      votes.forEach((v, i) => {
+        if (v != null && st.top.includes(v)) pts[i] += i === 0 && o.adv && st.q === 0 ? 2 : 1;
+      });
+      st.votes = votes;
+      st.cnt = cnt;
+      if (st.pick != null && st.top.includes(st.pick)) SFX.good();
+      else SFX.bad();
+      sync();
+    };
+    sync();
+    return {
+      frame(t, dt) {
+        const g = api.g;
+        if (api.live()) {
+          st.pt += dt;
+          if (st.phase === "ask" && st.pt >= SEC) {
+            st.phase = "reveal";
+            st.pt = 0;
+            reveal();
+          } else if (st.phase === "reveal" && st.pt >= 5) {
+            st.q++;
+            st.pt = 0;
+            st.pick = null;
+            st.votes = null;
+            names.forEach((n, k) => $("fo" + k).setAttribute("aria-pressed", false));
+            if (st.q >= N) {
+              api.finish();
+            } else st.phase = "ask";
+          }
+        }
+        scene(g, "tribal", 0, "#1a1c4a");
+        const q = qs[Math.min(st.q, N - 1)];
+        g.fillStyle = "#f0d48a";
+        g.font = '700 14px "Fredoka",sans-serif';
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText(`Question ${Math.min(st.q + 1, N)} of ${N}` + (o.adv && st.q === 0 ? " · double points" : ""), W / 2, 30);
+        g.fillStyle = "#fff";
+        g.font = '24px "Lilita One",sans-serif';
+        const words = q.split(" "), lines = [];
+        let ln = "";
+        words.forEach((w) => {
+          const tst = ln ? ln + " " + w : w;
+          if (g.measureText(tst).width > W - 40) {
+            lines.push(ln);
+            ln = w;
+          } else ln = tst;
+        });
+        lines.push(ln);
+        {
+          panel(g, 12, 50, W - 24, lines.length * 30 + 26, 12);
+        }
+        lines.forEach((l, i) => txt(g, l, W / 2, 78 + i * 30, 24, "#fff"));
+        const y0 = 110 + lines.length * 30;
+        names.forEach((n, i) => {
+          const y = y0 + i * 62, isTop = st.phase === "reveal" && st.top.includes(i);
+          block(g, 24, y, W - 48, 54, "", isTop ? "green" : "wood", 9);
+          if (st.pick === i && st.phase === "ask") {
+            g.strokeStyle = "#ff8a2a";
+            g.lineWidth = 3;
+            rrect(g, 24, y, W - 48, 52, 10);
+            g.stroke();
+          }
+          txt(g, n + (i === 0 ? " (you)" : ""), 40, y + 27, 21, i === 0 ? "#ffcf6a" : "#fff", "left");
+          g.textAlign = "right";
+          g.font = '700 15px "Fredoka",sans-serif';
+          if (st.phase === "reveal") {
+            txt(g, (st.cnt[i] || 0) + " vote" + (st.cnt[i] === 1 ? "" : "s"), W - 40, y + 19, 16, "#fff", "right");
+            g.fillStyle = "#2c1405";
+            g.font = '700 12px "Fredoka",sans-serif';
+            const by = st.votes.map((v, k) => v === i ? names[k] : null).filter(Boolean).join(", ");
+            g.fillText(by, W - 40, y + 38);
+          } else {
+            txt(g, pts[i] + " pts", W - 40, y + 27, 17, "#fff", "right");
+          }
+        });
+        g.textAlign = "center";
+        g.font = '700 15px "Fredoka",sans-serif';
+        if (st.phase === "ask") {
+          g.fillStyle = "#f0d48a";
+          g.fillText(st.pick != null ? "Locked in · " + Math.ceil(SEC - st.pt) + "s" : "Pick below · " + Math.ceil(Math.max(0, SEC - st.pt)) + "s", W / 2, H - 24);
+        } else {
+          const ok = st.pick != null && st.top.includes(st.pick);
+          g.fillStyle = ok ? "#7fe08a" : "#ff6b5b";
+          g.font = '22px "Lilita One",sans-serif';
+          g.fillText(!st.top.length ? "No majority: no points" : st.pick == null ? "No answer" : ok ? "You matched the most!" : "Not the tribe’s pick", W / 2, H - 24);
+        }
+      }
+    };
+  }
+};
+var COOKIES = {
+  id: "cookies",
+  name: "Grab the Cookies",
+  rules: "Everyone grabs from the same plate of cookies, seen from above. You can only take a cookie with nothing on top of it; take the top ones to uncover the ones underneath. Chocolate chip is 1 point, sprinkles 2, strawberry 3 and golden 5. Once someone grabs a cookie it is gone. Most points when the plate is empty wins.",
+  settings: [
+    { id: "time", label: "Time limit (seconds)", type: "number", def: 60, min: 15, max: 300 },
+    { id: "count", label: "Cookies on the plate", type: "number", def: 40, min: 12, max: 80 },
+    { id: "bots", label: "Bot speed", type: "select", def: "normal", opts: ["slow", "normal", "fast"] },
+    { id: "adv", label: "Advantage: start grabbing 2 seconds early", type: "check", def: false }
+  ],
+  noTime: true,
+  score: (s) => s.sc || 0,
+  label: (p, s) => (s.pts || 0) + " pts",
+  makeBot: (n) => ({ n }),
+  bot: botLive,
+  mount(api) {
+    const o = api.opts, r = mkRng(api.seed), N = clamp(Number(o.count) || 40, 12, 80), BS = { slow: 1.5, normal: 1, fast: 0.7 }[o.bots] || 1;
+    const CX = W / 2, CY = 262, PR = 158;
+    const KIND = [{ pts: 1, base: "#d9a25a", top: "#4a2a14", kind: "chip" }, { pts: 2, base: "#e8c58a", top: null, kind: "sprinkle" }, { pts: 3, base: "#f2b8c6", top: "#e0384a", kind: "straw" }, { pts: 5, base: "#ffd34a", top: "#fff4b0", kind: "gold" }];
+    const cookies = [];
+    for (let i = 0; i < N; i++) {
+      const k = r(), kind = k < 0.55 ? 0 : k < 0.8 ? 1 : k < 0.93 ? 2 : 3, rad = 24 + r() * 6;
+      const a = r() * 6.283, d = Math.sqrt(r()) * (PR - rad - 6);
+      const dots = [];
+      for (let j = 0; j < 7; j++) {
+        const aa = r() * 6.283, dd = r() * rad * 0.7;
+        dots.push([Math.cos(aa) * dd, Math.sin(aa) * dd, r()]);
+      }
+      cookies.push({ x: CX + Math.cos(a) * d, y: CY + Math.sin(a) * d, rad, kind, z: i, owner: null, fly: 0, dots, rot: r() * 6 });
+    }
+    const names = ["You", ...BOTS], pts = [0, 0, 0, 0], COL = ["#ff8a2a", "#ff6b5b", "#7fe08a", "#4fb3ff"];
+    const covered = (c) => cookies.some((d) => d.owner == null && d.z > c.z && Math.hypot(d.x - c.x, d.y - c.y) < d.rad + c.rad - 8);
+    const free = () => cookies.filter((c) => c.owner == null && !covered(c));
+    const st = { pops: [], next: [1.2, 1.6, 2].map((v) => v * BS) };
+    api.ctrl(`<p class="note">Tap a cookie with nothing on top of it</p>`);
+    const sync = () => names.forEach((n, i) => {
+      const s = { pts: pts[i], sc: pts[i], p: pts[i] / 50 };
+      if (i === 0) api.report(s);
+      else LIVE[n] = s;
+    });
+    const grab = (c, i) => {
+      c.owner = i;
+      c.fly = 1;
+      pts[i] += KIND[c.kind].pts;
+      st.pops.push({ x: c.x, y: c.y - 10, txt: (i === 0 ? "+" : names[i] + " +") + KIND[c.kind].pts, c: COL[i], l: 0.9 });
+      if (i === 0) SFX.good();
+      else tone(500, 0.04, "triangle", 0.02);
+      sync();
+      if (!cookies.some((d) => d.owner == null)) setTimeout(() => api.finish(), 600);
+    };
+    const early = o.adv ? 2 : 0;
+    api.on("pointerdown", (e) => {
+      if (api.over() || api.t() < -early || api.t() < -90) return;
+      const [x, y] = local(e);
+      const hits = cookies.filter((c) => c.owner == null && Math.hypot(x - c.x, y - c.y) <= c.rad).sort((a, b) => b.z - a.z);
+      if (!hits.length) return;
+      const top = hits[0];
+      if (covered(top)) {
+        SFX.bad();
+        st.pops.push({ x, y: y - 10, txt: "Covered!", c: "#ff6b5b", l: 0.6 });
+        return;
+      }
+      grab(top, 0);
+    });
+    sync();
+    const drawCookie = (g, c, x, y, s, isFree) => cookieArt(g, c, x, y, s, isFree || c.owner != null);
+    return {
+      frame(t, dt) {
+        const g = api.g;
+        if (api.live()) {
+          for (let b = 1; b < 4; b++) {
+            st.next[b - 1] -= dt;
+            if (st.next[b - 1] <= 0) {
+              const f = free();
+              if (f.length) {
+                const pick = r() < 0.5 ? f.sort((a, c) => c.kind - a.kind)[0] : f[Math.floor(r() * f.length)];
+                grab(pick, b);
+              }
+              st.next[b - 1] = (0.75 + r() * 1.1) * BS;
+            }
+          }
+        }
+        cookieTable(g, CX, CY, PR);
+        const fr = free();
+        cookies.forEach((c) => {
+          if (c.owner != null) return;
+          drawCookie(g, c, c.x, c.y, 1, fr.includes(c));
+        });
+        cookies.forEach((c) => {
+          if (c.owner == null || c.fly <= 0) return;
+          c.fly -= dt * 2.2;
+          const k = 1 - c.fly, tx = [50, 135, 225, 310][c.owner];
+          drawCookie(g, c, c.x + (tx - c.x) * k, c.y + (520 - c.y) * k, 1 - k * 0.5, true);
+        });
+        st.pops.forEach((p) => {
+          p.l -= dt;
+          p.y -= 40 * dt;
+          g.globalAlpha = Math.max(0, p.l);
+          g.fillStyle = p.c;
+          g.font = '18px "Lilita One",sans-serif';
+          g.textAlign = "center";
+          g.textBaseline = "middle";
+          g.fillText(p.txt, p.x, p.y);
+        });
+        st.pops = st.pops.filter((p) => p.l > 0);
+        g.globalAlpha = 1;
+        names.forEach((n, i) => {
+          const x = [50, 135, 225, 310][i];
+          panel(g, x - 38, 496, 76, 52, 9);
+          g.fillStyle = COL[i];
+          g.font = '700 13px "Fredoka",sans-serif';
+          g.textAlign = "center";
+          g.fillText(n, x, 511);
+          g.fillStyle = "#fff";
+          g.font = '20px "Lilita One",sans-serif';
+          g.fillText(pts[i], x, 533);
+        });
+        panel(g, W / 2 - 80, 10, 160, 32, 9);
+        g.fillStyle = "#f6ead0";
+        g.font = '700 15px "Fredoka",sans-serif';
+        g.fillText(cookies.filter((c) => c.owner == null).length + " cookies left", W / 2, 26);
+        if (early && t < 0 && t > -early) {
+          g.fillStyle = "#7fe08a";
+          g.font = '20px "Lilita One",sans-serif';
+          g.fillText("Head start! Grab now", W / 2, 70);
+        }
+      }
+    };
+  }
+};
 var CHOP = {
   id: "coconut-chop",
   name: "Coconut Chop",
@@ -1784,6 +5137,176 @@ var MEMORY = {
         g.textAlign = "center";
         g.textBaseline = "middle";
         txt(g, st.out ? "Wrong stone!" : st.phase === "input" ? "Your turn: " + st.pos + "/" + (st.lv + N0) : st.msg, W / 2, 512, 27, st.out ? "#ff8a76" : st.phase === "input" ? "#9af0a0" : "#ffe08a");
+      }
+    };
+  }
+};
+var GLASS = {
+  id: "glass-bridge",
+  name: "Glass Bridge",
+  rules: "Cross a bridge of glass panels over the lagoon. Each step has a left and a right panel: one is safe, one shatters. Tap Left or Right (or the arrow keys). Fall and you go back to the start, but the panels you have tested stay marked, unless the host picked From memory, where the marks vanish after a fall. First across wins; otherwise the furthest step reached wins, and ties go to whoever got there first.",
+  settings: [
+    { id: "time", label: "Time limit (seconds)", type: "number", def: 90, min: 30, max: 600 },
+    { id: "steps", label: "Steps", type: "number", def: 16, min: 6, max: 30 },
+    { id: "mode", label: "Mode", type: "select", def: "normal", opts: ["normal", "from memory"] },
+    { id: "adv", label: "Advantage: the first 3 safe panels are shown", type: "check", def: false }
+  ],
+  noTime: true,
+  score: (s) => s.done ? 100 + (1 - (s.at || 0) / 1e3) : s.k || 0,
+  label: (p, s) => s.done ? "Made it across" : "Best step " + (s.best || 0) + (s.f ? " · fell " + s.f + "×" : ""),
+  makeBot: (n, r) => ({ n, think: 1.4 + r() * 2.4, walk: 0.35 + r() * 0.35, seed: Math.floor(r() * 1e9) }),
+  bot: (b, t, L, o) => {
+    const N = clamp(Number(o.steps) || 16, 6, 30), rr = mkRng(b.seed), know = new Array(N).fill(false), lay = Array.from({ length: N }, () => rr() < 0.5 ? 0 : 1);
+    let tt = 0, pos = 0, best = 0, f = 0, bestAt = 0, mem = o.mode === "from memory";
+    while (pos < N) {
+      const d = know[pos] ? b.walk : b.think;
+      if (tt + d > t) break;
+      tt += d;
+      if (know[pos]) pos++;
+      else {
+        know[pos] = true;
+        if ((rr() < 0.5 ? 0 : 1) === lay[pos]) pos++;
+        else {
+          f++;
+          pos = 0;
+          tt += 3;
+          if (mem && rr() < 0.5) know.fill(false);
+        }
+      }
+      if (pos > best) {
+        best = pos;
+        bestAt = tt;
+      }
+    }
+    return best >= N ? { done: true, at: bestAt, best, f, p: 1 } : { best, f, k: best + 0.5 * (1 - bestAt / L), p: Math.min(0.99, best / N) };
+  },
+  mount(api) {
+    const o = api.opts, L = api.limit, N = clamp(Number(o.steps) || 16, 6, 30), r = mkRng(api.seed + 4242), lay = Array.from({ length: N }, () => r() < 0.5 ? 0 : 1), mem = o.mode === "from memory";
+    const know = new Array(N).fill(""), broke = {};
+    if (o.adv) for (let i = 0; i < Math.min(3, N); i++) know[i] = "LR"[lay[i]];
+    const st = { pos: 0, side: -1, best: 0, bestAt: 0, f: 0, wait: 0, wipe: false, shards: [], fall: 0, fin: false, view: 0 };
+    const report = () => api.report(st.fin ? { done: true, best: N, f: st.f, p: 1 } : { best: st.best, f: st.f, k: st.best + 0.5 * (1 - st.bestAt / L), p: Math.min(0.99, st.best / N) });
+    report();
+    const step = (sd) => {
+      if (!api.live() || st.fin || st.wait > 0) return;
+      if (lay[st.pos] === sd) {
+        know[st.pos] = "LR"[sd];
+        st.side = sd;
+        st.pos++;
+        SFX.good();
+        if (st.pos > st.best) {
+          st.best = st.pos;
+          st.bestAt = api.t();
+        }
+        if (st.pos >= N) {
+          st.fin = true;
+          SFX.win();
+          report();
+          api.finish();
+          return;
+        }
+        report();
+      } else {
+        know[st.pos] = "LR"[1 - sd];
+        broke[st.pos] = sd;
+        st.f++;
+        SFX.bad();
+        st.fall = 1;
+        st.wait = 3;
+        for (let k = 0; k < 14; k++) st.shards.push({ x: sd ? 250 : 110, y: 0, vx: (Math.random() - 0.5) * 160, vy: -Math.random() * 120, l: 1.2, row: st.pos });
+        st.fallRow = st.pos;
+        st.fallSide = sd;
+        st.pos = 0;
+        st.side = -1;
+        if (mem) st.wipe = true;
+        report();
+      }
+    };
+    api.ctrl(`<div style="display:flex;gap:10px;justify-content:center;width:100%"><button class="big" id="gbL" style="flex:1;min-height:70px">◀ Left</button><button class="big" id="gbR" style="flex:1;min-height:70px">Right ▶</button></div>`);
+    $("gbL").addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      step(0);
+    });
+    $("gbR").addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      step(1);
+    });
+    api.key((k) => {
+      if (k === "ArrowLeft") step(0);
+      if (k === "ArrowRight") step(1);
+    });
+    api.on("pointerdown", (e) => {
+      const [x] = local(e);
+      step(x < W / 2 ? 0 : 1);
+    });
+    return {
+      frame(t, dt) {
+        const g = api.g;
+        if (st.wait > 0) {
+          st.wait -= dt;
+          if (st.wait <= 0 && st.wipe) {
+            st.wipe = false;
+            know.fill("");
+            for (const k in broke) delete broke[k];
+          }
+        }
+        st.view += (st.pos - st.view) * Math.min(1, dt * 6);
+        const RH = 58, base = 470, rowY = (i) => base - (i - st.view + 1) * RH, LX = 70, RX = 200, PW = 90, PH = 40;
+        tileScene(g, "chasm", st.view * 26);
+        rope(g, [[LX - 10, -8], [LX - 10, H + 8]], 7);
+        rope(g, [[RX + PW + 10, -8], [RX + PW + 10, H + 8]], 7);
+        for (let i = -1; i <= N; i++) {
+          const y = rowY(i);
+          if (y < -50 || y > H + 10) continue;
+          if (i === -1 || i === N) {
+            spr(g, "plat", LX - 6, y - 6);
+            txt(g, i < 0 ? "START" : "FINISH", 180, y + PH / 2, 23, i < 0 ? "#fff" : "#ffe08a");
+            continue;
+          }
+          g.fillStyle = "#22180f";
+          g.fillRect(LX - 10, y + PH / 2 - 3.4, RX + PW - LX + 20, 6.8);
+          g.fillStyle = "#b98a50";
+          g.fillRect(LX - 10, y + PH / 2 - 2, RX + PW - LX + 20, 3.4);
+          for (const sd of [0, 1]) {
+            const x = sd ? RX : LX;
+            const kn = know[i];
+            const shown = !(mem && st.wait > 0 && false);
+            const safeKnown = kn === "LR"[sd], badKnown = kn && kn !== "LR"[sd];
+            spr(g, badKnown && broke[i] === sd ? "panegone" : safeKnown ? "paneok" : badKnown ? "panebad" : "pane", x, y);
+          }
+        }
+        st.shards.forEach((s) => {
+          s.l -= dt;
+          s.vy += 420 * dt;
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+          {
+            const yy = rowY(s.row) + s.y + 20, q = 4 + Math.abs(s.vx) * 0.03;
+            g.save();
+            g.globalAlpha = Math.max(0, Math.min(1, s.l * 1.4));
+            g.translate(s.x, yy);
+            g.rotate(s.l * s.vx * 0.08);
+            g.beginPath();
+            g.moveTo(-q, q * 0.6);
+            g.lineTo(0, -q);
+            g.lineTo(q, q * 0.3);
+            g.closePath();
+            g.fillStyle = "#d6f6ff";
+            g.fill();
+            g.strokeStyle = "#fff";
+            g.lineWidth = 0.8;
+            g.stroke();
+            g.restore();
+          }
+        });
+        st.shards = st.shards.filter((s) => s.l > 0);
+        if (st.wait <= 0 || !st.fall) {
+          const y = rowY(st.pos - 1) + PH / 2 + 4, x = st.side < 0 ? 180 : (st.side ? RX : LX) + PW / 2;
+          castaway(g, x, y, 0.9);
+        }
+        hud(g, "Step " + st.pos + "/" + N + " · best " + st.best, (mem ? "From memory · " : "") + (st.f ? "fell " + st.f + "×" : ""));
+        if (st.fin) banner(g, "MADE IT\nACROSS!");
+        else if (st.wait > 0) banner(g, mem ? "SPLASH!\nMemorize it: " + Math.ceil(st.wait) : "SPLASH!\nBack to start: " + Math.ceil(st.wait), "#ff6b5b", 260, 30);
       }
     };
   }
@@ -3071,7 +6594,7 @@ var SPARKC = sharedMeta("corrupt-sparkles", "Corrupt Sparkles", "Everyone gets a
 SPARKC.max = 16;
 SPARKC.tail = 12.5;
 var GAMES = [PARTYG, BOWLS, DERBY, HOOPS, FGOAL, TRACKM, GUESSW, CORNER, CLUEG, RISKG, SPARKC, HOOPJ, RPSG, STREETS, SIDES, PBALL, PIXELP, LASERD];
-var MINI_GAMES = [QDRAW, DBLINK, ISLANDP, BOMBS, FISHY, SNAKEG, CONVC, TOWERT, JUNKD, ESCAPE, JUMPC, FALLA, CLAIMF, SPEEDW, PUSHIT, OUNCE, WHACK, BEARS, REDLIGHT, CHOP, STEADY, MEMORY, BRANCH, DALGONA];
+var MINI_GAMES = [QDRAW, DBLINK, ISLANDP, BOMBS, FISHY, SNAKEG, CONVC, TOWERT, JUNKD, ESCAPE, JUMPC, FALLA, CLAIMF, SPEEDW, PUSHIT, OUNCE, WHACK, BEARS, REDLIGHT, CHOP, STEADY, MEMORY, BRANCH, DALGONA, LETTER, FIRE, SIM, DIG, POLE, MAZE, DRUMS, GLASS, SNACK, PLINKO, FACE, COOKIES];
 var gameById = (id) => GAMES.find((g) => g.id === id) || MINI_GAMES.find((g) => g.id === id);
 var defaults = (gm) => {
   const o = {};
@@ -3274,6 +6797,7 @@ function runChallenge({ canvas, ctrlEl, msgEl, statEl, clockEl, gameId, opts, se
   } };
 }
 export {
+  FACEQ,
   GAMES,
   H,
   MINI_GAMES,

@@ -16,6 +16,7 @@ function strip(g, api, pts) {
   show.forEach((u, i) => { g.fillStyle = u === me ? '#ffd77a' : colOf(us, u); g.fillText(`${order.indexOf(u) + 1}. ${u === me ? 'You' : shortName(api.name(u))} ${pts[u] || 0}`, 8 + (W - 16) * (i + 0.5) / show.length, 25); });
 }
 const U = { colOf, strip, tieKey, hashStr, shortName };
+import { install as i19 } from './cg-crowd.js'; i19(SH);
 import { install as i2 } from './cg-mini2.js'; i2(SH, U);
 import { install as i3 } from './cg-mini3.js'; i3(SH, U);
 import { install as i4 } from './cg-mini4.js'; i4(SH, U);
