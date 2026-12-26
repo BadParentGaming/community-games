@@ -7,7 +7,14 @@ var BOTS = ["Chickie", "Duke", "Puppet"];
 var CUR = { opts: {} };
 var W = 360;
 var H = 560;
-var $ = (id) => document.getElementById(id);
+var VC = null;
+var pnow = () => VC ? VC.T + 1e6 : performance.now();
+var rnd = () => VC ? VC.r() : Math.random();
+var later = (f, ms) => {
+  if (VC) VC.q.push([VC.T + (ms || 0), f]);
+  else setTimeout(f, ms);
+};
+var $ = (id) => VC && VC.root ? VC.root.querySelector("#" + id) : document.getElementById(id);
 var clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 var mkRng = (s) => {
   s = s >>> 0 || 1;
@@ -31,7 +38,7 @@ var unlock = () => {
   }
 };
 var tone = (f, d = 0.08, type = "square", vol = 0.05, slide = 1, delay = 0) => {
-  if (!AC) return;
+  if (!AC || VC && VC.root) return;
   try {
     const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
     o.type = type;
@@ -48,6 +55,12 @@ var tone = (f, d = 0.08, type = "square", vol = 0.05, slide = 1, delay = 0) => {
 var SFX = { tap: () => tone(620, 0.05), drop: () => tone(240, 0.12, "triangle", 0.07, 0.6), land: () => tone(150, 0.1, "triangle", 0.08), good: () => tone(880, 0.1, "triangle", 0.06, 1.3), bad: () => tone(160, 0.3, "sawtooth", 0.05, 0.45), win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.16, "triangle", 0.06, 1, i * 0.11)), tick: () => tone(980, 0.04, "square", 0.03) };
 var cv = null;
 var ctxFor = () => {
+  if (VC && VC.root) {
+    if (!VC.show) return VC.nil;
+    const g2 = VC.cv.getContext("2d");
+    g2.setTransform(VC.cv.width / W, 0, 0, VC.cv.height / H, 0, 0);
+    return g2;
+  }
   const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
   if (cv.width !== w || cv.height !== h) {
     cv.width = w;
@@ -58,6 +71,7 @@ var ctxFor = () => {
   return g;
 };
 var local = (e) => {
+  if (e.lx != null) return [e.lx, e.ly];
   const r = cv.getBoundingClientRect();
   return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H];
 };
@@ -228,7 +242,7 @@ var LETTER = {
     for (let i = 0; i < advN; i++) st.stack.push({ ch: need[i], x: 180, adv: true });
     api.ctrl(`<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center" id="lsRack">${rack.map((t) => `<button class="tile" data-i="${t.i}" aria-label="Letter ${t.ch}">${t.ch}</button>`).join("")}</div>
       <button class="big" id="lsDrop">Drop</button><button id="lsKnock">Knock down</button>`);
-    const rackBtns = [...document.querySelectorAll("#lsRack .tile")];
+    const rackBtns = [...(VC && VC.root || document).querySelectorAll("#lsRack .tile")];
     const syncRack = () => rackBtns.forEach((b, k) => {
       const t = rack[k];
       b.disabled = t.used;
@@ -516,14 +530,14 @@ var FIRE = {
         SFX.good();
         st.hint = "Good!";
         st.hintT = 0.6;
-        for (let i = 0; i < 14; i++) st.parts.push({ x: 180 + (Math.random() - 0.5) * 50, y: GROUND - 20, vx: (Math.random() - 0.5) * 80, vy: -160 - Math.random() * 200, l: 1 });
+        for (let i = 0; i < 14; i++) st.parts.push({ x: 180 + (rnd() - 0.5) * 50, y: GROUND - 20, vx: (rnd() - 0.5) * 80, vy: -160 - rnd() * 200, l: 1 });
       } else {
         st.f = Math.max(0, st.f - 0.045);
         st.lastPass = ps;
         SFX.bad();
         st.hint = inZone && dup ? "Too much!" : "Smothered";
         st.hintT = 0.8;
-        for (let i = 0; i < 8; i++) st.smoke.push({ x: 180 + (Math.random() - 0.5) * 60, y: GROUND - 30 - st.f * 120, vx: (Math.random() - 0.5) * 30, vy: -40 - Math.random() * 40, r: 10 + Math.random() * 10, l: 1 });
+        for (let i = 0; i < 8; i++) st.smoke.push({ x: 180 + (rnd() - 0.5) * 60, y: GROUND - 30 - st.f * 120, vx: (rnd() - 0.5) * 30, vy: -40 - rnd() * 40, r: 10 + rnd() * 10, l: 1 });
       }
     };
     $("frStoke").onclick = (e) => {
@@ -600,13 +614,13 @@ var FIRE = {
           p.x += p.vx * dt;
           p.y += p.vy * dt;
           p.l -= dt * 0.9;
-          g.fillStyle = `rgba(255,${180 + Math.random() * 60 | 0},80,${Math.max(0, p.l)})`;
+          g.fillStyle = `rgba(255,${180 + rnd() * 60 | 0},80,${Math.max(0, p.l)})`;
           g.beginPath();
           g.arc(p.x, p.y, 1.9, 0, 7);
           g.fill();
         });
         st.parts = st.parts.filter((p) => p.l > 0);
-        if (st.f > 0.3 && Math.random() < dt * 20 * st.f) st.parts.push({ x: 180 + (Math.random() - 0.5) * 40, y: GROUND - fh * 0.6, vx: (Math.random() - 0.5) * 40, vy: -80 - Math.random() * 90, l: 0.8 });
+        if (st.f > 0.3 && rnd() < dt * 20 * st.f) st.parts.push({ x: 180 + (rnd() - 0.5) * 40, y: GROUND - fh * 0.6, vx: (rnd() - 0.5) * 40, vy: -80 - rnd() * 90, l: 0.8 });
         st.smoke.forEach((s) => {
           s.x += s.vx * dt;
           s.y += s.vy * dt;
@@ -1402,7 +1416,7 @@ var OUNCE = {
     const pb = $("ozPour"), ib = $("ozIn");
     const flow = () => {
       if (st.pouring) {
-        const n = performance.now();
+        const n = pnow();
         st.vb = Math.min(B.cap, st.vb + rate * Math.min(0.25, (n - st.pt) / 1e3));
         st.pt = n;
       }
@@ -1410,7 +1424,7 @@ var OUNCE = {
     const open = () => {
       if (!st.pouring) {
         st.pouring = true;
-        st.pt = performance.now();
+        st.pt = pnow();
       }
     };
     const down = (e) => {
@@ -1512,12 +1526,12 @@ var OUNCE = {
         st.res = "over";
         api.report({ fail: true, over: frac - 1 });
         SFX.bad();
-        setTimeout(() => api.fail(), 500);
+        later(() => api.fail(), 500);
       } else {
         st.res = "ok";
         api.report({ done: true, frac, p: frac });
         SFX.win();
-        setTimeout(() => api.finish(), 500);
+        later(() => api.finish(), 500);
       }
     };
     return {
@@ -1527,7 +1541,7 @@ var OUNCE = {
           if (st.phase === "fill") {
             if (st.pouring) {
               flow();
-              if (Math.random() < 0.6) st.drops.push({ x: B.x + (Math.random() - 0.5) * 6, y: 130, vy: 200 });
+              if (rnd() < 0.6) st.drops.push({ x: B.x + (rnd() - 0.5) * 6, y: 130, vy: 200 });
             }
             if (t >= api.limit - 3.2 && !st.warn) {
               st.warn = true;
@@ -1983,9 +1997,9 @@ var POLE = {
             spr(g, "cloud", c.x, c.y, c.s * 0.86);
           });
           if (tm >= st.nextBird) {
-            const dir = Math.abs(wd) > 0.1 ? Math.sign(wd) : Math.random() < 0.5 ? -1 : 1, n = 1 + Math.floor(Math.random() * 4), by = 110 + Math.random() * 190;
-            for (let i = 0; i < n; i++) st.birds.push({ x: (dir > 0 ? -20 : W + 20) - dir * i * 26, y: by + (Math.random() - 0.5) * 40 + i * 6, v: dir * (55 + Math.random() * 30) + wd * 35, ph: Math.random() * 6, s: 0.8 + Math.random() * 0.5 });
-            st.nextBird = tm + 5 + Math.random() * 8;
+            const dir = Math.abs(wd) > 0.1 ? Math.sign(wd) : rnd() < 0.5 ? -1 : 1, n = 1 + Math.floor(rnd() * 4), by = 110 + rnd() * 190;
+            for (let i = 0; i < n; i++) st.birds.push({ x: (dir > 0 ? -20 : W + 20) - dir * i * 26, y: by + (rnd() - 0.5) * 40 + i * 6, v: dir * (55 + rnd() * 30) + wd * 35, ph: rnd() * 6, s: 0.8 + rnd() * 0.5 });
+            st.nextBird = tm + 5 + rnd() * 8;
           }
           g.strokeStyle = "#22364a";
           g.lineWidth = 2;
@@ -4186,7 +4200,7 @@ var COOKIES = {
       if (i === 0) SFX.good();
       else tone(500, 0.04, "triangle", 0.02);
       sync();
-      if (!cookies.some((d) => d.owner == null)) setTimeout(() => api.finish(), 600);
+      if (!cookies.some((d) => d.owner == null)) later(() => api.finish(), 600);
     };
     const early = o.adv ? 2 : 0;
     api.on("pointerdown", (e) => {
@@ -4290,9 +4304,9 @@ var CHOP = {
       st.n++;
       st.swing = 1;
       st.shake = 0.12;
-      st.rate.push(performance.now());
-      tone(180 + Math.random() * 60, 0.05, "square", 0.05, 0.6);
-      for (let i = 0; i < 3; i++) st.chips.push({ x: 150, y: 430, vx: -40 - Math.random() * 120, vy: -120 - Math.random() * 160, l: 0.8 });
+      st.rate.push(pnow());
+      tone(180 + rnd() * 60, 0.05, "square", 0.05, 0.6);
+      for (let i = 0; i < 3; i++) st.chips.push({ x: 150, y: 430, vx: -40 - rnd() * 120, vy: -120 - rnd() * 160, l: 0.8 });
       report();
       if (st.n >= N) {
         SFX.win();
@@ -4314,7 +4328,7 @@ var CHOP = {
         if (st.n >= N) st.fall = Math.min(1, st.fall + dt * 1.2);
         st.swing = Math.max(0, st.swing - dt * 7);
         st.shake = Math.max(0, st.shake - dt);
-        const now = performance.now();
+        const now = pnow();
         st.rate = st.rate.filter((x) => now - x < 1e3);
         scene(g, "cove", 0, "#86cde8");
         const bx = 180, by = 440, sh = st.shake > 0 ? Math.sin(t * 80) * 2 : 0;
@@ -4549,7 +4563,7 @@ var REDLIGHT = {
           } else {
             st.d = Math.min(100, st.d + SPD * dt);
             st.run += dt;
-            if (Math.random() < dt * 14) st.dust.push({ x: 0, y: 0, l: 0.5, vx: (Math.random() - 0.5) * 30 });
+            if (rnd() < dt * 14) st.dust.push({ x: 0, y: 0, l: 0.5, vx: (rnd() - 0.5) * 30 });
             if (st.d >= 100) {
               st.fin = true;
               SFX.win();
@@ -4610,7 +4624,7 @@ var REDLIGHT = {
   }
 };
 var DGM = 120;
-var DG_D = { easy: { tol: 10, near: 9, fast: 380, wob: 2.2 }, normal: { tol: 7, near: 7, fast: 260, wob: 3.6 }, hard: { tol: 5, near: 5.5, fast: 190, wob: 4.8 } };
+var DG_D = { easy: { tol: 7, near: 6.5, fast: 125, wob: 2.2, lift: 4 }, normal: { tol: 5.5, near: 5.4, fast: 92, wob: 2.8, lift: 7 }, hard: { tol: 3.8, near: 4.2, fast: 62, wob: 3.2, lift: 11 } };
 var dgShape = (kind) => {
   const pts = [], cx = 150, cy = 150;
   const poly = (v) => {
@@ -4654,7 +4668,7 @@ var DG_SHAPES = ["circle", "triangle", "star", "umbrella", "palm tree"];
 var DALGONA = {
   id: "dalgona",
   name: "Dalgona",
-  rules: "A shape is pressed into your honey cookie. Press and drag to trace it with the needle. Stay right on the line and take it slow: wander off it or rush, and the cookie starts to crack. If it breaks, you are done with what you traced so far. First to trace the whole shape wins; otherwise the most traced wins.",
+  rules: "A shape is pressed into your honey cookie. Press and drag to trace it with the needle. It has to be one line, so keep your finger down: every time you lift it, the cookie cracks a little and you have to pick up where you left off. Stay right on the line and take it slow, because wandering off it or rushing cracks it too. If it breaks, you are done with what you traced so far. First to trace the whole shape wins; otherwise the most traced wins.",
   settings: [
     { id: "time", label: "Time limit (seconds)", type: "number", def: 120, min: 30, max: 600 },
     { id: "shape", label: "Shape", type: "select", def: "random", opts: ["random"].concat(DG_SHAPES) },
@@ -4680,7 +4694,8 @@ var DALGONA = {
     }
     const S = 1.12, OX = 180 - 150 * S, OY = 300 - 150 * S, toC = (p) => [(p[0] - OX) / S, (p[1] - OY) / S];
     const cov = new Array(DGM).fill(false);
-    let meter = 0, cracked = false, drawing = false, last = null, lastT = 0, spd = 0, fastT = 0, trail = [];
+    let meter = 0, cracked = false, drawing = false, last = null, lastT = 0, spd = 0, fastT = 0, trail = [], lraw = null;
+    const got = (i) => cov[(i % DGM + DGM) % DGM];
     const pct = () => {
       const n = cov.filter(Boolean).length / DGM;
       return n >= 0.98 ? 1 : n;
@@ -4691,37 +4706,48 @@ var DALGONA = {
     };
     report();
     const wob = (tt) => [Math.sin(tt / 137) * D.wob + Math.sin(tt / 53) * D.wob * 0.4, Math.cos(tt / 151) * D.wob + Math.sin(tt / 61) * D.wob * 0.4];
+    let any = false;
     const visit = (p, len, rush) => {
       let best = 1e9;
       for (let i = 0; i < DGM; i++) {
         const d = Math.hypot(pts[i][0] - p[0], pts[i][1] - p[1]);
         if (d < best) best = d;
-        if (!rush && d < D.near) cov[i] = true;
+        if (!rush && d < D.near && !cov[i] && (!any || got(i - 1) || got(i + 1) || got(i - 2) || got(i + 2))) {
+          cov[i] = true;
+          any = true;
+        }
       }
       if (best > D.tol) meter += len * (0.45 + Math.min(1.5, (best - D.tol) * 0.04));
-      if (rush) meter += len * 0.18;
+      if (rush) meter += len * 0.34;
     };
     const stroke = (e) => {
       if (!drawing || !api.live() || cracked) return;
-      const tt = e.timeStamp || performance.now(), w = wob(tt), raw = toC(local(e)), p = [raw[0] + w[0], raw[1] + w[1]];
+      const tt = e.timeStamp || pnow(), w = wob(tt), raw = toC(local(e)), p = [raw[0] + w[0], raw[1] + w[1]];
       trail.push(p);
       if (trail.length > 40) trail.shift();
       if (!last) {
         visit(p, 1, false);
         last = p;
+        lraw = raw;
         lastT = tt;
         spd = 0;
         report();
         return;
       }
       const dist = Math.hypot(p[0] - last[0], p[1] - last[1]);
+      const rd = Math.hypot(raw[0] - lraw[0], raw[1] - lraw[1]);
+      lraw = raw;
       if (dist > 45) {
+        meter += 8;
         last = p;
         lastT = tt;
         return;
       }
       const dts = (tt - lastT) / 1e3;
-      if (dts > 0) spd = spd * 0.6 + dist / Math.max(dts, 2e-3) * 0.4;
+      if (dts > 0) {
+        const a = Math.min(1, dts / 0.09);
+        spd = spd * (1 - a) + rd / Math.max(dts, 2e-3) * a;
+      }
       const rush = spd > D.fast;
       if (rush) fastT = 0.7;
       const n = Math.max(1, Math.ceil(dist / 2));
@@ -4750,6 +4776,10 @@ var DALGONA = {
       drawing = true;
       last = null;
       trail = [];
+      if (any) {
+        meter += D.lift;
+        SFX.bad();
+      }
       stroke(e);
     });
     api.on("pointermove", (e) => {
@@ -4768,7 +4798,7 @@ var DALGONA = {
       last = null;
       trail = [];
     });
-    api.ctrl(`<div style="opacity:.8;font-size:14px;text-align:center">Shape: <b>${esc(shape)}</b>. Drag slowly along the line.</div>`);
+    api.ctrl(`<div style="opacity:.8;font-size:14px;text-align:center">Shape: <b>${esc(shape)}</b>. Keep your finger down and go slowly.</div>`);
     return {
       frame(t, dt) {
         const g = api.g;
@@ -4798,6 +4828,16 @@ var DALGONA = {
             g.lineTo(X(b[0]), Y(b[1]));
           }
           g.stroke();
+        }
+        if (!drawing && any && !cracked && pct() < 1) {
+          for (let i = 0; i < DGM; i++) if (cov[i] && (!got(i + 1) || !got(i - 1))) {
+            const q = pts[i];
+            g.strokeStyle = "#fff";
+            g.lineWidth = 2.5;
+            g.beginPath();
+            g.arc(X(q[0]), Y(q[1]), 9 + Math.sin(t * 6) * 2, 0, 7);
+            g.stroke();
+          }
         }
         if (cracked) {
           g.fillStyle = "rgba(60,24,0,.35)";
@@ -4850,7 +4890,8 @@ var DALGONA = {
         g.textBaseline = "middle";
         g.fillText("crack meter", 180, 528);
         hud(g, Math.round(pct() * 100) + "% traced", cracked ? "BROKEN" : fastT > 0 ? "Too fast!" : meter > 66 ? "Cracking!" : meter > 33 ? "Careful" : "");
-        if (cracked) banner(g, "IT CRACKED!", "#ff6b5b", 300);
+        if (api.over()) ;
+        else if (cracked) banner(g, "IT CRACKED!", "#ff6b5b", 300);
         else if (pct() >= 1) banner(g, "PERFECT!", "#ffd34a", 300);
       }
     };
@@ -4914,7 +4955,7 @@ var MEMORY = {
           st.msgT = 1.4;
           SFX.bad();
           st.phase = "pause";
-          setTimeout(() => {
+          later(() => {
             if (!api.over()) show();
           }, 900);
           return;
@@ -4934,7 +4975,7 @@ var MEMORY = {
         report();
         st.phase = "pause";
         st.msg = "Nice!";
-        setTimeout(() => {
+        later(() => {
           if (!api.over()) show();
         }, 700);
       }
@@ -5078,7 +5119,7 @@ var GLASS = {
         SFX.bad();
         st.fall = 1;
         st.wait = 3;
-        for (let k = 0; k < 14; k++) st.shards.push({ x: sd ? 250 : 110, y: 0, vx: (Math.random() - 0.5) * 160, vy: -Math.random() * 120, l: 1.2, row: st.pos });
+        for (let k = 0; k < 14; k++) st.shards.push({ x: sd ? 250 : 110, y: 0, vx: (rnd() - 0.5) * 160, vy: -rnd() * 120, l: 1.2, row: st.pos });
         st.fallRow = st.pos;
         st.fallSide = sd;
         st.pos = 0;
@@ -5295,7 +5336,7 @@ var WHACK = {
       }
       if (p.kind === "bomb") {
         spr(g, "cocobomb", x, y + 4, s * 0.44 / 19);
-        glow(g, x + s * 0.4, y - s * 0.52, 10 + Math.random() * 8, "255,200,80", 0.8);
+        glow(g, x + s * 0.4, y - s * 0.52, 10 + rnd() * 8, "255,200,80", 0.8);
         return;
       }
       if (p.kind === "gold") {
@@ -5886,8 +5927,8 @@ var BEARS = {
     });
     let kT = 0;
     api.key((k) => {
-      if ((k === " " || k === "Enter") && performance.now() - kT > 260) {
-        kT = performance.now();
+      if ((k === " " || k === "Enter") && pnow() - kT > 260) {
+        kT = pnow();
         const f = front();
         if (f) shoot(f.q.x, f.q.y - f.q.h * 0.5);
         else shoot(CX, H * 0.5);
@@ -6422,7 +6463,7 @@ var TOWERT = sharedMeta("tower-trouble", "Tower of Trouble", "Stack a pile of od
 var JUNKD = sharedMeta("defend-junk", "Defend Your Junk", "Pick the junk you want to guard: 5 ounces, baby carrots, Sparkles’ horn, Ferb’s Corolla Cross and more. Between waves you have a few seconds to build around it. Tap a square to put up a wall, and tap the same wall again to stack it higher (1 scrap each time). Taller walls take longer to chew through, and a wall 3 high or more blocks the birds too. Spike boards hurt whatever walks over them. Then rats, raccoons and birds attack: tap them to bonk them, and every one you stop earns scrap. The last wave ends with the Trash Goblin. The waves keep getting bigger, and your hammer can only swing so fast, so you will need walls and spikes too. Most junk left wins, and if yours is gone, whoever held out longer places higher.", [{ id: "waves", label: "Number of waves", type: "number", def: 4, min: 2, max: 8 }], (o) => clamp(Number(o.waves) || 4, 2, 8) * 25 + 8 + 14);
 var ESCAPE = sharedMeta("great-escape", "Great Escape", "Race through a jungle obstacle course. Everyone runs it at the same time, and it is a new course every game. Hold the arrows to run and tap JUMP, holding it longer to jump higher. Ride the moving logs, bounce on the mushrooms and dodge spikes, swinging logs, rolling barrels and fire. Fall in the water and you go back to the last flag. First to the finish wins.", [{ id: "len", label: "Course length (number of sections)", type: "number", def: 10, min: 4, max: 30 }, { id: "after", label: "Seconds left once the first player finishes", type: "number", def: 45, min: 5, max: 300 }, { id: "time", label: "Time limit (seconds)", type: "number", def: 180, min: 60, max: 600 }]);
 var JUMPC = sharedMeta("jump-conclusions", "Jumping to Conclusions", "Jump across the platforms to the other side of the lava. Some platforms move, some crumble, some blink in and out, and some are traps that drop the moment you land on them. Traps give themselves away with a little shiver and some falling dust, so look before you leap. Fall and you go back to the last flag. Fastest to the end wins.", [{ id: "len", label: "Course length (number of sections)", type: "number", def: 9, min: 4, max: 30 }, { id: "after", label: "Seconds left once the first player finishes", type: "number", def: 45, min: 5, max: 300 }, { id: "time", label: "Time limit (seconds)", type: "number", def: 180, min: 60, max: 600 }]);
-var FALLA = sharedMeta("falling-apart", "Falling Apart", "The floor is collapsing under everyone. Move with the thumb stick (or the arrow keys) and tap JUMP to clear the gaps. Tiles turn red and shake just before they drop, and if you stand still for too long the tile under you goes too. Fall through and you are out. The last player standing wins.", [{ id: "time", label: "How long the floor lasts (seconds)", type: "number", def: 75, min: 40, max: 240 }]);
+var FALLA = sharedMeta("falling-apart", "Falling Apart", "The floor is collapsing under everyone. Move with the thumb stick (or the arrow keys) and tap JUMP to clear the gaps. Every tile can only take so many footsteps. Each time somebody walks on one it cracks a little more, and when it has had enough it turns red, shakes and drops. The floor gets weaker as time goes on, near the end the most walked-on tiles start to go by themselves, and if you stand still for too long the tile under you goes too. Fall through and you are out. The last player standing wins.", [{ id: "time", label: "How long the floor lasts (seconds)", type: "number", def: 75, min: 40, max: 240 }]);
 var CLAIMF = sharedMeta("claim-fame", "Claim to Fame", "Run across the floor to claim squares in your color. Cross someone else’s squares and they become yours. Grab the roller to paint wider, the boots to run faster, and the bomb to claim everything around it. Whoever owns the most squares when time runs out wins.", [{ id: "time", label: "Time limit (seconds)", type: "number", def: 75, min: 30, max: 300 }]);
 var SPEEDW = sharedMeta("screwball-speedway", "Kumquat Speedway", "Everyone races karts on the same track, and it is a new track every game. Your kart drives itself: you steer with the arrows. Hold DRIFT while turning to slide around sharp corners, then let go for a boost. Hit the blue pads to go faster, steer around oil slicks and cones, and stay on the road because the dirt slows you down. First across the finish line after the last lap wins.", [{ id: "laps", label: "Laps", type: "number", def: 4, min: 1, max: 10 }, { id: "after", label: "Seconds left once the first player finishes", type: "number", def: 30, min: 5, max: 300 }, { id: "time", label: "Time limit (seconds)", type: "number", def: 180, min: 60, max: 600 }]);
 var PUSHIT = sharedMeta("push-it", "Push It Real Good", "A crate puzzle. Push every crate onto a red target to clear the room, then move on to the next one. You can push one crate at a time and you can never pull, so do not get one stuck in a corner. If you do, use Undo or start the room over. Everyone gets the same rooms. First to clear them all wins, and if time runs out, whoever got the furthest wins.", [{ id: "rooms", label: "Number of rooms", type: "number", def: 3, min: 1, max: 8 }, { id: "after", label: "Seconds left once the first player finishes", type: "number", def: 60, min: 5, max: 600 }, { id: "time", label: "Time limit (seconds)", type: "number", def: 240, min: 60, max: 900 }]);
@@ -6543,7 +6584,7 @@ var TOWERS = {
         st.shake = 0.5;
         SFX.bad();
         report();
-        setTimeout(() => api.finish(), 1100);
+        later(() => api.finish(), 1100);
         return;
       }
       if (near) {
@@ -6635,7 +6676,7 @@ var TOWERS = {
         }
       }
       g.save();
-      if (st.shake > 0) g.translate((Math.random() - 0.5) * 10 * st.shake, 0);
+      if (st.shake > 0) g.translate((rnd() - 0.5) * 10 * st.shake, 0);
       const gy = GY + st.cam;
       g.fillStyle = "#4e9a3a";
       g.fillRect(0, gy, W, H);
@@ -6764,6 +6805,7 @@ var coPts = (m, el, T) => m === "hold" && el > T ? 0 : Math.max(0, Math.round(1e
 var CLOCKO = {
   id: "clock-out",
   name: "Clock Out",
+  noClock: 1,
   rules: "How good is the clock in your head? HOLD rounds: press and hold. The countdown shows for 2 seconds and then disappears. Let go when you think it hits zero, but go over and you score nothing. COUNT rounds: tap START, count in your head, and tap STOP at the target time. The closer you are, the more points you get. Highest total wins.",
   settings: [
     { id: "n", label: "Rounds", type: "number", def: 3, min: 1, max: 8 },
@@ -6794,7 +6836,7 @@ var CLOCKO = {
     const st = { i: 0, ph: "ready", t0: 0, res: [], last: null, wait: 0 };
     const tot = () => st.res.reduce((a, b) => a + b, 0), report = (x) => api.report(Object.assign({ pts: tot(), r: st.res.slice(), p: st.i / n * 0.99 }, x));
     report();
-    const now = () => performance.now() / 1e3;
+    const now = () => pnow() / 1e3;
     api.ctrl('<button class="big" id="coB" style="width:100%;min-height:96px;touch-action:none">PRESS AND HOLD</button>');
     const B = $("coB");
     const end = () => {
@@ -7012,20 +7054,33 @@ var drawAvFor = (av, g, x, y, h, o) => {
     CUR.av = s;
   }
 };
-function runChallenge({ canvas, ctrlEl, msgEl, statEl, clockEl, gameId, opts, seed, t0, adv, head = 0, fog = false, onReport, onEnd, mount, extra, avatar }) {
+function runChallenge({ canvas, ctrlEl, msgEl, statEl, clockEl, gameId, opts, seed, t0, adv, head = 0, fog = false, onReport, onEnd, mount, extra, avatar, tape, rp }) {
   const gm = gameById(gameId);
-  window.__padGame = gameId;
+  if (!rp) window.__padGame = gameId;
   const o = Object.assign(defaults(gm), opts || {}, { adv: !!adv });
   CUR.opts = o;
   CUR.av = avatar || null;
   cv = canvas;
   const limit = limitOf(gm, o) + head;
   t0 -= head * 1e3;
+  const vc = tape || rp ? { T: -2e4, r: mkRng((seed || 1) ^ 6017513), q: [], root: rp ? ctrlEl : null, cv: canvas, show: false, nil: rp ? nilCtx(canvas) : null } : null;
+  if (vc) VC = vc;
+  let buf = "", bufT = 0, lastR = -2e4, tapeEnd = 0;
+  const stamp = () => {
+    const T = Math.max(vc.T, Math.round(performance.now() - t0));
+    vc.T = T;
+    return T;
+  }, note = (k, a) => {
+    if (tapeEnd && vc.T > tapeEnd) return;
+    const d = vc.T - lastR;
+    lastR = vc.T;
+    buf += k === "f" && d < 90 ? String.fromCharCode(36 + d) : "!" + k + d + (a ? "," + a : "") + ";";
+  };
   let handlers = {}, keyFn = null, keyUpFn = null, ended = false, stopped = false, lastCount = null, statusMsg = "", statusT = 0;
   const you = { p: 0, done: false, fail: false, at: null };
   ctrlEl.innerHTML = "";
   if (msgEl) msgEl.innerHTML = "";
-  const tNow = () => (performance.now() - t0) / 1e3;
+  const tNow = () => vc ? vc.T / 1e3 : (performance.now() - t0) / 1e3;
   let repT = 0;
   const send = (force) => {
     const n = performance.now();
@@ -7094,10 +7149,22 @@ function runChallenge({ canvas, ctrlEl, msgEl, statEl, clockEl, gameId, opts, se
       } catch (_) {
       }
     }
+    if (tape) {
+      if (!handlers[ev]) return;
+      stamp();
+      const [a, b] = local(e), q = [Math.round(a * 10), Math.round(b * 10), (e.pointerId || 0) % 1e3];
+      note(EVC[ev], q.join());
+      return poke(ev, q);
+    }
+    (handlers[ev] || []).forEach((f) => f(e));
+  };
+  const poke = (ev, q) => {
+    const e = { type: ev, lx: q[0] / 10, ly: q[1] / 10, pointerId: q[2], timeStamp: pnow(), preventDefault() {
+    }, target: canvas, currentTarget: canvas };
     (handlers[ev] || []).forEach((f) => f(e));
   };
   const peH = evs.map((ev) => [ev, pe(ev)]);
-  peH.forEach(([ev, f]) => canvas.addEventListener(ev, f));
+  if (!rp) peH.forEach(([ev, f]) => canvas.addEventListener(ev, f));
   const cm = (e) => e.preventDefault();
   canvas.addEventListener("contextmenu", cm);
   const kd = (e) => {
@@ -7107,21 +7174,70 @@ function runChallenge({ canvas, ctrlEl, msgEl, statEl, clockEl, gameId, opts, se
       if (document.activeElement && document.activeElement.tagName === "BUTTON" && e.key === "Enter") return;
       e.preventDefault();
     }
+    if (tape) {
+      stamp();
+      note("k", encodeURIComponent(e.key));
+    }
     keyFn(e.key);
   };
   const ku = (e) => {
-    if (keyUpFn) keyUpFn(e.key);
+    if (!keyUpFn) return;
+    if (tape) {
+      stamp();
+      note("K", encodeURIComponent(e.key));
+    }
+    keyUpFn(e.key);
   };
-  addEventListener("keydown", kd);
-  addEventListener("keyup", ku);
+  const bt = (e) => {
+    const i = [...ctrlEl.querySelectorAll("*")].indexOf(e.target);
+    if (i < 0) return;
+    stamp();
+    note("b", i + "," + BEV.indexOf(e.type));
+  };
+  if (tape) BEV.forEach((t) => ctrlEl.addEventListener(t, bt, true));
+  if (!rp) {
+    addEventListener("keydown", kd);
+    addEventListener("keyup", ku);
+  }
   if (extra) Object.assign(api, extra);
   const engine = (mount || gm.mount)(api);
-  let last = performance.now();
+  let last = performance.now(), lastT = null;
+  const due = () => {
+    if (!vc.q.length) return;
+    const q = vc.q.filter((x) => x[0] <= vc.T);
+    if (!q.length) return;
+    vc.q = vc.q.filter((x) => x[0] > vc.T);
+    q.sort((a, b) => a[0] - b[0]).forEach((x) => {
+      try {
+        x[1]();
+      } catch (e) {
+        console.error("game", gameId, e);
+      }
+    });
+  };
   const loop = (now) => {
     if (stopped) return;
-    const dt = Math.min(0.05, (now - last) / 1e3);
+    let dt = Math.min(0.05, (now - last) / 1e3);
     last = now;
+    if (tape) {
+      stamp();
+      note("f");
+    }
+    if (vc) {
+      dt = lastT == null ? 0 : Math.min(0.05, (vc.T - lastT) / 1e3);
+      lastT = vc.T;
+      due();
+    }
     const t = tNow();
+    if (tape) {
+      if (ended && !tapeEnd) tapeEnd = vc.T + 2500;
+      if (buf && now - bufT > 380) {
+        bufT = now;
+        const b = buf;
+        buf = "";
+        tape(b);
+      }
+    }
     api.g = ctxFor();
     if (!ended && t >= limit) api.finish();
     try {
@@ -7145,7 +7261,7 @@ function runChallenge({ canvas, ctrlEl, msgEl, statEl, clockEl, gameId, opts, se
       const want = f ? "blur(" + (t < 7 ? 5 : 5 * (10 - t) / 3).toFixed(1) + "px) brightness(.55)" : "";
       if (canvas.style.filter !== want) canvas.style.filter = want;
     }
-    if (clockEl) clockEl.textContent = fmt(limit - Math.max(0, Math.min(limit, t)));
+    if (clockEl) clockEl.textContent = gm.noClock && !mount ? "" : fmt(limit - Math.max(0, Math.min(limit, t)));
     if (statEl) {
       if (statusT > 0) {
         statusT -= dt;
@@ -7161,10 +7277,19 @@ function runChallenge({ canvas, ctrlEl, msgEl, statEl, clockEl, gameId, opts, se
         } else statEl.textContent = lb;
       } else statEl.textContent = "Get ready";
     }
-    requestAnimationFrame(loop);
+    if (!rp) requestAnimationFrame(loop);
   };
+  if (rp) return { you, limit, gm, vc, poke, frame: loop, key: (k) => keyFn && keyFn(k), keyUp: (k) => keyUpFn && keyUpFn(k), get ended() {
+    return ended;
+  } };
   requestAnimationFrame(loop);
   return { you, limit, gm, stop() {
+    if (tape && buf) try {
+      tape(buf);
+    } catch (_) {
+    }
+    if (VC === vc) VC = null;
+    BEV.forEach((t) => ctrlEl.removeEventListener(t, bt, true));
     if (window.__padGame === gameId) window.__padGame = null;
     stopped = true;
     ended = true;
@@ -7177,6 +7302,118 @@ function runChallenge({ canvas, ctrlEl, msgEl, statEl, clockEl, gameId, opts, se
   }, endNow() {
     api.finish();
   } };
+}
+var EVC = { pointerdown: "d", pointermove: "m", pointerup: "u", pointercancel: "c" };
+var EVN = { d: "pointerdown", m: "pointermove", u: "pointerup", c: "pointercancel" };
+var BEV = ["pointerdown", "pointerup", "pointercancel", "pointerleave", "lostpointercapture", "click"];
+var nilCtx = (c) => {
+  const nop = () => {
+  }, gr = () => ({ addColorStop: nop }), t = { canvas: c, globalAlpha: 1, lineWidth: 1, font: "10px a", measureText: () => ({ width: 40, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 }), createLinearGradient: gr, createRadialGradient: gr, createConicGradient: gr, createPattern: () => null, getTransform: () => new DOMMatrix(), getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h }) };
+  return new Proxy(t, { get: (o, k) => k in o ? o[k] : nop, set: (o, k, v) => {
+    o[k] = v;
+    return true;
+  } });
+};
+function replay({ gameId, opts, seed, avatar, adv, head, w, h }) {
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const root = document.createElement("div"), msg = document.createElement("div");
+  let tp = "", at = 0, T = -2e4, R = null, bad = 0;
+  const inside = (f) => {
+    const a = VC, b = CUR.opts, c = CUR.av, d = cv;
+    try {
+      if (R) {
+        VC = R.vc;
+        CUR.opts = R.o;
+        CUR.av = avatar || null;
+        cv = canvas;
+      }
+      return f();
+    } catch (e) {
+      if (bad++ < 3) console.error("replay", gameId, e);
+    } finally {
+      VC = a;
+      CUR.opts = b;
+      CUR.av = c;
+      cv = d;
+    }
+  };
+  inside(() => {
+    const q = runChallenge({ canvas, ctrlEl: root, msgEl: msg, gameId, opts, seed, t0: 0, adv, head, avatar, rp: 1 });
+    q.o = CUR.opts;
+    R = q;
+  });
+  const next = () => {
+    if (at >= tp.length) return null;
+    if (tp[at] !== "!") return ["f", T + tp.charCodeAt(at) - 36, null, at + 1];
+    const e = tp.indexOf(";", at);
+    if (e < 0) return null;
+    const a = tp.slice(at + 2, e).split(",");
+    return [tp[at + 1], T + Number(a[0]), a.slice(1), e + 1];
+  };
+  return {
+    canvas,
+    get you() {
+      return R && R.you;
+    },
+    feed(x) {
+      tp += x;
+    },
+    get T() {
+      return T;
+    },
+    get ended() {
+      return !!R && R.ended;
+    },
+    get text() {
+      return msg.firstChild ? msg.firstChild.textContent : "";
+    },
+    run(to, show, max = 240) {
+      let n = 0, drew = false;
+      if (!R) return false;
+      inside(() => {
+        let e = next();
+        while (e && e[1] <= to && n < max) {
+          T = e[1];
+          at = e[3];
+          R.vc.T = T;
+          const k = e[0], a = e[2];
+          if (k === "f") {
+            n++;
+            R.vc.show = show && !(() => {
+              let q = at, tt = T;
+              while (q < tp.length && tp[q] === "!") {
+                const z = tp.indexOf(";", q);
+                if (z < 0) return false;
+                tt += Number(tp.slice(q + 2, z).split(",")[0]);
+                if (tp[q + 1] === "f") return tt <= to && n < max;
+                q = z + 1;
+              }
+              return q < tp.length && tt + tp.charCodeAt(q) - 36 <= to && n < max;
+            })();
+            drew = drew || R.vc.show;
+            R.frame(0);
+          } else if (EVN[k]) R.poke(EVN[k], a.map(Number));
+          else if (k === "k") R.key(decodeURIComponent(a[0]));
+          else if (k === "K") R.keyUp(decodeURIComponent(a[0]));
+          else if (k === "b") {
+            const el = root.querySelectorAll("*")[Number(a[0])], ty = BEV[Number(a[1])];
+            if (el) {
+              const ev = new Event(ty, { bubbles: ty !== "pointerleave", cancelable: true });
+              el.dispatchEvent(ev);
+            }
+          }
+          if (at > 4e3) {
+            tp = tp.slice(at);
+            at = 0;
+          }
+          e = next();
+        }
+      });
+      return drew;
+    }
+  };
 }
 export {
   EARLY,
@@ -7200,6 +7437,7 @@ export {
   local,
   mkRng,
   rankKey,
+  replay,
   rrect,
   runChallenge,
   sky,

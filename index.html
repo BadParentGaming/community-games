@@ -42,19 +42,22 @@ body[data-ph=play]{overflow:hidden}body[data-ph=play] #in{padding:max(4px,env(sa
 #chalCtrl>div[style*="display:flex"]{width:100%}
 #conn{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);background:#7a5a10;border:2px solid #ffd77a;font:700 15px "Fredoka",sans-serif;padding:6px 14px;border-radius:10px;z-index:30}
 .gi{width:1.15em;height:1.15em;vertical-align:-.22em;margin-right:.12em}
-.hero{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:3/2;background:#1b0f3c url(img/set_lobby_p.webp) center/cover;margin-bottom:12px;border:2px solid #6a3de0}.hero [data-k],.hero canvas{position:absolute;left:50%;bottom:14.5%;transform:translateX(-50%);filter:drop-shadow(0 0 14px #ffe9b888)}.hero b{position:absolute;left:0;right:0;bottom:2.5%;text-align:center;font:400 21px "Lilita One",sans-serif;color:#fff;text-shadow:0 2px 0 #120925,0 0 8px #120925}
+.hero{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:3/2;background:#1b0f3c var(--scn,url(img/scn_yard_p.webp)) center/cover;margin-bottom:12px;border:2px solid #6a3de0}.hero [data-k],.hero canvas{position:absolute;left:50%;bottom:14.5%;transform:translateX(-50%);filter:drop-shadow(0 0 14px #ffe9b888)}.hero b{position:absolute;left:0;right:0;bottom:2.5%;text-align:center;font:400 21px "Lilita One",sans-serif;color:#fff;text-shadow:0 2px 0 #120925,0 0 8px #120925}
 .cov{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:13px;border:2px solid #6a3de0;margin:6px 0 10px}
 </style>
 </head>
 <body>
 <div id="in"><div class="brand" id="brand"><img src="img/logo.webp" alt="Bad Parent Gaming"><div><b>COMMUNITY GAMES</b><small id="sub">Play on your phone, watch on stream</small></div></div><div class="card" id="body"><p>Connecting…</p></div></div>
 <div id="conn" hidden>Reconnecting…</div>
+<script>document.documentElement.style.setProperty('--scn','url(img/scn_'+['yard','pier','castle','ship'][Math.floor(Math.random()*4)]+'_p.webp)')</script>
 <script type="module">
 import * as S from './cg-core.js';
 import {CH} from './cg-cast.js';
 import * as G from './cg-games.js';
 import {SH} from './cg-all.js';
-import {painted} from './cg-paint.js';
+import {LR} from './cg-paint.js';
+/* the games with no place of their own are played in tonight's scene */
+LR.p=new Image();LR.p.src=(getComputedStyle(document.documentElement).getPropertyValue('--scn').match(/img\/[\w.]+/)||['img/scn_yard_p.webp'])[0];
 import {dress} from './cg-lg.js';
 const {esc}=S,$=id=>document.getElementById(id),body=$('body');
 await S.init('player');const ME=S.SV.uid;
@@ -111,11 +114,13 @@ function play(c,gm){
   body.innerHTML='<div class="chalbar"><span id="chalStat"></span><span id="chalClk"></span></div><div id="chalStage"><canvas id="chalCv"></canvas><div id="chalMsg"></div></div><div id="chalCtrl"></div>';
   /* the board takes whatever room the buttons leave, on any phone */
   const fit=()=>{const e=$('chalCtrl');if(e)$('chalStage').style.setProperty('--sw',Math.max(200,(innerHeight-e.offsetHeight-62)*360/560)+'px')};if(ro)ro.disconnect();ro=new ResizeObserver(fit);ro.observe($('chalCtrl'));ro.observe(document.documentElement);fit();
-  let pubT=0,pubL='',raw=null,val={};const sh=SH[c.id];painted(c.party);const rep=s=>S.set('live/'+ME,Object.assign({},s,{seed:c.seed}));
+  let pubT=0,pubL='',raw=null,val={};const sh=SH[c.id];const rep=s=>S.set('live/'+ME,Object.assign({},s,{seed:c.seed}));
+  /* the tape of this phone's game, so the stream can show it. Its own spot in the database: only the stream reads it */
+  let tn=0;const tid=Math.random().toString(36).slice(2,8);const tape=b=>{const k='c'+String(tn).padStart(4,'0');if(!tn++)S.set('pos/'+ME+'/tp',{seed:c.seed,id:tid,c:{[k]:b}}).catch(()=>{});else S.set('pos/'+ME+'/tp/c/'+k,b).catch(()=>{})};
   const extra={me:ME,ico:x=>ico(esc(x)),cs:()=>Object.assign({adv:{}},cs),name:nm,now:S.now,lv:()=>live,av:avOf,send:m=>S.push('inputs/'+ME,Object.assign({t:S.TS(),seed:c.seed},m,{k:'cg'})),
     priv:()=>{const q=priv.cg;if(!q||q.seed!==c.seed)return{};if(q!==raw){raw=q;val=S.dec(q.v)||{}}return val},
     pub:x=>{const n=performance.now(),j=JSON.stringify(x);if(j===pubL||n-pubT<100)return;pubT=n;pubL=j;S.set('live/'+ME,Object.assign({seed:c.seed},x))}};
-  chal=G.runChallenge({canvas:$('chalCv'),ctrlEl:$('chalCtrl'),msgEl:$('chalMsg'),statEl:$('chalStat'),clockEl:$('chalClk'),gameId:c.id,opts:c.opts,seed:c.seed,t0:performance.now()+(c.startAt-S.now()),mount:sh.mount,extra,avatar:avOf(ME),...(sh.solo?{onReport:rep,onEnd:s=>rep(Object.assign({},s,{ended:1}))}:{})});
+  chal=G.runChallenge({canvas:$('chalCv'),ctrlEl:$('chalCtrl'),msgEl:$('chalMsg'),statEl:$('chalStat'),clockEl:$('chalClk'),gameId:c.id,opts:c.opts,seed:c.seed,t0:performance.now()+(c.startAt-S.now()),mount:sh.mount,extra,avatar:avOf(ME),...(sh.solo?{tape,onReport:rep,onEnd:s=>rep(Object.assign({},s,{ended:1}))}:{})});
 }
 S.on('players',v=>{P=S.LGM?dress(v||{},CH):v||{};render()});S.on('state',v=>{st=v||{};render()});S.on('cs',v=>{cs=S.dec(v||{});render()});S.on('live',v=>{live=v||{}});S.on('private/'+ME,v=>{priv=v||{}});
 </script>

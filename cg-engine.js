@@ -54,7 +54,7 @@ export function createEngine(ui) {
   async function boot() {
     const sv = await S.get('hostonly/eng'), f = fresh(); eng = Object.assign(f, sv || {}); eng.settings = Object.assign({ rules: 15 }, eng.settings); ['board', 'priv'].forEach((k) => { eng[k] = eng[k] || {}; }); if (eng.challenge) eng.challenge.opts = eng.challenge.opts || {};
     players = (await S.get('players')) || {}; resume();
-    S.on('players', (v) => { players = v || {}; ui.refresh(); }); S.on('pos', (v) => { pos = v || {}; ui.refresh(); });
+    S.on('players', (v) => { players = v || {}; ui.refresh(); }); let posT = 0; S.on('pos', (v) => { pos = v || {}; const n = Date.now(); if (n - posT > 700) { posT = n; ui.refresh(); } });
     S.on('live', (v) => { live = v || {}; const n = Date.now(); if (n - rankT > 500) { rankT = n; ui.refresh(); } });
     S.on('inputs', (v) => Object.keys(v || {}).forEach((u) => Object.keys(v[u] || {}).forEach((k) => onInput(u, k, v[u][k]))));
     S.every(40, () => { if (!sx || eng.phase !== 'challenge') return; const sh = SH[sx.id], n = now(); if (n - (sx.lastTk || 0) < (sh.tickMs || 150) - 8) return; sx.lastTk = n; sh.host.tick(sx); if (sx.id === PARTY && sx.cs.go) return toMini(); if (sx.cs.done === true && !eng.allEndAt) eng.allEndAt = now() + 2500; });
