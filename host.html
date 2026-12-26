@@ -22,6 +22,9 @@ header img{width:54px;height:54px}.ttl{font:400 22px/1 "Lilita One",sans-serif}#
 .box h2{font-size:20px;color:var(--sand);margin:0 0 8px;display:flex;align-items:baseline}.box h2 small{font:400 13px system-ui;color:var(--soft);margin-left:auto}
 .games{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:9px}
 .games button{display:flex;align-items:center;gap:9px;text-align:left;min-height:62px;padding:6px 10px;line-height:1.15}.games span{font-size:28px;line-height:1;flex:none}.games span img{display:block;width:78px;height:50px;object-fit:cover;border-radius:7px;border:1.5px solid #b48cff88}.games button{padding:5px 9px 5px 6px}.games small{display:block;font:400 12px system-ui;opacity:.8;margin-top:3px}
+.games button.fold{border-style:dashed;border-color:#ffd84d;grid-column:1/-1}.games button.fold small{opacity:1}
+#mTop{display:flex;gap:8px;margin-bottom:9px}#mTop[hidden]{display:none}#mTop .inp{flex:1;width:auto;min-width:70px}.games.many{grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:7px}.games.many button{min-height:52px;font-size:14px}.games.many span img{width:54px;height:38px}
+@media (max-width:560px){.games{grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:7px}.games button{min-height:52px;font-size:14px}.games span img{width:54px;height:38px}}
 .form{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:6px 10px;align-items:center;margin-top:8px}.form label{color:var(--soft)}
 .inp,.form input,.form select{font:15px system-ui;min-height:38px;border-radius:9px;border:2px solid var(--line);background:#0f0820;color:var(--ink);padding:3px 9px;width:100%}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:7px 0}
@@ -39,7 +42,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:4px 6px;border-bottom:1p
 <header><img src="img/logo.webp" alt="Bad Parent Gaming"><div><div class="ttl" id="ttl">COMMUNITY GAMES</div><div id="ph">Lobby</div></div><div id="clk"></div><div class="sp"></div>
 <button class="s" id="bAdd">+30 seconds</button><button class="s" id="bLobby">Back to lobby</button><button class="big" id="bNext" style="min-height:50px;font-size:20px">Start</button></header>
 <div class="wrap"><p id="say" role="status"></p><div class="cols"><div>
-<section class="box"><h2 id="gH">Pick a game</h2><div class="games" id="games"></div><p id="gRules" class="note" style="font-size:15px;margin:10px 0 0"></p><div class="form" id="gForm"></div></section>
+<section class="box"><h2 id="gH">Pick a game</h2><div id="mTop" hidden><button class="s" id="mBack">◀ Back</button><input class="inp" id="mFind" type="search" placeholder="Find a mini game" aria-label="Find a mini game"><button class="s" id="mRand">Random</button></div><div class="games" id="games"></div><p id="gRules" class="note" style="font-size:15px;margin:10px 0 0"></p><div class="form" id="gForm"></div></section>
 <section class="box"><h2 id="chH">Standings</h2><div id="chLive"></div></section>
 </div><div>
 <section class="box"><h2>Players <small id="pc"></small></h2><table><tbody id="ptab"></tbody></table>
@@ -66,6 +69,7 @@ window.oneHost=function(name){return new Promise(function(ok){if(!navigator.lock
 import * as S from './cg-core.js';
 import {CH} from './cg-cast.js';
 import * as G from './cg-games.js';
+import {MINIS,miniById} from './cg-minis.js';
 import {createEngine,createBots} from './cg-engine.js';
 const ico=s=>s.replace(/\u{1F955}/gu,'<img src="img/gold_carrot.webp" alt="Golden Carrots" class="gi">').replace(/\u{1FA99}/gu,'<img src="img/cult_coin.webp" alt="Cult Coins" class="gi">');
 const {esc,fmt}=S,$=id=>document.getElementById(id);await window.oneHost('cg');await S.init('host');
@@ -91,14 +95,23 @@ async function start(){
   $('lbReset').onclick=()=>{if(confirm('Reset everyone\'s points to zero?'))E.resetBoard()};$('reset').onclick=async()=>{if(confirm('Start a new night? Every player and score is removed.')){await E.reset();say('Ready for a new night.')}};
   $('sBuy').value=E.eng.settings.rules;$('sBuy').onchange=()=>{const v=Math.max(3,Math.min(90,Number($('sBuy').value)||15));$('sBuy').value=v;E.setRules(v)};
   /* game cards: tap one and it is up next. Its settings show underneath and save as you change them. */
-  $('games').innerHTML=G.GAMES.map(g=>`<button data-g="${g.id}"><span><img src="img/th_${g.id==='bad-parent-party'?'board_farm':g.id}.webp" alt="" onerror="this.replaceWith('${ICON[g.id]||'🎮'}')"></span><div>${esc(g.name)}<small>${g.max?'Up to '+g.max+' players':'Any number'}</small></div></button>`).join('');
+  /* the full games sit on the first screen. Everything the party can also pick lives in the Mini Games folder */
+  const PT='bad-parent-party',isMini=id=>!!miniById(id),nm=g=>g.name,MG=MINIS.map(m=>G.gameById(m.id)).filter(Boolean).sort((a,b)=>nm(a).localeCompare(nm(b))),BIG=G.GAMES.filter(g=>!isMini(g.id));let inside=false,party=false;
+  const card=g=>`<button data-g="${g.id}"><span><img src="img/th_${g.id===PT?'board_farm':g.id}.webp" alt="" loading="lazy" onerror="this.replaceWith('${ICON[g.id]||'🎮'}')"></span><div>${esc(g.name)}${inside&&!g.max?'':`<small>${g.max?'Up to '+g.max+' players':'Any number'}</small>`}</div></button>`;
+  const top=()=>{const h=document.querySelector('header'),st=getComputedStyle(h).position==='sticky';scrollTo(0,Math.max(0,$('gH').getBoundingClientRect().top+scrollY-(st?h.offsetHeight:0)-10))};
+  const show=()=>{const nx=E.eng.next&&E.eng.next.id,cur=isMini(nx)?G.gameById(nx):null,f=$('mFind').value.trim().toLowerCase();$('mTop').hidden=!inside;$('gH').textContent=party?'Party settings':inside?'Mini games':'Pick a game';$('games').classList.toggle('many',inside);
+    $('games').innerHTML=inside?MG.filter(g=>nm(g).toLowerCase().includes(f)).map(card).join('')||'<p class="note" style="margin:0">No mini game has that name.</p>':party?card(G.gameById(PT)):`<button class="fold" data-fold="1"><span><img src="img/th_${cur?cur.id:'home-run-derby'}.webp" alt=""></span><div>${cur?'Mini game: '+esc(nm(cur)):'Mini Games'}<small>${cur?'Tap to pick a different one':MG.length+' to choose from'}</small></div></button>`+BIG.filter(g=>window.parent===window||g.id!==PT).map(card).join('');
+    $('gRules').hidden=$('gForm').hidden=inside;
+    $('games').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.fold){inside=true;$('mFind').value='';show();top()}else{const was=inside;inside=false;choose(b.dataset.g);if(was)top()}});render()};
+  const choose=id=>{const m=miniById(id),full=G.GAMES.some(g=>g.id===id);form(id,m&&!full?Object.assign({},m.o,m.words?{word:m.words[Math.floor(Math.random()*m.words.length)]}:{}):undefined);show()};
+  $('mBack').onclick=()=>{inside=false;show();top()};$('mFind').oninput=()=>{show()};$('mRand').onclick=()=>{const nx=E.eng.next&&E.eng.next.id,L=MG.filter(g=>g.id!==nx);inside=false;choose(L[Math.floor(Math.random()*L.length)].id);top()};
   const form=(id,o)=>{const gm=G.gameById(id),set=gm.settings.filter(s=>s.id!=='adv'&&s.id!=='bots');o=Object.assign(G.defaults(gm),o||{});$('gRules').textContent=gm.rules;
     $('gForm').innerHTML=set.map(s=>`<label for="go-${s.id}">${esc(s.label)}</label>`+(s.type==='select'?`<select id="go-${s.id}">${s.opts.map(x=>`<option ${x===o[s.id]?'selected':''}>${esc(x)}</option>`).join('')}</select>`:s.type==='check'?`<input id="go-${s.id}" type="checkbox" ${o[s.id]?'checked':''}>`:`<input id="go-${s.id}" type="${s.type==='number'?'number':'text'}" ${s.min!=null?`min="${s.min}"`:''} ${s.max!=null?`max="${s.max}"`:''} value="${esc(o[s.id])}">`)).join('');
     set.forEach(s=>{const e=$('go-'+s.id);e.onchange=()=>{let v=s.type==='check'?e.checked:s.type==='number'?Number(e.value):e.value;if(s.type==='number'){if(!isFinite(v)||e.value==='')v=s.def;v=Math.max(s.min??v,Math.min(s.max??v,v));e.value=v}o[s.id]=v;E.pick({id,opts:o})}});E.pick({id,opts:o})};
-  $('games').querySelectorAll('button').forEach(b=>b.onclick=()=>form(b.dataset.g));const n0=E.eng.next&&G.gameById(E.eng.next.id)?E.eng.next:{id:G.GAMES[0].id};form(n0.id,n0.opts);
-  setInterval(clock,250);render();
+  const n0=E.eng.next&&G.gameById(E.eng.next.id)?E.eng.next:{id:G.GAMES[0].id};form(n0.id,n0.opts);
+  setInterval(clock,250);show();
   /* inside the BPG dock this page is both Community Games and Bad Parent Party: the dock says which one to show */
-  const PT='bad-parent-party',mode=m=>{const pt=m==='party';$('ttl').textContent=pt?'BAD PARENT PARTY':'COMMUNITY GAMES';$('gH').textContent=pt?'Party settings':'Pick a game';$('games').querySelectorAll('button').forEach(b=>{b.style.display=(b.dataset.g===PT)===pt?'':'none'});const nx=E.eng.next&&E.eng.next.id;if(pt!==(nx===PT)&&!E.inParty())pt?form(PT,partyO):(partyO=nx===PT?E.eng.next.opts:partyO,form(lastG.id,lastG.opts))};
+  const mode=m=>{const pt=m==='party';$('ttl').textContent=pt?'BAD PARENT PARTY':'COMMUNITY GAMES';if(party!==pt)inside=false;party=pt;const nx=E.eng.next&&E.eng.next.id;if(pt!==(nx===PT)&&!E.inParty())pt?form(PT,partyO):(partyO=nx===PT?E.eng.next.opts:partyO,form(lastG.id,lastG.opts));show()};
   let partyO=null,lastG=E.eng.next&&E.eng.next.id!==PT?E.eng.next:{id:G.GAMES.find(g=>g.id!==PT).id};const pick0=E.pick;E.pick=n=>{if(n&&n.id!==PT)lastG=n;else if(n)partyO=n.opts;return pick0(n)};
   addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.bpgShow)mode(e.data.bpgShow)});if(window.parent!==window)parent.postMessage({bpgReady:1},location.origin);
 }
@@ -108,7 +121,7 @@ function render(){
   const e=E&&E.eng,P=E.players;if(!e||!$('games').children.length)return;const pt=E.inParty(),mini=pt&&e.challenge.party,g=e.challenge&&G.gameById(e.challenge.id),nx=e.next&&G.gameById(e.next.id),n=nx?nx.name:'a game';
   $('ph').textContent={lobby:'Lobby',prechallenge:'Reading the rules: ',challenge:'Playing: ',results:'Results: '}[e.phase]+(g&&e.phase!=='lobby'?(mini?'Party round '+e.challenge.r+' of '+e.challenge.R+': ':'')+g.name:'');
   $('bNext').textContent=e.phase==='prechallenge'?'Start now':e.phase==='challenge'?(pt&&!mini?'End the party now':mini?'Finish mini game':'Finish game'):e.phase==='results'&&mini?'Back to the board':'Start '+n;$('bAdd').disabled=!e.endsAt;$('bLobby').disabled=e.phase==='lobby';clock();
-  $('games').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',nx&&b.dataset.g===nx.id));
+  $('games').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',!!nx&&(b.dataset.g===nx.id||!!b.dataset.fold&&!!miniById(nx.id))));
   const Bd=e.board,us=Object.keys(P).sort((a,b)=>(P[a].joinedAt||0)-(P[b].joinedAt||0)),k=JSON.stringify(us.map(u=>[u,P[u].name,P[u].ch,(E.pos[u]||{}).off]));$('pc').textContent=us.length+' joined';
   if(k!==pKey){pKey=k;const tb=$('ptab');tb.innerHTML=us.length?'':'<tr><td class="note">Nobody yet. Share the link and code below.</td></tr>';us.forEach(u=>{const tr=document.createElement('tr');tr.innerHTML=`<td style="width:42px"></td><td><b>${esc(P[u].name)}</b>${P[u].bot?' <span class="tag">bot</span>':''}${(E.pos[u]||{}).off?' <span class="tag r">Offline</span>':''}</td><td style="text-align:right"></td>`;tr.children[0].append(pic(P[u].ch));const b=document.createElement('button');b.className='s';b.textContent='Remove';b.onclick=()=>{if(confirm('Remove '+P[u].name+'?'))E.kick(u)};tr.children[2].append(b);tb.append(tr)})}
   const ids=Object.keys(Bd).filter(u=>P[u]).sort((a,b)=>Bd[b].pts-Bd[a].pts||Bd[b].wins-Bd[a].wins);$('lbN').textContent=e.played?e.played+' game'+(e.played>1?'s':'')+' played':'';

@@ -28,7 +28,7 @@ export function createEngine(ui) {
   /* why the chosen game can't start, or '' */
   const problem = () => { const n = alive().length, gm = eng.next && G.gameById(eng.next.id); if (!n) return 'Nobody has joined yet.'; if (!gm) return 'Pick a game first.'; if (gm.max && n > gm.max) return gm.name + ' works with up to ' + gm.max + ' players, and you have ' + n + '.'; return ''; };
   function startRules() {
-    const why = problem(); if (why) return ui.say(why); const gm = G.gameById(eng.next.id), o = Object.assign(G.defaults(gm), eng.next.opts || {}); delete o.adv;
+    const why = problem(); if (why) return ui.say(why); const gm = G.gameById(eng.next.id), o = Object.assign(G.defaults(gm), eng.next.opts || {}); if (!(miniById(gm.id) || {}).words) delete o.adv;
     eng.party = null; eng.challenge = { id: gm.id, opts: o, seed: Math.floor(Math.random() * 1e9), limit: G.limitOf(gm, o), startAt: null }; eng.results = null; eng.lastPts = null; sx = null; eng.sxSave = null; S.remove('cs'); S.remove('live');
     setPhase('prechallenge', now() + eng.settings.rules * 1000);
   }
