@@ -19,6 +19,8 @@ iframe.cut{clip-path:path(evenodd,'M0 0H1920V1080H0ZM40 846H392A14 14 0 0 1 406 
 import {link,SHOWS} from './bpg-link.js';
 const more=location.search.replace(/^\?/,'').split('&').filter(x=>x&&!/^demo\b/.test(x)).join('&');let f=null,url='',hid=false;
 const add=u=>more?u+(u.includes('?')?'&':'?')+more:u,vis=()=>{if(f)f.classList.toggle('on',f._ok&&!hid);document.querySelectorAll('.fr').forEach(e=>e.classList.toggle('on',!!(f&&f._ok&&!hid&&f.classList.contains('cut'))))};
+/* ?fps shows how smoothly the picture is running */
+if(/[?&]fps\b/.test(location.search)){const b=document.createElement('div');b.style.cssText='position:absolute;left:760px;top:930px;z-index:9;font:700 44px monospace;color:#fff;background:#000;padding:10px 18px';document.body.append(b);let n=0,t0=performance.now(),l=t0,w=0,h=[];const k=t=>{n++;w=Math.max(w,t-l);l=t;if(t-t0>=1000){h.push(Math.round(n*1000/(t-t0)));h=h.slice(-20);b.textContent=`fps ${h[h.length-1]} low ${Math.min(...h)} worst ${Math.round(w)}ms`;n=w=0;t0=t}requestAnimationFrame(k)};requestAnimationFrame(k)}
 let L;try{L=await link('show')}catch(e){setTimeout(()=>location.reload(),6000);throw e}
 L.onShow(v=>{if(!v||!SHOWS[v.k])return;hid=!!v.h;const u=add(SHOWS[v.k].stream);if(u===url)return vis();url=u;const old=f,n=f=document.createElement('iframe');n.allow='autoplay';n.onload=()=>setTimeout(()=>{n._ok=1;vis();if(old){old.classList.remove('on');setTimeout(()=>old.remove(),700)}},900);if(/screwvivor/.test(u)&&!/cams=0/.test(u))n.className='cut';n.src=u;document.body.append(n)});
 </script>
