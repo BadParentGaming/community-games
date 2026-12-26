@@ -8,15 +8,19 @@
 /* The one OBS browser source, 1920x1080. It shows whichever show is picked in the BPG dock. */
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
 iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;opacity:0;transition:opacity .6s}iframe.on{opacity:1}
+/* Screwvivor's own page is solid, so its two webcam corners are opened here: the webcams sit under this source for every show */
+iframe.cut{clip-path:path(evenodd,'M0 0H1920V1080H0ZM40 846H392A14 14 0 0 1 406 860V1044A14 14 0 0 1 392 1058H40A14 14 0 0 1 26 1044V860A14 14 0 0 1 40 846ZM1528 846H1880A14 14 0 0 1 1894 860V1044A14 14 0 0 1 1880 1058H1528A14 14 0 0 1 1514 1044V860A14 14 0 0 1 1528 846Z')}
+.fr{position:absolute;top:842px;width:380px;height:212px;border:4px solid #d9a653;border-radius:18px;box-shadow:0 0 0 2px #22120a,0 4px 14px rgba(0,0,0,.6);opacity:0;transition:opacity .6s;z-index:5}.fr.on{opacity:1}
 </style>
 </head>
 <body>
+<div class="fr" style="left:22px"></div><div class="fr" style="left:1510px"></div>
 <script type="module">
 import {link,SHOWS} from './bpg-link.js';
 const more=location.search.replace(/^\?/,'').split('&').filter(x=>x&&!/^demo\b/.test(x)).join('&');let f=null,url='',hid=false;
-const add=u=>more?u+(u.includes('?')?'&':'?')+more:u,vis=()=>{if(f)f.classList.toggle('on',f._ok&&!hid)};
+const add=u=>more?u+(u.includes('?')?'&':'?')+more:u,vis=()=>{if(f)f.classList.toggle('on',f._ok&&!hid);document.querySelectorAll('.fr').forEach(e=>e.classList.toggle('on',!!(f&&f._ok&&!hid&&f.classList.contains('cut'))))};
 let L;try{L=await link('show')}catch(e){setTimeout(()=>location.reload(),6000);throw e}
-L.onShow(v=>{if(!v||!SHOWS[v.k])return;hid=!!v.h;const u=add(SHOWS[v.k].stream);if(u===url)return vis();url=u;const old=f,n=f=document.createElement('iframe');n.allow='autoplay';n.onload=()=>setTimeout(()=>{n._ok=1;vis();if(old){old.classList.remove('on');setTimeout(()=>old.remove(),700)}},900);n.src=u;document.body.append(n)});
+L.onShow(v=>{if(!v||!SHOWS[v.k])return;hid=!!v.h;const u=add(SHOWS[v.k].stream);if(u===url)return vis();url=u;const old=f,n=f=document.createElement('iframe');n.allow='autoplay';n.onload=()=>setTimeout(()=>{n._ok=1;vis();if(old){old.classList.remove('on');setTimeout(()=>old.remove(),700)}},900);if(/screwvivor/.test(u)&&!/cams=0/.test(u))n.className='cut';n.src=u;document.body.append(n)});
 </script>
 </body>
 </html>
