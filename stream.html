@@ -24,6 +24,8 @@ canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
 .win{display:flex;align-items:center;gap:1.4vw}.win canvas{width:17vh;height:17vh}.win strong{font:400 7vh/1.05 "Lilita One",sans-serif;display:block}
 .tag{position:absolute;top:76.3vh;z-index:3;background:var(--edge);color:#120925;font:400 2.3vh/1 "Lilita One",sans-serif;padding:.65vh 1vw .5vh;border-radius:.8vh;letter-spacing:.04em}#tL{left:2vw}#tR{right:2vw}
 .gi{width:1.15em;height:1.15em;vertical-align:-.22em;margin-right:.12em}
+.low{top:auto!important;bottom:3.2vh;width:55vw!important;text-align:center;padding:1.6vh 2vw!important}
+.nx{display:flex;gap:2vw;align-items:center}.nx>img{width:31vw;aspect-ratio:16/9;object-fit:cover;border-radius:1.4vh;border:3px solid #d3b2ff;box-shadow:0 1.2vh 3vh #0009;flex:none}.wide{width:78vw!important}.wide p{font-size:2.5vh!important}.wide.sm{top:19vh}.wide.sm p{font-size:3.1vh!important}.wide.sm .nx>img{width:34vw}
 </style>
 </head>
 <body>
@@ -37,6 +39,8 @@ import {CH} from './cg-cast.js';
 import * as G from './cg-games.js';
 import {SH} from './cg-all.js';
 import {cover,painted} from './cg-paint.js';
+import {spr,beams,vignette} from './cg-sets.js';
+import {man} from './cg-bowling-derby.js';
 const {esc,fmt}=S,$=id=>document.getElementById(id);await S.init('stream');
 let st={},P={},live={},cs={},wat=null,H={},last=performance.now();
 S.on('state',v=>{st=v||{}});S.on('players',v=>{P=v||{}});S.on('live',v=>{live=v||{}});S.on('cs',v=>{cs=S.dec(v||{})});
@@ -49,20 +53,25 @@ const p=u=>`<span data-k="${esc((P[u]||{}).ch)}"></span>`,txt=(id,s)=>{const e=$
 const CAMS=new URLSearchParams(location.search).get('cams')==='0'?[]:[[26,846,380,212],[1514,846,380,212]];if(!CAMS.length)document.querySelectorAll('.tag').forEach(e=>e.remove());
 const cams=(g,w,h)=>{g.setTransform(w/1920,0,0,h/1080,0,0);g.globalAlpha=1;CAMS.forEach(([x,y,W,H])=>{const r=k=>{g.beginPath();g.roundRect(x-k,y-k,W+k*2,H+k*2,12+k)};g.globalCompositeOperation='destination-out';g.fillStyle='#000';r(0);g.fill();g.globalCompositeOperation='source-over';
   g.lineWidth=10;g.strokeStyle='#0a0416';r(3);g.stroke();const e=g.createLinearGradient(x,y,x+W,y+H);e.addColorStop(0,'#4ff0dc');e.addColorStop(.45,'#5bb8ff');e.addColorStop(1,'#d3b2ff');g.lineWidth=5;g.strokeStyle=e;r(3);g.stroke()});g.setTransform(1,0,0,1,0,0)};
+// a picture for every game: th_<id>.webp, and one for each party board
+const BDP={'The Streak Express':'train','Bad Parent Boulevard':'blvd'},pictOf=(gm,o)=>'img/th_'+(gm.id==='bad-parent-party'?'board_'+(BDP[(o||{}).board]||'farm'):gm.id)+'.webp';
+// the lobby: everybody who has joined stands on the stage. Three steps, nearest first
+const STEP=[[800,190],[608,155],[476,131]],stage=(g,w,h,us,t)=>{const im=spr('set_lobby_s');if(!im)return cover(g,'room',w,h);const k=h/1080;g.drawImage(im,0,0,w,h);g.save();g.scale(k,k);const n=us.length,per=[Math.min(9,Math.ceil(n*.4)),0,0];if(n<=7)per[0]=n;else{per[1]=Math.min(9,Math.ceil((n-per[0])*.55));per[2]=Math.min(9,n-per[0]-per[1])}let q=0;const all=[];per.forEach((m,r)=>{for(let i=0;i<m;i++){const u=us[q++],sp=Math.min(r?150:176,(r===2?1080:r?1420:1560)/Math.max(1,m)),off=ids0?-150:0;all.push([r,u,960+off*(r===2?.5:1)+(i-(m-1)/2)*sp,i])}});all.sort((a,b)=>b[0]-a[0]).forEach(([r,u,x,i])=>{const[y,z]=STEP[r],a=av(u);if(!a)return;const j=Math.max(0,Math.sin(t*2.2+i*1.7+r*2.3))*Math.max(0,Math.sin(t*.35+i*2.1+r))*z*.16;if(!r){g.save();g.globalAlpha=.16;g.translate(x,y+4+j);g.scale(1,-.55);man(g,a,0,0,z,{shadow:false});g.restore()}g.fillStyle='rgba(6,2,20,.5)';g.beginPath();g.ellipse(x,y,z*.27,z*.06,0,0,7);g.fill();man(g,a,x,y-j,z,{shadow:false,pose:j>z*.1?'cheer':'neutral'});g.font=(r?18:21)+'px "Lilita One",sans-serif';g.textAlign='center';g.lineJoin='round';let s=nm(u);if(s.length>12)s=s.slice(0,11)+'\u2026';g.lineWidth=5;g.strokeStyle='#120925';g.strokeText(s,x,y-z*1.05-j);g.fillStyle='#fff';g.fillText(s,x,y-z*1.05-j)});g.restore();beams(g,w,h,t,6,.13)};let ids0=false;
+let NB=null,NBk='';const nextBg=(g,w,h,src)=>{if(NBk!==src){NBk=src;NB=null;const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=480;c.height=270;const x=c.getContext('2d');x.filter='blur(7px) saturate(1.15)';x.drawImage(i,-14,-8,508,286);if(NBk===src)NB=c};i.src=src}if(!NB)return false;const t=performance.now()/1000,z=1.06+.03*Math.sin(t*.25);g.drawImage(NB,w/2-w*z/2+Math.sin(t*.2)*w*.012,h/2-h*z/2,w*z,h*z);g.fillStyle='rgba(18,8,44,.52)';g.fillRect(0,0,w,h);beams(g,w,h,t,6,.13);return true};
 const frame=now=>{const dt=Math.min(.1,(now-last)/1000);last=now;const c=st.challenge||{},gm=G.gameById(c.id),ph=gm?st.phase:'lobby',cv=$('cv'),w=Math.min(1920,innerWidth),h=Math.round(w*innerHeight/innerWidth);
   if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}const g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);
   const on=ph==='challenge'&&c.startAt&&cs.us;
   if(on){painted(c.party);if(!wat||wat.seed!==c.seed)wat={seed:c.seed,draw:SH[c.id].watch()};const o=Object.assign(G.defaults(gm),c.opts||{}),lv={};Object.keys(live).forEach(u=>{if(live[u]&&live[u].seed===c.seed)lv[u]=live[u]});
     try{g.save();wat.draw(g,w,h,{me:null,seed:c.seed,opts:o,limit:c.limit||G.limitOf(gm,o),cs:()=>cs,lv:()=>lv,av,name:nm,now:S.now},(S.now()-c.startAt)/1000,dt);g.restore()}catch(e){console.error('stream view',e)}}
-  else{wat=null;painted(0);g.clearRect(0,0,w,h);cover(g,'room',w,h)}cams(g,w,h);
+  else{wat=null;painted(0);g.clearRect(0,0,w,h);if(ph==='lobby'){ids0=Object.keys(st.board||{}).some(u=>P[u]);stage(g,w,h,Object.keys(P).slice(0,27),now/1000)}else if(ph==='prechallenge'){if(!nextBg(g,w,h,pictOf(gm,c.opts)))cover(g,'room',w,h)}else{const im=spr('set_lobby_s');if(im){g.drawImage(im,0,0,w,h);g.fillStyle='rgba(18,8,44,.45)';g.fillRect(0,0,w,h);beams(g,w,h,now/1000,6,.15)}else cover(g,'room',w,h)}}cams(g,w,h);
   const left=st.endsAt?(st.endsAt-S.now())/1000-(ph==='challenge'&&gm.tail||0):0;txt('clk',left>0&&ph!=='results'&&!(ph==='challenge'&&gm.noClock)?fmt(left):'');txt('ph',c.party&&ph!=='lobby'?(ph==='prechallenge'?'Bad Parent Party':gm.name+(ph==='results'?' results':'')):ph==='lobby'?'Community Games':ph==='prechallenge'?'Up next':gm.name+(ph==='results'?' results':''));
   const B=st.board||{},ids=Object.keys(B).filter(u=>P[u]).sort((a,b)=>B[b].pts-B[a].pts||B[b].wins-B[a].wins),L=st.last||{};
   put('side',on&&gm.noSide?'':on?`<h3>Standings</h3>`+(cs.rank||[]).slice(0,13).map((r,i)=>`<div style="${r.fail?'opacity:.45':''}"><i>${i+1}</i>${p(r.u)}${esc(nm(r.u))}<b>${esc(r.lab)}</b></div>`).join(''):ids.length?`<h3>Leaderboard</h3>`+ids.slice(0,13).map((u,i)=>`<div><i>${i+1}</i>${p(u)}${esc(nm(u))}<b>${B[u].pts}</b></div>`).join(''):'');
   const us=Object.keys(P);let pn='';
-  if(ph==='lobby')pn=`<h2>Come play with us!</h2><p>${us.length?us.length+' player'+(us.length===1?'':'s')+' in so far. ':''}The link and join code are in the Discord. You play on your phone.</p><div class="who">${us.slice(0,24).map(u=>`<div>${p(u)}${esc(nm(u))}</div>`).join('')}</div>`;
-  else if(ph==='prechallenge')pn=`<h2>${esc(gm.name)}</h2><p>${esc((m=>m[0]==='='?m.slice(1):gm.rules+m)((gm.more||{})[(c.opts||{}).board]||''))}</p>`+(c.tm?[0,1].map(k=>`<p style="margin-top:1.4vh;font-family:'Lilita One',sans-serif;color:${k?'#ffd84d':'#ff9a4a'}">Team ${k?'Kumquat':'Carrot'}</p><div class="who" style="margin-top:.4vh">${us.filter(u=>c.tm[u]!=null&&(c.tm[u]||0)===k).map(u=>`<div>${p(u)}${esc(nm(u))}</div>`).join('')}</div>`).join(''):'');
+  if(ph==='lobby')pn=`<h2>Come play with us!</h2><p>${us.length?us.length+' player'+(us.length===1?'':'s')+' in so far. ':''}The link and join code are in the Discord. You play on your phone.</p>`;
+  else if(ph==='prechallenge')pn=`<div class="nx"><img src="${pictOf(gm,c.opts)}" alt="" onerror="this.remove()"><div><h2>${esc(gm.name)}</h2><p>${esc((m=>m[0]==='='?m.slice(1):gm.rules+m)((gm.more||{})[(c.opts||{}).board]||''))}</p></div></div>`+(c.tm?[0,1].map(k=>`<p style="margin-top:1.4vh;font-family:'Lilita One',sans-serif;color:${k?'#ffd84d':'#ff9a4a'}">Team ${k?'Kumquat':'Carrot'}</p><div class="who" style="margin-top:.4vh">${us.filter(u=>c.tm[u]!=null&&(c.tm[u]||0)===k).map(u=>`<div>${p(u)}${esc(nm(u))}</div>`).join('')}</div>`).join(''):'');
   else if(ph==='results'){const R=(st.results||[]).filter(u=>P[u]);if(R.length)pn=`<div class="win">${p(R[0])}<div><p style="margin:0">Winner</p><strong>${esc(nm(R[0]))}</strong>${c.party?`<p style="margin:0;color:#ffb070">\u{1FA99} +${L[R[0]]||0} Cult Coins</p>`:''}</div></div><div class="res">${R.slice(1,17).map((u,i)=>`<div><i>${i+2}</i>${p(u)}${esc(nm(u))}<b>${c.party?'\u{1FA99} ':''}${(L[u]||0)<0?'\u2212'+-L[u]:'+'+(L[u]||0)}</b></div>`).join('')}</div>`}
-  put('panel',pn);requestAnimationFrame(frame)};requestAnimationFrame(frame);
+  put('panel',pn);$('panel').classList.toggle('low',ph==='lobby');{const e=$('panel'),wd=ph==='prechallenge'&&!!e.querySelector('.nx>img');e.classList.toggle('wide',wd);e.classList.toggle('sm',wd&&!c.tm&&e.textContent.length<430)}document.querySelector('.top').style.display=ph==='lobby'?'none':'';requestAnimationFrame(frame)};requestAnimationFrame(frame);
 </script>
 </body>
 </html>

@@ -22,11 +22,11 @@ export const drawConf = (g, A, dt) => { for (let i = A.length - 1; i >= 0; i--) 
 
 const us0 = (cs) => cs.us || [];
 /* everyone's own little screen, side by side on the stream, clear of both webcams */
-export const tiled = (g, vw, vh, us, bw, bh, f, name) => {
+export const tiled = (g, vw, vh, us, bw, bh, f, name, bare) => {
   const X = vw * 0.018, Y = vh * 0.125, AW = vw * 0.745, AH = vh * 0.62, lab = vh * 0.034; let best = [1, 0];
   for (let c = 1; c <= us.length; c++) { const r = Math.ceil(us.length / c), k = Math.min((AW / c - 10) / bw, (AH / r - lab - 8) / bh); if (k > best[1]) best = [c, k]; }
   const [c, k] = best, rows = Math.ceil(us.length / c), sh = lab + 8 + bh * k;
-  us.forEach((u, i) => { const r = Math.floor(i / c), n = Math.min(c, us.length - r * c), x = X + AW / 2 - n * (bw * k + 10) / 2 + (i - r * c) * (bw * k + 10) + 5, y = Y + (AH - rows * sh) / 2 + r * sh; g.save(); g.translate(x, y + lab); g.fillStyle = '#0b0518'; rrect(g, -4, -4, bw * k + 8, bh * k + 8, 9); g.fill(); g.strokeStyle = '#7fb8ff'; g.lineWidth = 2.5; g.stroke(); g.save(); rrect(g, 0, 0, bw * k, bh * k, 6); g.clip(); g.scale(k, k); f(u, k); g.restore(); g.restore(); T(g, name(u), x + bw * k / 2, y + lab * 0.42, lab * 0.72, '#fff', 'center', lab * 0.18); });
+  us.forEach((u, i) => { const r = Math.floor(i / c), n = Math.min(c, us.length - r * c), x = X + AW / 2 - n * (bw * k + 10) / 2 + (i - r * c) * (bw * k + 10) + 5, y = Y + (AH - rows * sh) / 2 + r * sh; g.save(); g.translate(x, y + lab); if (!bare) { g.fillStyle = '#0b0518'; rrect(g, -4, -4, bw * k + 8, bh * k + 8, 9); g.fill(); g.strokeStyle = '#7fb8ff'; g.lineWidth = 2.5; g.stroke(); } g.save(); if (!bare) { rrect(g, 0, 0, bw * k, bh * k, 6); g.clip(); } g.scale(k, k); f(u, k); g.restore(); g.restore(); T(g, name(u), x + bw * k / 2, y + lab * 0.42, lab * 0.72, '#fff', 'center', lab * 0.18); });
 };
 
 /* the referee for sports where each player takes their own turns: it keeps score and checks nobody goes faster than is possible */

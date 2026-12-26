@@ -19,8 +19,8 @@ header img{width:54px;height:54px}.ttl{font:400 22px/1 "Lilita One",sans-serif}#
 .cols{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px}@media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
 .box{background:#160d2eee;border:2px solid #40297a;border-radius:16px;padding:12px 14px;margin-bottom:14px}
 .box h2{font-size:20px;color:var(--sand);margin:0 0 8px;display:flex;align-items:baseline}.box h2 small{font:400 13px system-ui;color:var(--soft);margin-left:auto}
-.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:9px}
-.games button{display:flex;align-items:center;gap:9px;text-align:left;min-height:62px;padding:6px 10px;line-height:1.15}.games span{font-size:28px;line-height:1}.games small{display:block;font:400 12px system-ui;opacity:.8;margin-top:3px}
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:9px}
+.games button{display:flex;align-items:center;gap:9px;text-align:left;min-height:62px;padding:6px 10px;line-height:1.15}.games span{font-size:28px;line-height:1;flex:none}.games span img{display:block;width:78px;height:50px;object-fit:cover;border-radius:7px;border:1.5px solid #b48cff88}.games button{padding:5px 9px 5px 6px}.games small{display:block;font:400 12px system-ui;opacity:.8;margin-top:3px}
 .form{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:6px 10px;align-items:center;margin-top:8px}.form label{color:var(--soft)}
 .inp,.form input,.form select{font:15px system-ui;min-height:38px;border-radius:9px;border:2px solid var(--line);background:#0f0820;color:var(--ink);padding:3px 9px;width:100%}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:7px 0}
@@ -81,7 +81,7 @@ async function start(){
   $('lbReset').onclick=()=>{if(confirm('Reset everyone\'s points to zero?'))E.resetBoard()};$('reset').onclick=async()=>{if(confirm('Start a new night? Every player and score is removed.')){await E.reset();say('Ready for a new night.')}};
   $('sBuy').value=E.eng.settings.rules;$('sBuy').onchange=()=>{const v=Math.max(3,Math.min(90,Number($('sBuy').value)||15));$('sBuy').value=v;E.setRules(v)};
   /* game cards: tap one and it is up next. Its settings show underneath and save as you change them. */
-  $('games').innerHTML=G.GAMES.map(g=>`<button data-g="${g.id}"><span>${ICON[g.id]||'🎮'}</span><div>${esc(g.name)}<small>${g.max?'Up to '+g.max+' players':'Any number of players'}</small></div></button>`).join('');
+  $('games').innerHTML=G.GAMES.map(g=>`<button data-g="${g.id}"><span><img src="img/th_${g.id==='bad-parent-party'?'board_farm':g.id}.webp" alt="" onerror="this.replaceWith('${ICON[g.id]||'🎮'}')"></span><div>${esc(g.name)}<small>${g.max?'Up to '+g.max+' players':'Any number'}</small></div></button>`).join('');
   const form=(id,o)=>{const gm=G.gameById(id),set=gm.settings.filter(s=>s.id!=='adv'&&s.id!=='bots');o=Object.assign(G.defaults(gm),o||{});$('gRules').textContent=gm.rules;
     $('gForm').innerHTML=set.map(s=>`<label for="go-${s.id}">${esc(s.label)}</label>`+(s.type==='select'?`<select id="go-${s.id}">${s.opts.map(x=>`<option ${x===o[s.id]?'selected':''}>${esc(x)}</option>`).join('')}</select>`:s.type==='check'?`<input id="go-${s.id}" type="checkbox" ${o[s.id]?'checked':''}>`:`<input id="go-${s.id}" type="${s.type==='number'?'number':'text'}" ${s.min!=null?`min="${s.min}"`:''} ${s.max!=null?`max="${s.max}"`:''} value="${esc(o[s.id])}">`)).join('');
     set.forEach(s=>{const e=$('go-'+s.id);e.onchange=()=>{let v=s.type==='check'?e.checked:s.type==='number'?Number(e.value):e.value;if(s.type==='number'){if(!isFinite(v)||e.value==='')v=s.def;v=Math.max(s.min??v,Math.min(s.max??v,v));e.value=v}o[s.id]=v;E.pick({id,opts:o})}});E.pick({id,opts:o})};

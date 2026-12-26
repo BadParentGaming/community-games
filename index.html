@@ -41,6 +41,8 @@ body[data-ph=play]{overflow:hidden}body[data-ph=play] #in{padding:max(4px,env(sa
 #chalCtrl>div[style*="display:flex"]{width:100%}
 #conn{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);background:#7a5a10;border:2px solid #ffd77a;font:700 15px "Fredoka",sans-serif;padding:6px 14px;border-radius:10px;z-index:30}
 .gi{width:1.15em;height:1.15em;vertical-align:-.22em;margin-right:.12em}
+.hero{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:3/2;background:#1b0f3c url(img/set_lobby_p.webp) center/cover;margin-bottom:12px;border:2px solid #6a3de0}.hero [data-k],.hero canvas{position:absolute;left:50%;bottom:14.5%;transform:translateX(-50%);filter:drop-shadow(0 0 14px #ffe9b888)}.hero b{position:absolute;left:0;right:0;bottom:2.5%;text-align:center;font:400 21px "Lilita One",sans-serif;color:#fff;text-shadow:0 2px 0 #120925,0 0 8px #120925}
+.cov{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:13px;border:2px solid #6a3de0;margin:6px 0 10px}
 </style>
 </head>
 <body>
@@ -81,18 +83,19 @@ const online=()=>{S.set('pos/'+ME,{on:1});S.onDisconnectSet('pos/'+ME+'/off',1)}
 let was=true;S.onConnected(c=>{$('conn').hidden=c||!joined;if(c&&!was&&joined)online();was=c});
 
 /* ---------- what to show ---------- */
+const BDP={'The Streak Express':'train','Bad Parent Boulevard':'blvd'},pictOf=(gm,o)=>'img/th_'+(gm.id==='bad-parent-party'?'board_'+(BDP[(o||{}).board]||'farm'):gm.id)+'.webp';
 const row=(u,i,r)=>`<li class="${u===ME?'y':''}"><i>${i+1}</i><span data-k="${esc((P[u]||{}).ch)}" data-s="30"></span>${esc(nm(u))}<b>${r}</b></li>`;
 const ico=s=>s.replace(/\u{1F955}/gu,'<img src="img/gold_carrot.webp" alt="Golden Carrots" class="gi">').replace(/\u{1FA99}/gu,'<img src="img/cult_coin.webp" alt="Cult Coins" class="gi">');
 const swap=(k,h,brand=true)=>{if(key===k)return false;key=k;stop();document.body.dataset.ph='';$('brand').hidden=!brand;body.innerHTML=ico(h);fill();scrollTo(0,0);return true};
 function lobby(msg){
   const us=Object.keys(P),B=st.board||{},ids=Object.keys(B).filter(u=>P[u]).sort((a,b)=>B[b].pts-B[a].pts||B[b].wins-B[a].wins);
-  swap('lobby'+msg+JSON.stringify([us.map(u=>[P[u].name,P[u].ch]),ids.map(u=>B[u].pts)]),`<div class="me"><span data-k="${esc(P[ME].ch)}" data-s="92"></span><div><h2>You\u2019re in, ${esc(P[ME].name)}!</h2><p>${msg}</p></div></div>
+  swap('lobby'+msg+JSON.stringify([us.map(u=>[P[u].name,P[u].ch]),ids.map(u=>B[u].pts)]),`<div class="hero"><span data-k="${esc(P[ME].ch)}" data-s="98"></span><b>${esc(P[ME].name)}</b></div><h2>You\u2019re in, ${esc(P[ME].name)}!</h2><p>${msg}</p>
    ${ids.length?`<h2 style="margin-top:14px">Leaderboard</h2><ol class="res">${ids.map((u,i)=>row(u,i,B[u].pts+' pts')).join('')}</ol>`:''}<p style="margin-top:12px"><b>${us.length}</b> player${us.length===1?'':'s'} here</p><div class="who">${us.map(u=>`<span><span data-k="${esc(P[u].ch)}" data-s="26" style="padding:0"></span>${esc(P[u].name)}</span>`).join('')}</div>`)}
 function render(){
   if(!P)return;const me=P[ME];if(!me){if(joined){joined=false;sel=null;key=''}return join()}
   if(!joined){joined=true;online()}
   const c=st.challenge||{},gm=G.gameById(c.id),ph=gm?st.phase:'lobby';
-  if(ph==='prechallenge'){const tm=c.tm;if(swap('pre'+c.seed,`<p>${c.party?'Mini game, round '+c.r+' of '+c.R:'Up next'}</p><h2>${esc(gm.name)}</h2>${tm?`<p style="font:400 22px 'Lilita One',sans-serif;color:${tm[ME]?'#ffd84d':'#ff9a4a'}">You\u2019re on Team ${tm[ME]?'Kumquat':'Carrot'}</p><p>Both teams play the same game. The team that places better gets 6 extra Cult Coins each.</p>`:''}<p style="font-size:17px;color:var(--ink)">${esc((m=>m[0]==='='?m.slice(1):gm.rules+m)((gm.more||{})[(c.opts||{}).board]||''))}</p><p><b>Starting soon. Get ready!</b></p>`))buzz(100,()=>G.tone(520,.1,'triangle',.05,1.3));return}
+  if(ph==='prechallenge'){const tm=c.tm;if(swap('pre'+c.seed,`<p>${c.party?'Mini game, round '+c.r+' of '+c.R:'Up next'}</p><h2>${esc(gm.name)}</h2><img class="cov" src="${pictOf(gm,c.opts)}" alt="" onerror="this.remove()">${tm?`<p style="font:400 22px 'Lilita One',sans-serif;color:${tm[ME]?'#ffd84d':'#ff9a4a'}">You\u2019re on Team ${tm[ME]?'Kumquat':'Carrot'}</p><p>Both teams play the same game. The team that places better gets 6 extra Cult Coins each.</p>`:''}<p style="font-size:17px;color:var(--ink)">${esc((m=>m[0]==='='?m.slice(1):gm.rules+m)((gm.more||{})[(c.opts||{}).board]||''))}</p><p><b>Starting soon. Get ready!</b></p>`))buzz(100,()=>G.tone(520,.1,'triangle',.05,1.3));return}
   if(ph==='challenge'){if(!cs.us)return;if(!cs.us.includes(ME))return lobby(esc(gm.name)+' is being played right now. You\u2019ll be in the next game.');return play(c,gm)}
   if(ph==='results'&&c.party){const R=(st.results||[]).filter(u=>P[u]),i=R.indexOf(ME),L=st.last||{},v=L[ME]||0;if(swap('res'+c.seed,`<p>${esc(gm.name)}</p><div class="place">${i<0?'Results':i?'You placed '+(i+1)+' of '+R.length:'You won!'}</div>${i<0?'':`<p style="font-size:20px;color:#ffb070">\u{1FA99} ${v<0?'\u2212'+-v:'+'+v} Cult Coins</p>`}<ol class="res">${R.map((u,k)=>row(u,k,'\u{1FA99} '+((L[u]||0)<0?'\u2212'+-L[u]:'+'+(L[u]||0)))).join('')}</ol><p>Back to the board in a moment.</p>`)&&i===0)buzz([60,40,60,40,300],G.SFX.win);return}
   if(ph==='results'){const R=(st.results||[]).filter(u=>P[u]),i=R.indexOf(ME),L=st.last||{},b=(st.board||{})[ME]||{pts:0};

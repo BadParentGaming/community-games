@@ -1,0 +1,11 @@
+// Pictures and light for the big 3D sets. Shared by the community games.
+const IM = {}; export const spr = (n) => { let i = IM[n]; if (!i) { i = IM[n] = new Image(); i.src = 'img/' + n + '.webp'; } return i.complete && i.naturalWidth ? i : null; };
+/* a soft round light */
+const GL = {}; const glowPic = (c) => { if (GL[c]) return GL[c]; const k = document.createElement('canvas'); k.width = k.height = 128; const x = k.getContext('2d'), q = x.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, c); q.addColorStop(0.35, c + '88'); q.addColorStop(1, c + '00'); x.fillStyle = q; x.fillRect(0, 0, 128, 128); return GL[c] = k; };
+export const glow = (g, x, y, r, c, a = 1) => { if (r <= 0 || a <= 0) return; g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, a); g.drawImage(glowPic(c), x - r, y - r, r * 2, r * 2); g.restore(); };
+/* spotlights that sweep slowly from the roof */
+const BC = ['#19e6d0', '#ff5fae', '#ffe9b8', '#8f6bff'];
+let BP = {}; const beamPic = (c) => { if (BP[c]) return BP[c]; const k = document.createElement('canvas'); k.width = 128; k.height = 256; const x = k.getContext('2d'), I = x.createLinearGradient(0, 0, 0, 256); I.addColorStop(0, c + 'ff'); I.addColorStop(0.55, c + '55'); I.addColorStop(1, c + '00'); x.fillStyle = I; x.beginPath(); x.moveTo(58, 0); x.lineTo(70, 0); x.lineTo(126, 256); x.lineTo(2, 256); x.closePath(); x.filter = 'blur(5px)'; x.fill(); return BP[c] = k; };
+export const beams = (g, vw, vh, t, n = 5, a = 0.12, y = -0.02, len = 0.95) => { g.save(); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < n; i++) { const c = BC[i % BC.length], L = vh * len, w = L * 0.42; g.save(); g.globalAlpha = a * (0.75 + 0.25 * Math.sin(t * 1.3 + i * 2)); g.translate(vw * (i + 0.5) / n, vh * y); g.rotate(Math.sin(t * 0.45 + i * 1.9) * 0.42); g.drawImage(beamPic(c), -w / 2, 0, w, L); g.restore(); } g.restore(); };
+/* darker towards the edges */
+let VG = null; export const vignette = (g, vw, vh, a = 0.5) => { if (!VG) { VG = document.createElement('canvas'); VG.width = 160; VG.height = 90; const x = VG.getContext('2d'), q = x.createRadialGradient(80, 45, 30, 80, 45, 95); q.addColorStop(0, 'rgba(8,3,24,0)'); q.addColorStop(1, 'rgba(8,3,24,1)'); x.fillStyle = q; x.fillRect(0, 0, 160, 90); } g.save(); g.globalAlpha = a; g.drawImage(VG, 0, 0, vw, vh); g.restore(); };
