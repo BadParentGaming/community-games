@@ -4122,157 +4122,6 @@ var PLINKO = {
   }
 };
 var FACEQ = ["Who complains the most?", "Who is most likely to get PENALIZED tonight?", "Who would eat a baby carrot off the floor?", "Who would lose a fight with Sparkles the unicorn?", "Who is secretly the best player here?", "Who is most likely to blame lag?", "Who would forget their own birthday?", "Who would lose their car in a parking lot?", "Who is most likely to fall asleep on stream?", "Who would survive the longest in a zombie movie?", "Who would steal the Golden Carrot from a friend?", "Who talks the most trash?", "Who needs to go to bed right now?", "Who would be the worst babysitter?", "Who is most likely to say shut up Ferb?"];
-var FACE = {
-  id: "face-off",
-  name: "Face Off",
-  rules: "A question about everybody here appears. Pick the player you think most people will pick, yourself included. You score a point every time you match the most popular answer. If every name gets one vote, there is no majority and nobody scores. Most points after all the questions wins.",
-  settings: [
-    { id: "n", label: "Number of questions", type: "number", def: 6, min: 3, max: 20 },
-    { id: "secs", label: "Seconds per question", type: "number", def: 12, min: 5, max: 60 },
-    { id: "qs", label: "Your own questions (one per line, used first)", type: "area", def: "" },
-    { id: "adv", label: "Advantage: double points on question 1", type: "check", def: false }
-  ],
-  noTime: true,
-  limitFor: (o) => clamp((Number(o.n) || 6) * ((Number(o.secs) || 12) + 5) + 10, 30, 1800),
-  score: (s) => s.sc || 0,
-  label: (p, s) => (s.pts || 0) + " pts",
-  makeBot: (n) => ({ n }),
-  bot: botLive,
-  mount(api) {
-    const o = api.opts, r = mkRng(api.seed), N = clamp(Number(o.n) || 6, 3, 20), SEC = clamp(Number(o.secs) || 12, 5, 60);
-    const own = String(o.qs || "").split("\n").map((s) => s.trim()).filter(Boolean);
-    const pool = FACEQ.slice();
-    for (let i = pool.length - 1; i > 0; i--) {
-      const j = Math.floor(r() * (i + 1));
-      [pool[i], pool[j]] = [pool[j], pool[i]];
-    }
-    const qs = own.concat(pool).slice(0, N);
-    while (qs.length < N) qs.push(pool[qs.length % pool.length]);
-    const names = ["You", ...BOTS], pts = [0, 0, 0, 0];
-    const st = { q: 0, phase: "ask", pt: 0, pick: null, votes: null, top: [] };
-    api.ctrl(`<div id="foBtns" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%">${names.map((n, i) => `<button id="fo${i}">${i === 0 ? "Me" : esc(n)}</button>`).join("")}</div>`);
-    const sync = () => {
-      names.forEach((n, i) => {
-        const s = { pts: pts[i], sc: pts[i] + (i === 0 ? 1e-3 : 0), p: pts[i] / N };
-        if (i === 0) api.report(s);
-        else LIVE[n] = s;
-      });
-    };
-    const choose = (i) => {
-      if (!api.live() || st.phase !== "ask") return;
-      st.pick = i;
-      SFX.tap();
-      names.forEach((n, k) => $("fo" + k).setAttribute("aria-pressed", k === i));
-    };
-    names.forEach((n, k) => $("fo" + k).onclick = (e) => {
-      e.currentTarget.blur();
-      choose(k);
-    });
-    api.key((k) => {
-      if (k >= "1" && k <= "4") choose(Number(k) - 1);
-    });
-    const reveal = () => {
-      const fav = Math.floor(r() * 4), votes = [st.pick];
-      for (let v = 1; v < 4; v++) {
-        votes.push(r() < 0.6 ? fav : Math.floor(r() * 4));
-      }
-      const cnt = [0, 0, 0, 0];
-      votes.forEach((v) => {
-        if (v != null) cnt[v]++;
-      });
-      const mx = Math.max(...cnt);
-      st.top = mx <= 1 ? [] : cnt.map((c, i) => c === mx ? i : -1).filter((i) => i >= 0);
-      votes.forEach((v, i) => {
-        if (v != null && st.top.includes(v)) pts[i] += i === 0 && o.adv && st.q === 0 ? 2 : 1;
-      });
-      st.votes = votes;
-      st.cnt = cnt;
-      if (st.pick != null && st.top.includes(st.pick)) SFX.good();
-      else SFX.bad();
-      sync();
-    };
-    sync();
-    return {
-      frame(t, dt) {
-        const g = api.g;
-        if (api.live()) {
-          st.pt += dt;
-          if (st.phase === "ask" && st.pt >= SEC) {
-            st.phase = "reveal";
-            st.pt = 0;
-            reveal();
-          } else if (st.phase === "reveal" && st.pt >= 5) {
-            st.q++;
-            st.pt = 0;
-            st.pick = null;
-            st.votes = null;
-            names.forEach((n, k) => $("fo" + k).setAttribute("aria-pressed", false));
-            if (st.q >= N) {
-              api.finish();
-            } else st.phase = "ask";
-          }
-        }
-        scene(g, "tribal", 0, "#1a1c4a");
-        const q = qs[Math.min(st.q, N - 1)];
-        g.fillStyle = "#f0d48a";
-        g.font = '700 14px "Fredoka",sans-serif';
-        g.textAlign = "center";
-        g.textBaseline = "middle";
-        g.fillText(`Question ${Math.min(st.q + 1, N)} of ${N}` + (o.adv && st.q === 0 ? " · double points" : ""), W / 2, 30);
-        g.fillStyle = "#fff";
-        g.font = '24px "Lilita One",sans-serif';
-        const words = q.split(" "), lines = [];
-        let ln = "";
-        words.forEach((w) => {
-          const tst = ln ? ln + " " + w : w;
-          if (g.measureText(tst).width > W - 40) {
-            lines.push(ln);
-            ln = w;
-          } else ln = tst;
-        });
-        lines.push(ln);
-        {
-          panel(g, 12, 50, W - 24, lines.length * 30 + 26, 12);
-        }
-        lines.forEach((l, i) => txt(g, l, W / 2, 78 + i * 30, 24, "#fff"));
-        const y0 = 110 + lines.length * 30;
-        names.forEach((n, i) => {
-          const y = y0 + i * 62, isTop = st.phase === "reveal" && st.top.includes(i);
-          block(g, 24, y, W - 48, 54, "", isTop ? "green" : "wood", 9);
-          if (st.pick === i && st.phase === "ask") {
-            g.strokeStyle = "#ff8a2a";
-            g.lineWidth = 3;
-            rrect(g, 24, y, W - 48, 52, 10);
-            g.stroke();
-          }
-          txt(g, n + (i === 0 ? " (you)" : ""), 40, y + 27, 21, i === 0 ? "#ffcf6a" : "#fff", "left");
-          g.textAlign = "right";
-          g.font = '700 15px "Fredoka",sans-serif';
-          if (st.phase === "reveal") {
-            txt(g, (st.cnt[i] || 0) + " vote" + (st.cnt[i] === 1 ? "" : "s"), W - 40, y + 19, 16, "#fff", "right");
-            g.fillStyle = "#2c1405";
-            g.font = '700 12px "Fredoka",sans-serif';
-            const by = st.votes.map((v, k) => v === i ? names[k] : null).filter(Boolean).join(", ");
-            g.fillText(by, W - 40, y + 38);
-          } else {
-            txt(g, pts[i] + " pts", W - 40, y + 27, 17, "#fff", "right");
-          }
-        });
-        g.textAlign = "center";
-        g.font = '700 15px "Fredoka",sans-serif';
-        if (st.phase === "ask") {
-          g.fillStyle = "#f0d48a";
-          g.fillText(st.pick != null ? "Locked in · " + Math.ceil(SEC - st.pt) + "s" : "Pick below · " + Math.ceil(Math.max(0, SEC - st.pt)) + "s", W / 2, H - 24);
-        } else {
-          const ok = st.pick != null && st.top.includes(st.pick);
-          g.fillStyle = ok ? "#7fe08a" : "#ff6b5b";
-          g.font = '22px "Lilita One",sans-serif';
-          g.fillText(!st.top.length ? "No majority: no points" : st.pick == null ? "No answer" : ok ? "You matched the most!" : "Not the tribe’s pick", W / 2, H - 24);
-        }
-      }
-    };
-  }
-};
 var COOKIES = {
   id: "cookies",
   name: "Grab the Cookies",
@@ -7099,8 +6948,10 @@ var CLOCKO = {
     } };
   }
 };
+var EARLY = 2;
+var tooEarly = (id, played) => id === "face-off" && played < EARLY;
 var GAMES = [PARTYG, BOWLS, DERBY, HOOPS, FGOAL, TRACKM, GUESSW, CORNER, CLUEG, RISKG, SPARKC, HOOPJ, RPSG, STREETS, SIDES, PBALL, PIXELP, LASERD];
-var MINI_GAMES = [QDRAW, DBLINK, ISLANDP, BOMBS, FISHY, SNAKEG, CONVC, TOWERT, JUNKD, ESCAPE, JUMPC, FALLA, CLAIMF, SPEEDW, PUSHIT, OUNCE, WHACK, BEARS, REDLIGHT, CHOP, STEADY, MEMORY, BRANCH, DALGONA, LETTER, FIRE, SIM, DIG, POLE, MAZE, DRUMS, GLASS, TOWERS, CLOCKO, SNACK, PLINKO, FACE, COOKIES];
+var MINI_GAMES = [QDRAW, DBLINK, ISLANDP, BOMBS, FISHY, SNAKEG, CONVC, TOWERT, JUNKD, ESCAPE, JUMPC, FALLA, CLAIMF, SPEEDW, PUSHIT, OUNCE, WHACK, BEARS, REDLIGHT, CHOP, STEADY, MEMORY, BRANCH, DALGONA, LETTER, FIRE, SIM, DIG, POLE, MAZE, DRUMS, GLASS, TOWERS, CLOCKO, SNACK, PLINKO, COOKIES];
 var gameById = (id) => GAMES.find((g) => g.id === id) || MINI_GAMES.find((g) => g.id === id);
 var defaults = (gm) => {
   const o = {};
@@ -7303,6 +7154,7 @@ function runChallenge({ canvas, ctrlEl, msgEl, statEl, clockEl, gameId, opts, se
   } };
 }
 export {
+  EARLY,
   FACEQ,
   GAMES,
   H,
@@ -7327,6 +7179,7 @@ export {
   runChallenge,
   sky,
   tone,
+  tooEarly,
   towerWatch,
   unlock
 };
