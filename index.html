@@ -81,6 +81,7 @@ function join(){
     catch(e){err(/permission/i.test(String((e&&e.code||'')+' '+(e&&e.message)))?'That code didn\u2019t work. Check the Discord for the right one.':'Could not connect. Try again.','jPass')}};
 }
 const online=()=>{S.set('pos/'+ME,{on:1});S.onDisconnectSet('pos/'+ME+'/off',1)};
+if(S.GHOST){let act=0;const mark=()=>{const c=st.challenge;if(P&&P[ME]&&st.phase==='challenge'&&c&&act!==c.seed&&S.now()>=c.startAt-3000){act=c.seed;S.set('pos/'+ME+'/act',c.seed)}};['pointerdown','keydown'].forEach(e=>addEventListener(e,mark,true))}
 let was=true;S.onConnected(c=>{$('conn').hidden=c||!joined;if(c&&!was&&joined)online();was=c});
 
 /* ---------- what to show ---------- */

@@ -1,14 +1,17 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Mini game referee</title><script src="config.js"></script></head><body>
 <script type="module">
-/* Runs unseen inside the Least Games host page (?lg). It referees the mini game that Least Games has on, and keeps its ranking up to date there. */
+/* With ?ghost it referees the eliminated players' own copy of the game instead: that only feeds jury points, never the cut.
+   Runs unseen inside the Least Games host page (?lg). It referees the mini game that Least Games has on, and keeps its ranking up to date there. */
 import * as S from './cg-core.js';
 import {CH} from './cg-cast.js';
 import {createEngine,createBots} from './cg-engine.js';
 await S.init('host');const E=createEngine({say:m=>console.log(m),refresh:()=>{}});let g=null,ready=false,last='',told='';
 await E.boot();createBots(E,CH);if(S.SV.mode==='demo')window.__E=E;ready=true;
 const look=()=>{if(!ready)return;const c=E.eng.challenge;if(g&&g.mini&&g.status==='playing'){if(!c||c.lgk!==g.key){last=told='';E.direct({id:g.mini,opts:g.mopts,seed:g.seed,startAt:g.startedAt,key:g.key})}}else if(c)E.toLobby()};
-S.on('#state/game',v=>{g=v||null;look()});
-S.every(500,()=>{const c=E.eng.challenge;if(!g||!g.mini||g.status!=='playing'||!c||c.lgk!==g.key)return;const R=E.rank(),n=R.length,o={};R.forEach((r,i)=>{o[r.u]={s:n-i,lab:String(r.lab||''),dead:!!r.fail,t:i}});const j=JSON.stringify(o);
-  const done=E.eng.phase==='results';if(done&&!E.sx&&!last){parent.postMessage({miniDone:g.key},location.origin);return}if(n&&j!==last&&E.sx){last=j;S.set('#live/'+g.key,o)}if(done&&told!==g.key){told=g.key;setTimeout(()=>parent.postMessage({miniDone:g.key},location.origin),500)}});
+S.on('#state/game',v=>{g=v||null;if(S.GHOST&&g&&!g.ghosts)g=null;look()});let pos={};if(S.GHOST)S.on('pos',v=>{pos=v||{}});
+/* a ghost who never touched the game scores nothing */
+const played=(u,c)=>!S.GHOST||u.startsWith('bot_')||(pos[u]&&pos[u].act===c.seed);
+S.every(500,()=>{const c=E.eng.challenge;if(!g||!g.mini||g.status!=='playing'||!c||c.lgk!==g.key)return;const R=E.rank(),n=R.length,o={};R.forEach((r,i)=>{o[r.u]={s:played(r.u,c)?n-i:0,lab:String(r.lab||''),dead:!!r.fail,t:i}});const j=JSON.stringify(o);
+  const done=E.eng.phase==='results';if(done&&!E.sx&&!last){if(!S.GHOST)parent.postMessage({miniDone:g.key},location.origin);return}if(n&&j!==last&&E.sx){last=j;S.update('#live/'+g.key,o)}if(done&&!S.GHOST&&told!==g.key){told=g.key;setTimeout(()=>parent.postMessage({miniDone:g.key},location.origin),500)}});
 </script></body></html>

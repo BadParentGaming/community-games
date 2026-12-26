@@ -2,9 +2,11 @@
 // Everything lives under /cg in the database, on its own.
 // ?lg: one mini game played inside Least Games, with that show's players. Everything it needs maps onto spots the Least Games rules already allow.
 export const LGM = /[?&]lg\b/.test(location.search);
-const ROOT = LGM ? 'lg' : 'cg', MAP = { state: 'live/mini_state', cs: 'live/mini_cs', live: 'live/mini_live', pos: 'live/mini_pos', inputs: 'inputs/mini', hostonly: 'minihost' };
+// ?ghost: a second, separate copy of the same game for the eliminated players. Nothing in it can touch the real one.
+export const GHOST = LGM && /[?&]ghost\b/.test(location.search);
+const ROOT = LGM ? 'lg' : 'cg', MK = GHOST ? 'ghost' : 'mini', MAP = { state: `live/${MK}_state`, cs: `live/${MK}_cs`, live: `live/${MK}_live`, pos: `live/${MK}_pos`, inputs: 'inputs/' + MK, hostonly: MK + 'host' };
 const mp = (p) => { if (!LGM) return p; if (p[0] === '#') return p.slice(1); const i = p.indexOf('/'), h = i < 0 ? p : p.slice(0, i); return (MAP[h] || h) + (i < 0 ? '' : p.slice(i)); };
-const ppl = (p, v) => (LGM && p === 'players' ? Object.fromEntries(Object.entries(v || {}).filter(([, x]) => x && x.name).map(([u, x]) => [u, Object.assign({}, x, { name: x.ytName || x.name })])) : v);
+const ppl = (p, v) => (LGM && p === 'players' ? Object.fromEntries(Object.entries(v || {}).filter(([, x]) => x && x.name).map(([u, x]) => [u, Object.assign({}, x, { name: x.ytName || x.name }, GHOST ? { status: x.status === 'out' ? 'alive' : 'out' } : {})])) : v);
 const FB_VERSION = '10.12.2';
 
 export const SV = { mode: null, uid: null, offset: 0 };
