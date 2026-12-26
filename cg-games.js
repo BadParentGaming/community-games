@@ -5803,26 +5803,31 @@ var BEARS = {
   noTime: true,
   score: (s) => s.pts || 0,
   label: (p, s) => (s.pts || 0) + " pts",
-  makeBot: (n, r) => ({ n, rate: 0.28 + r() * 0.42, bite: 0.02 + r() * 0.07 }),
+  makeBot: (n, r) => ({ n, rate: 0.42 + r() * 0.6, bite: 0.04 + r() * 0.12 }),
   bot: (b, t) => {
     const k = Math.floor(t * b.rate), bi = Math.floor(t * b.bite), po = Math.floor(k / 6);
-    return { pts: Math.max(0, k * 10 + po * 30 - bi * 20), k, p: Math.min(0.99, k / 45) };
+    return { pts: Math.max(0, k * 10 + po * 30 - bi * 20), k, p: Math.min(0.99, k / 75) };
   },
   mount(api) {
     const o = api.opts, r = mkRng(api.seed), LIM = api.limit || 60;
-    const base = { calm: 1.5, busy: 1, swarm: 0.68 }[o.rate] ?? 1, pPol = { none: 0, some: 0.2, lots: 0.4 }[o.polar] ?? 0.2, slow = o.adv ? 1.3 : 1;
+    const wild = o.rate === "swarm", base = { calm: 1, busy: 0.68, swarm: 0.52 }[o.rate] ?? 0.68, pPol = ({ none: 0, some: 0.2, lots: 0.4 }[o.polar] ?? 0.2) * (wild ? 1.25 : 1), slow = (o.adv ? 1.3 : 1) * (wild ? 0.88 : 1);
     const plan = [];
     {
       let tt = 1.2;
       while (tt < LIM) {
         const polar = r() < pPol, k = Math.min(1, tt / LIM);
         plan.push({ at: tt, lane: 30 + r() * 300, polar, dur: (polar ? 5.2 : 3.6 - 1.3 * k) * slow, hp: polar ? 3 : 1, ph: r() * 6 });
+        if (wild && tt > 7 && r() < 0.13) {
+          const L0 = 40 + r() * 90;
+          for (let q = 0; q < 2 + (k > 0.5); q++) plan.push({ at: tt + 0.12 + q * 0.1, lane: L0 + q * 85, polar: false, dur: (3.3 - 1.2 * k) * slow, hp: 1, ph: r() * 6 });
+          tt += 0.5;
+        }
         tt += base * (1 - 0.45 * k) * (0.7 + r() * 0.6);
       }
     }
     const dead = new Array(plan.length).fill(false), flash = new Array(plan.length).fill(0), hpL = plan.map((b) => b.hp);
     const st = { pts: 0, k: 0, bites: 0, shake: 0, red: 0, aim: -1.2, tags: [], fx: [], shots: [] };
-    const report = () => api.report({ pts: st.pts, k: st.k, p: Math.min(0.99, st.k / 45) });
+    const report = () => api.report({ pts: st.pts, k: st.k, p: Math.min(0.99, st.k / 75) });
     report();
     const CX = W / 2, PY = H - 14;
     const posOf = (b, t) => {
@@ -5879,8 +5884,10 @@ var BEARS = {
       const [x, y] = local(e);
       shoot(x, y);
     });
+    let kT = 0;
     api.key((k) => {
-      if (k === " " || k === "Enter") {
+      if ((k === " " || k === "Enter") && performance.now() - kT > 260) {
+        kT = performance.now();
         const f = front();
         if (f) shoot(f.q.x, f.q.y - f.q.h * 0.5);
         else shoot(CX, H * 0.5);
@@ -6407,7 +6414,7 @@ var sharedMeta = (id, name, rules, settings, limitFor) => ({ id, name, rules, se
 var QDRAW = sharedMeta("quick-draw", "Quick Draw", "A knockout tournament of one-on-one duels. The bracket shows who you face. A signal comes after a random wait: tap the moment it says FIRE, and the faster tap wins the duel and moves on. Tap too early and you lose the duel. One loss and you are out. The semifinals and the final are played one duel at a time, and the last player left wins. If the numbers are uneven, a few players get a free pass in the first round.", [], () => 170);
 var DBLINK = sharedMeta("dont-blink", "Don’t Blink", "The screen starts red. Wait for it to turn green, then tap as fast as you can. Yellow and blue flashes are fakes: tapping on those counts as jumping the gun. First tap wins 3 points, second 2, third 1. Jump the gun and you lose a point. Most points after all the rounds wins.", [{ id: "n", label: "Number of rounds", type: "number", def: 8, min: 3, max: 20 }], (o) => clamp(Number(o.n) || 8, 3, 20) * 15 + 20);
 var ISLANDP = sharedMeta("island-push", "Get Off My Island", "Everyone starts on the same small island, and it keeps shrinking. Drag to move and press Push to shove whoever is closest in front of you. Get between them and the middle, then send them into the water. Fall in and you are out. The last player standing wins. If time runs out, whoever pushed the most people in is on top.", [{ id: "time", label: "Time limit (seconds)", type: "number", def: 80, min: 30, max: 240 }]);
-var BOMBS = sharedMeta("bombs-away", "Bombs Away", "Everyone is in the same arena of crates and pillars. Drop a bomb (one at a time): after two seconds it blasts two squares in each direction and blows up crates and chains into other bombs. Stand in a blast and you are out. Last player standing wins.", [{ id: "time", label: "Time limit (seconds)", type: "number", def: 120, min: 40, max: 300 }]);
+var BOMBS = sharedMeta("bombs-away", "Bombs Away", "Everyone is in the same arena of crates and pillars. Drop a bomb (one at a time): after two seconds it blasts two squares in each direction and blows up crates and chains into other bombs. Stand in a blast and you are out. When only a few are left, or at half time, stone walls drop in from the edges and close the arena. Get squashed and you are out. From then on you can have two bombs out and they blast farther. Last player standing wins.", [{ id: "time", label: "Time limit (seconds)", type: "number", def: 120, min: 40, max: 300 }]);
 var FISHY = sharedMeta("fishy-business", "Fishy Business", "Everyone fishes the same pond. Tap a fish to hook it, then keep tapping to reel it in before it gets away. Minnows are 1 point, perch 2, bass 4 and the golden fish 10, but the bigger ones take more taps. Reel in a boot and you lose 3. Once you hook a fish nobody else can take it. Most points wins.", [{ id: "time", label: "Time limit (seconds)", type: "number", def: 75, min: 30, max: 240 }]);
 var SNAKEG = sharedMeta("snake-grass", "Carrot Patch Showdown", "Everyone is a carrot growing in the same garden bed. Swipe or use the arrows to steer. Eat baby carrots to grow longer, and golden carrots grow you even more. Hit a wall, any other carrot, or yourself and you are out, and your body turns into baby carrots for everyone else. Last carrot standing wins. If time runs out, the longest carrot wins.", [{ id: "time", label: "Time limit (seconds)", type: "number", def: 100, min: 30, max: 300 }, { id: "walls", label: "Walls", type: "select", def: "deadly", opts: ["deadly", "wrap"] }]);
 var CONVC = sharedMeta("conveyor-chaos", "Conveyor Chaos", "You are running on a conveyor belt that keeps changing direction. Use the arrows to run (it carries you along, so run against it). JUMP over the crates and hold DUCK to get under the drones. Grab coins for 1 point and golden coins for 3. Hitting a crate or a drone costs you 2. Fall off either end and you lose 3 and respawn. Most points when time runs out wins.", [{ id: "time", label: "Time limit (seconds)", type: "number", def: 75, min: 30, max: 240 }]);
@@ -7007,6 +7014,7 @@ var drawAvFor = (av, g, x, y, h, o) => {
 };
 function runChallenge({ canvas, ctrlEl, msgEl, statEl, clockEl, gameId, opts, seed, t0, adv, head = 0, fog = false, onReport, onEnd, mount, extra, avatar }) {
   const gm = gameById(gameId);
+  window.__padGame = gameId;
   const o = Object.assign(defaults(gm), opts || {}, { adv: !!adv });
   CUR.opts = o;
   CUR.av = avatar || null;
@@ -7157,6 +7165,7 @@ function runChallenge({ canvas, ctrlEl, msgEl, statEl, clockEl, gameId, opts, se
   };
   requestAnimationFrame(loop);
   return { you, limit, gm, stop() {
+    if (window.__padGame === gameId) window.__padGame = null;
     stopped = true;
     ended = true;
     canvas.style.filter = "";
