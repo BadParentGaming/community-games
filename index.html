@@ -7,7 +7,7 @@
 <link rel="icon" href="img/logo.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="cg-style.css?v=1">
+<link rel="stylesheet" href="cg-style.css?v=2">
 <script src="config.js"></script>
 <script src="pad.js" defer></script>
 <style>
@@ -50,7 +50,9 @@ body[data-ph=play]{overflow:hidden}body[data-ph=play] #in{padding:max(4px,env(sa
 <body>
 <div id="in"><div class="brand" id="brand"><img src="img/logo.webp" alt="Bad Parent Gaming"><div><b>COMMUNITY GAMES</b><small id="sub">Play on your phone, watch on stream</small></div></div><div class="card" id="body"><p>Connecting…</p></div></div>
 <div id="conn" hidden>Reconnecting…</div>
-<script>document.documentElement.style.setProperty('--scn','url(img/scn_'+['yard','pier','castle','ship','base'][Math.floor(Math.random()*5)]+'_p.webp)')</script>
+<script>{const s='url(img/scn_'+['yard','pier','castle','ship','base'][Math.floor(Math.random()*5)],e=document.documentElement.style;e.setProperty('--scn',s+'_p.webp)');e.setProperty('--scnw',s+'.webp)')}
+/* a computer gets the big layout. Phones and tablets held upright keep the phone layout */
+{const m=matchMedia('(min-width:900px) and (min-height:440px) and (min-aspect-ratio:6/5) and (any-pointer:fine)'),f=()=>{document.body.classList.toggle('pc',m.matches);const e=document.getElementById('sub');if(e)e.textContent=m.matches?'Play right here, watch on stream':'Play on your phone, watch on stream'};f();m.addEventListener('change',f)}</script>
 <script type="module">
 import * as S from './cg-core.js';
 import {CH} from './cg-cast.js';
@@ -69,7 +71,11 @@ const fill=()=>body.querySelectorAll('[data-k]:not(button)').forEach(e=>{if(!e.f
 const nm=u=>P&&P[u]?P[u].name:'Someone',avOf=u=>{const c=CH[((P||{})[u]||{}).ch];return c?{k:c.k,img:c.img,w:c.w,h:c.h,glide:c.glide,bounce:c.bounce}:null};
 const stop=()=>{if(chal){chal.stop();chal=null}};
 const buzz=(p,s)=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}try{s&&s()}catch(e){}};
-addEventListener('pointerdown',G.unlock);addEventListener('resize',()=>{if(key.startsWith('play')){const e=$('chalCtrl');$('chalStage').style.setProperty('--sw',Math.max(200,(innerHeight-e.offsetHeight-62)*360/560)+'px')}});
+addEventListener('pointerdown',G.unlock);
+/* how big the game can be: next to the buttons on a computer, above them on a phone */
+let wideW=0;const isPC=()=>document.body.classList.contains('pc'),fit=()=>{const e=$('chalCtrl'),s=$('chalStage');if(!e||!s)return;const pc=isPC(),ar=(wideW||360)/560;s.style.setProperty('--ar',(wideW||360)+'/560');s.style.setProperty('--sw',(pc?Math.min((innerHeight-46)*ar,innerWidth-(wideW?360:600)):Math.max(200,Math.min(innerWidth/ar,innerHeight-e.offsetHeight-62)*ar))+'px')};addEventListener('resize',()=>{if(key.startsWith('play'))fit()});
+/* live standings beside the game, on a computer */
+let sideH='';setInterval(()=>{const e=$('pcSide');if(!e||!isPC()||wideW)return;const R=(cs.rank||[]).slice(0,Math.max(4,Math.floor((innerHeight-120)/52))),h=R.length>1?'<h3>Standings</h3>'+R.map((r,i)=>`<div class="${r.u===ME?'y':''}${r.fail?' f':''}"><i>${i+1}</i><span data-k="${esc((P[r.u]||{}).ch)}" data-s="36" style="flex:none"></span><span>${esc(nm(r.u))}</span><b>${ico(esc(r.lab||''))}</b></div>`).join(''):'';if(h!==sideH||!e.firstChild&&h){sideH=h;e.innerHTML=h;fill()}},500);
 
 /* ---------- joining ---------- */
 function join(){
@@ -113,16 +119,16 @@ function render(){
   lobby('Hang tight. The host is picking a game.')}
 function play(c,gm){
   const k='play'+c.seed;if(key===k)return;key=k;stop();document.body.dataset.ph='play';$('brand').hidden=true;
-  body.innerHTML='<div class="chalbar"><span id="chalStat"></span><span id="chalClk"></span></div><div id="chalStage"><canvas id="chalCv"></canvas><div id="chalMsg"></div></div><div id="chalCtrl"></div>';
+  body.innerHTML='<div class="chalbar"><span id="chalStat"></span><span id="chalClk"></span></div><div id="chalStage"><canvas id="chalCv"></canvas><div id="chalMsg"></div></div><div id="chalCtrl"></div><div id="pcSide"></div>';
   /* the board takes whatever room the buttons leave, on any phone */
-  const fit=()=>{const e=$('chalCtrl');if(e)$('chalStage').style.setProperty('--sw',Math.max(200,(innerHeight-e.offsetHeight-62)*360/560)+'px')};if(ro)ro.disconnect();ro=new ResizeObserver(fit);ro.observe($('chalCtrl'));ro.observe(document.documentElement);fit();
+  wideW=isPC()&&!S.LGM&&gm.wide||0;document.body.classList.toggle('wide',!!wideW);sideH='';if(ro)ro.disconnect();ro=new ResizeObserver(fit);ro.observe($('chalCtrl'));ro.observe(document.documentElement);fit();
   let pubT=0,pubL='',raw=null,val={};const sh=SH[c.id];const rep=s=>S.set('live/'+ME,Object.assign({},s,{seed:c.seed}));
   /* the tape of this phone's game, so the stream can show it. Its own spot in the database: only the stream reads it */
   let tn=0;const tid=Math.random().toString(36).slice(2,8);const tape=b=>{const k='c'+String(tn).padStart(4,'0');if(!tn++)S.set('pos/'+ME+'/tp',{seed:c.seed,id:tid,c:{[k]:b}}).catch(()=>{});else S.set('pos/'+ME+'/tp/c/'+k,b).catch(()=>{})};
   const extra={me:ME,ico:x=>ico(esc(x)),cs:()=>Object.assign({adv:{}},cs),name:nm,now:S.now,lv:()=>live,av:avOf,send:m=>S.push('inputs/'+ME,Object.assign({t:S.TS(),seed:c.seed},m,{k:'cg'})),
     priv:()=>{const q=priv.cg;if(!q||q.seed!==c.seed)return{};if(q!==raw){raw=q;val=S.dec(q.v)||{}}return val},
     pub:x=>{const n=performance.now(),j=JSON.stringify(x);if(j===pubL||n-pubT<100)return;pubT=n;pubL=j;S.set('live/'+ME,Object.assign({seed:c.seed},x))}};
-  chal=G.runChallenge({canvas:$('chalCv'),ctrlEl:$('chalCtrl'),msgEl:$('chalMsg'),statEl:$('chalStat'),clockEl:$('chalClk'),gameId:c.id,opts:c.opts,seed:c.seed,t0:performance.now()+(c.startAt-S.now()),mount:sh.mount,extra,avatar:avOf(ME),...(sh.solo?{tape,onReport:rep,onEnd:s=>rep(Object.assign({},s,{ended:1}))}:sh.own?{tape}:{})});
+  chal=G.runChallenge({canvas:$('chalCv'),ctrlEl:$('chalCtrl'),msgEl:$('chalMsg'),statEl:$('chalStat'),clockEl:$('chalClk'),gameId:c.id,opts:c.opts,seed:c.seed,t0:performance.now()+(c.startAt-S.now()),mount:sh.mount,extra,avatar:avOf(ME),wide:wideW,...(sh.solo?{tape,onReport:rep,onEnd:s=>rep(Object.assign({},s,{ended:1}))}:sh.own?{tape}:{})});
 }
 S.on('players',v=>{P=S.LGM?dress(v||{},CH):v||{};render()});watchState(v=>{st=v;render()});S.on('cs',v=>{cs=S.dec(v||{});render()});S.on('live',v=>{live=v||{}});S.on('private/'+ME,v=>{priv=v||{}});
 </script>

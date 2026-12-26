@@ -18,7 +18,7 @@ export function createEngine(ui) {
   /* ---- one game: sx is what the game's own referee sees ---- */
   const KEEP = ['cs', 'picks', 'speed', 'qStart', 'used', 'shield', 'at'];
   function makeSx(c, us) {
-    sx = { id: c.id, o: Object.assign({}, c.opts), seed: c.seed, us, adv: {}, startAt: c.startAt, limit: c.limit, now, name, t: () => (now() - c.startAt) / 1000, cs: null, pv: {}, lv: () => live, off: (u) => !!(pos[u] && pos[u].off) && !u.startsWith('bot_') };
+    sx = { id: c.id, o: Object.assign({}, c.opts), seed: c.seed, us, adv: {}, startAt: c.startAt, limit: c.limit, now, name, ch: (u) => (players[u] || {}).ch, t: () => (now() - c.startAt) / 1000, cs: null, pv: {}, lv: () => live, off: (u) => !!(pos[u] && pos[u].off) && !u.startsWith('bot_') };
     us.forEach((u) => { const q = (eng.priv[u] || {}).cg; if (q && q.seed === c.seed) sx.pv[u] = S.dec(q.v) || {}; });
     sx.priv = (u, v) => { sx.pv[u] = v; privSet(u, 'cg', { seed: c.seed, v: S.enc(v) }); };
     sx.pub = () => { if (sxT) return; sxT = setTimeout(() => { sxT = null; if (!sx || !sx.cs) return; if (Date.now() - rankT > 400) { rankT = Date.now(); ui.refresh(); } else if (!lateT) lateT = setTimeout(() => { lateT = null; ui.refresh(); }, 450); const rk = SH[sx.id].host.rank(sx); sx.cs.rank = rk.map((r) => ({ u: r.u, lab: r.lab, p: r.p, done: !!r.done, fail: !!r.fail }));
@@ -76,6 +76,8 @@ export function createEngine(ui) {
   return {
     boot, direct, next, toLobby, inParty, alive, name, rank, problem, input: (u, m) => onInput(u, 'bot', m),
     get eng() { return eng; }, get players() { return players; }, get pos() { return pos; }, get live() { return live; }, get sx() { return sx; },
+    /* which mini games the party leaves out. Works in the middle of a party too */
+    skipGames(L) { [eng.next && eng.next.id === PARTY && eng.next.opts, eng.party && eng.party.opts, eng.challenge && eng.challenge.id === PARTY && eng.challenge.opts, sx && sx.id === PARTY && sx.o].forEach((o) => { if (o) o.skip = L.slice(); }); if (inParty() && !eng.challenge.party) publish(); save(); },
     setRules(n) { eng.settings.rules = n; save(); }, pick(g) { eng.next = g; save(); ui.refresh(); }, addTime(s) { if (eng.endsAt) { eng.endsAt += s * 1000; publish(); } },
     kick(u) { ['players', 'pos', 'live', 'private', 'joinkeys'].forEach((p) => S.remove(p + '/' + u)); }, resetBoard() { eng.board = {}; eng.lastPts = null; eng.played = 0; publish(); },
     async reset() { const s = eng.settings, n = eng.next; eng = fresh(); eng.settings = s; eng.next = n; sx = null; await Promise.all(['players', 'pos', 'live', 'inputs', 'private', 'joinkeys', 'cs'].map((p) => S.remove(p))); publish(); }
@@ -83,7 +85,6 @@ export function createEngine(ui) {
 }
 
 /* test players. They act through the same referee a phone does, so a game with bots uses the real rules. */
-const NAMES = ['Bot Bustin', 'Bot Otipel', 'Bot Jaime', 'Bot Matt', 'Bot Valkyrie', 'Bot Viking', 'Bot Twisty', 'Bot Gremlin', 'Bot BST', 'Bot Arigato', 'Bot Rillos', 'Bot Puppet', 'Bot Shad', 'Bot Duke'];
 export function createBots(E, CH) {
   const B = {}, isBot = (u) => u.startsWith('bot_'); let last = performance.now();
   /* games on your own screen: the bot plays the real game, and sends the same tape a phone does so the stream can show it */
@@ -96,9 +97,12 @@ export function createBots(E, CH) {
   }
   S.every(100, () => { const n = performance.now(), dt = Math.min(0.5, (n - last) / 1000); last = n; const c = E.eng && E.eng.challenge, sx = E.sx; if (!c || E.eng.phase !== 'challenge' || !sx || !sx.cs || sx.t() < ((SH[c.id].solo || SH[c.id].own) ? -3 : 0)) return;
     sx.us.filter(isBot).forEach((u) => { const b = B[u] = B[u] || { u }; if (SH[c.id].solo || SH[c.id].own) return auto(b, c, sx); if (!b.sh || b.sh.seed !== c.seed) b.sh = { seed: c.seed, next: 0, x: 40 + Math.random() * 280 }; SH[c.id].bot && SH[c.id].bot(b, sx, (m) => E.input(u, Object.assign({ seed: c.seed }, m, { k: 'cg' })), dt, S.now, (x) => S.set('live/' + u, Object.assign({ seed: c.seed }, x))); }); });
+  /* bots left over from before get their proper names too */
+  if (!S.LGM) Object.keys(E.players).filter(isBot).forEach((u) => { const p = E.players[u], c = CH[p.ch]; if (c && /^Bot /.test(p.name) && c.name !== p.name) S.set('players/' + u + '/name', c.name); });
   return {
-    async add(n) { const P = Object.values(E.players), tk = new Set(P.map((p) => p.ch)), nm = new Set(P.map((p) => p.name)), free = Object.keys(CH).filter((k) => !tk.has(k)), names = NAMES.filter((x) => !nm.has(x)); let k = 0;
-      for (; k < n && free.length && names.length; k++) await S.set('players/bot_' + Math.random().toString(36).slice(2, 9), { name: names.shift(), ch: free.splice(Math.floor(Math.random() * free.length), 1)[0], status: 'alive', joinedAt: S.TS(), bot: 1 }); return k; },
+    /* a bot is always called what its avatar is called, so a face and a name can never disagree */
+    async add(n) { const P = Object.values(E.players), tk = new Set(P.map((p) => p.ch)), nm = new Set(P.map((p) => p.name)), free = Object.keys(CH).filter((k) => !tk.has(k)); let k = 0;
+      for (; k < n && free.length; k++) { const ch = free.splice(Math.floor(Math.random() * free.length), 1)[0]; let name = CH[ch].name; if (nm.has(name)) name = (name + ' Bot').slice(0, 20); nm.add(name); await S.set('players/bot_' + Math.random().toString(36).slice(2, 9), { name, ch, status: 'alive', joinedAt: S.TS(), bot: 1 }); } return k; },
     removeAll: () => Promise.all(Object.keys(E.players).filter(isBot).map((u) => E.kick(u)))
   };
 }

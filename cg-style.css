@@ -19,3 +19,25 @@ button.tile.sel{background:linear-gradient(#ffe98a,#ffc928)}
 [hidden]{display:none!important}
 .note{color:var(--soft);font-size:14px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---------- on a computer: the game fills the height of the window, buttons to the right, standings to the left. Phones never see any of this ---------- */
+body.pc{min-height:100vh;font-size:19px;background:#130a26 var(--scnw,none) center/cover fixed}body.pc::before{content:'';position:fixed;inset:0;background:rgba(14,6,34,.62);z-index:-1}
+body.pc:not([data-ph=play]) #in{max-width:1180px;padding:28px 24px}
+body.pc .brand{background:#0f0820d9;border-radius:22px;padding:12px 30px 12px 12px;width:max-content;max-width:100%}body.pc .brand[hidden]{display:none}body.pc .brand img{width:120px;height:120px}body.pc .brand b{font-size:52px}body.pc .brand small{font-size:22px}body.pc .card{padding:24px 30px;border-radius:24px}
+body.pc h2{font-size:40px}body.pc p{font-size:20px}body.pc .note{font-size:17px}
+body.pc .field{font-size:21px}body.pc .field input{font-size:24px;min-height:62px}body.pc:not([data-ph=play]) button.big{min-height:74px;font-size:32px}
+body.pc .grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}body.pc .pick{min-height:156px;font-size:18px}body.pc .pick canvas{width:104px;height:104px}
+body.pc .hero{aspect-ratio:auto;height:min(44vh,440px);background-image:var(--scnw,none);background-position:center 78%}body.pc .hero canvas{width:auto!important;height:62%!important;bottom:15%!important}body.pc .hero b{font-size:32px}
+body.pc .who span{font-size:19px;padding:6px 16px 6px 8px}body.pc .who canvas{width:40px;height:40px}
+body.pc ol.res li{font-size:22px;padding:8px 14px}body.pc ol.res canvas{width:44px;height:44px}body.pc ol.res i{width:32px}body.pc .place{font-size:56px}
+body.pc .cov{height:min(42vh,420px);aspect-ratio:auto;object-fit:contain;background:#0b0518}body.pc .best{font-size:20px}
+body.pc[data-ph=play] #in{max-width:none;padding:8px 14px}
+body.pc[data-ph=play] .card{background:#0f0820cc;border-color:#6a4bb0;height:calc(100vh - 16px);padding:10px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:20px}
+body.pc[data-ph=play].wide .card{grid-template-columns:auto minmax(270px,1fr)}
+body.pc #chalStage{grid-row:1/3;grid-column:2;width:var(--sw,600px);margin:auto;border-radius:16px;border-width:3px}body.pc.wide #chalStage{grid-column:1;aspect-ratio:var(--ar)}
+body.pc .chalbar{grid-row:1;grid-column:3;font-size:26px;padding:8px 6px;gap:14px}body.pc.wide .chalbar{grid-column:2}
+body.pc #chalCtrl{grid-row:2;grid-column:3;align-self:center;align-content:center;margin:0;width:100%;max-width:440px;max-height:100%;overflow:auto;gap:12px}body.pc.wide #chalCtrl{grid-column:2;max-width:none}
+body.pc #chalCtrl .note{font-size:19px;line-height:1.4}body.pc #chalCtrl button.big{min-height:80px;font-size:26px!important}body.pc #chalCtrl button.s,body.pc #chalCtrl button:not(.big):not(.tile){font-size:19px!important;min-height:56px}
+body.pc #chalCtrl button.tile{font-size:32px;min-height:66px;min-width:58px}body.pc #chalMsg{font-size:110px}body.pc #chalMsg small{font-size:26px}
+#pcSide{display:none}body.pc:not(.wide) #pcSide{display:block;grid-column:1;grid-row:1/3;align-self:center;justify-self:end;width:min(100%,380px);max-height:100%;overflow:hidden}
+#pcSide h3{font:400 30px "Lilita One",sans-serif;color:var(--sand);margin:0 0 10px;text-align:center}#pcSide div{display:flex;align-items:center;gap:10px;padding:5px 10px;border-radius:12px;font:600 19px "Fredoka",sans-serif;margin-bottom:4px;background:#ffffff0d}#pcSide div.y{background:#3b2570;outline:2px solid var(--teal)}#pcSide div.f{opacity:.45}#pcSide i{font-style:normal;color:var(--teal);width:24px}#pcSide canvas{width:36px;height:36px;flex:none}#pcSide span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#pcSide b{color:var(--sand);white-space:nowrap}

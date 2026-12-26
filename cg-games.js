@@ -54,6 +54,7 @@ var tone = (f, d = 0.08, type = "square", vol = 0.05, slide = 1, delay = 0) => {
 };
 var SFX = { tap: () => tone(620, 0.05), drop: () => tone(240, 0.12, "triangle", 0.07, 0.6), land: () => tone(150, 0.1, "triangle", 0.08), good: () => tone(880, 0.1, "triangle", 0.06, 1.3), bad: () => tone(160, 0.3, "sawtooth", 0.05, 0.45), win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.16, "triangle", 0.06, 1, i * 0.11)), tick: () => tone(980, 0.04, "square", 0.03) };
 var cv = null;
+var VW = W;
 var ctxFor = () => {
   if (VC && VC.root) {
     if (!VC.show) return VC.nil;
@@ -67,13 +68,13 @@ var ctxFor = () => {
     cv.height = h;
   }
   const g = cv.getContext("2d");
-  g.setTransform(w / W, 0, 0, h / H, 0, 0);
+  g.setTransform(w / VW, 0, 0, h / H, 0, 0);
   return g;
 };
 var local = (e) => {
   if (e.lx != null) return [e.lx, e.ly];
   const r = cv.getBoundingClientRect();
-  return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H];
+  return [(e.clientX - r.left) / r.width * VW, (e.clientY - r.top) / r.height * H];
 };
 var rrect = (g, x, y, w, h, r) => {
   g.beginPath();
@@ -6820,10 +6821,14 @@ var CORNER = sharedMeta("cornered", "Cornered", "Four players to a board, and ea
 CORNER.max = 16;
 var CLUEG = sharedMeta("bpg-clue", "BPG Clue", "Someone stole the Golden Carrot. Who did it, with what, and in which room? The suspects are all of you. First, everyone votes for 5 weapons, and the top 7 are used. One card of each kind is hidden and the rest are dealt out. On your turn, roll the dice and walk through Bad Parent Manor. Make it into a room and you can ask a question, but only about the room you are standing in. The next player who holds one of those cards has to show it to you, and only you get to see it. Corner rooms have secret tunnels. When you are sure, press ACCUSE. Get it right and you win. Get it wrong and you are out.", [{ id: "turns", label: "Turns", type: "select", def: "one at a time", opts: ["one at a time", "everyone at once"] }, { id: "secs", label: "Seconds for each turn", type: "number", def: 60, min: 20, max: 180 }, { id: "rounds", label: "Most laps around the table before the case is closed", type: "number", def: 15, min: 3, max: 40 }], () => 14400);
 CLUEG.noClock = 1;
+CLUEG.noSide = 1;
+CLUEG.wide = 960;
 CLUEG.max = 16;
-var LANDS = 42;
-var RISKG = sharedMeta("bpg-risk", "BPG Risk", "Take over the Bad Parent world. First, everyone takes turns claiming lands until they are all gone, then secretly places their starting troops. Every round after that you get new troops: put them on your own lands. Then give your orders: tap one of your lands and a land next to it to attack, or move troops to another land of yours. Everyone gives orders in secret at the same time, and then the battles are fought one by one with real dice. All but one of your troops go into each attack, so watch your back. Own a whole region and you get extra troops every round. Lose every land and you are out. Most lands at the end wins.", [{ id: "rounds", label: "Rounds", type: "number", def: 6, min: 2, max: 15 }, { id: "start", label: "How lands are given out", type: "select", def: "players pick", opts: ["players pick", "dealt out at random"] }, { id: "pick", label: "Seconds to claim each land", type: "number", def: 10, min: 4, max: 60 }, { id: "secs", label: "Seconds to give orders each round", type: "number", def: 45, min: 15, max: 120 }], (o) => clamp(Math.round(Number(o.rounds)) || 6, 2, 15) * (clamp(Number(o.secs) || 45, 15, 120) + 75) + 20 + (o.start === "dealt out at random" ? 0 : LANDS * clamp(Number(o.pick) || 10, 4, 60) + 75));
+var RISKG = sharedMeta("bpg-risk", "BPG Risk", "Take over the Bad Parent world. First, everyone takes turns claiming lands until they are all gone, then secretly places their starting troops. Every round after that you get new troops: put them on your own lands. Then give your orders: tap one of your lands and a land next to it to attack, or move troops to another land of yours. Everyone gives orders in secret at the same time, and then the battles are fought one by one with real dice. All but one of your troops go into each attack, so watch your back. Own a whole region and you get extra troops every round. Lose every land and you are out. It goes on until one player rules the world, or until the host calls time, and then the most lands wins.", [{ id: "start", label: "How lands are given out", type: "select", def: "players pick", opts: ["players pick", "dealt out at random"] }, { id: "pick", label: "Seconds to claim each land", type: "number", def: 10, min: 4, max: 60 }, { id: "secs", label: "Seconds to give orders each round", type: "number", def: 45, min: 15, max: 120 }], () => 28800);
+RISKG.noClock = 1;
 RISKG.max = 16;
+RISKG.noSide = 1;
+RISKG.wide = 1e3;
 var HOOPJ = sharedMeta("jump-hoops", "Jumping Through Hoops", "Everyone is on the same circus map, and it keeps rolling along with all of you. You run by yourself, and there are three floors. Tap JUMP to hop through a hoop, hold it to go up a floor, and press DOWN to drop to the one below. Only the first player through a hoop gets the points: bronze is 1, silver is 2 and gold is 3. Trampolines throw you up high, bears on balls knock you back, and the bottom floor has holes with a ball pit under them. The last 15 seconds are a gold rush. Most points wins.", [{ id: "time", label: "How long it lasts (seconds)", type: "number", def: 75, min: 30, max: 240 }]);
 var RPSG = sharedMeta("rps-tourney", "Rock Paper Scissors", "A knockout tournament. Everybody gets matched up and all the matches in a round happen at the same time. Pick rock, paper or scissors on your phone before the time runs out. Rock breaks scissors, scissors cut paper and paper covers rock. Win your match and you advance to the next round. Lose and you are out. The last one left is the champion.", [{ id: "best", label: "To win a match", type: "select", def: "first to 2", opts: ["one throw", "first to 2", "first to 3"] }], () => 1500);
 RPSG.noClock = 1;
@@ -6845,6 +6850,7 @@ var PARTYG = sharedMeta("bad-parent-party", "Bad Parent Party", "A party board w
 PARTYG.noClock = 1;
 PARTYG.max = 16;
 PARTYG.more = { "surprise me": " TONIGHT’S BOARD is a surprise. If it turns out to be Bad Parent Boulevard, there is no Golden Carrot to buy. Put the most Cult Coins into a building instead, and its Golden Carrots are yours.", "The Streak Express": " TONIGHT’S BOARD is one long train. Everybody starts at the caboose. Run through the cars to the Golden Carrot on the engine, then climb up and run back over the roofs. When somebody buys one, the cars switch places with everybody still on board. Every car has its own trouble, and please do not wake Sparkles.", "Bad Parent Boulevard": "=A party board with a mini game after every round. Roll the dice and walk around town. Nobody buys a Golden Carrot here. They come from the seven buildings, and every time you pass one you can put Cult Coins into it. Whoever has put in the most owns the building and holds its Golden Carrots, until somebody puts in more. A building is worth 1 Golden Carrot at first, 2 once there are 20 Cult Coins in it, and 3 at 50. Put 60 of your own into one and nobody can ever take it. You can also buy items, rob people, call them out for a showdown, or land on the Wheel of Doom. The most Golden Carrots at the end wins, and Cult Coins break a tie." };
+PARTYG.wide = 1e3;
 var SPARKC = sharedMeta("corrupt-sparkles", "Corrupt Sparkles", "Everyone gets a secret team, picked at random. PROTECTORS want Sparkles the unicorn clean and happy. CORRUPTERS want her muddy and mean, and only they know who is with them. Give her carrots, wash her in the tub or the pond, or drop her in the mud. Anyone can pick her up, but after about 5 seconds she bucks you off. Whistle and she comes to you. Corrupters can also feed her rotten carrots and spook her, and nobody is told who did it. Think you know who it is? Press ACCUSE. Enough accusations and they get PENALIZED: 15 seconds in the penalty box. When time runs out, the side the bar is on wins.", [{ id: "time", label: "Time limit (seconds)", type: "number", def: 180, min: 60, max: 600 }, { id: "bad", label: "How many Corrupters", type: "select", def: "half", opts: ["half", "about a third"] }], (o) => clamp(Number(o.time) || 180, 60, 600) + 10);
 SPARKC.max = 16;
 SPARKC.tail = 12.5;
@@ -7426,8 +7432,9 @@ var MOUSE = new Set("letter-stack dig-puzzle dalgona whack-a-parent airport-bear
 var PADS = new Set("snack-attack island-push bombs-away snake-grass conveyor-chaos great-escape jump-conclusions falling-apart claim-fame screwball-speedway push-it jump-hoops busy-streets pick-side parent-ball pixel-painter laser-dodge corrupt-sparkles track-meet".split(" "));
 var bestWith = (id) => MOUSE.has(id) ? "🖱️ On a computer: easier with a mouse and keyboard than a controller" : PADS.has(id) ? "🎮 On a computer: a controller works great, and so does a keyboard" : "👍 On a computer: a keyboard, mouse or controller all work fine";
 var running = () => VC;
-function runChallenge({ canvas, ctrlEl, msgEl, statEl, clockEl, gameId, opts, seed, t0, adv, head = 0, fog = false, onReport, onEnd, mount, extra, avatar, tape, rp }) {
+function runChallenge({ canvas, ctrlEl, msgEl, statEl, clockEl, gameId, opts, seed, t0, adv, head = 0, fog = false, onReport, onEnd, mount, extra, avatar, tape, rp, wide }) {
   const gm = gameById(gameId);
+  if (!rp) VW = wide || W;
   if (!rp) window.__padGame = gameId;
   const o = Object.assign(defaults(gm), opts || {}, { adv: !!adv });
   CUR.opts = o;
@@ -7470,6 +7477,7 @@ function runChallenge({ canvas, ctrlEl, msgEl, statEl, clockEl, gameId, opts, se
     seed,
     limit,
     g: null,
+    wide: wide || 0,
     ctrl: (h) => {
       ctrlEl.innerHTML = h;
     },
@@ -7633,7 +7641,7 @@ function runChallenge({ canvas, ctrlEl, msgEl, statEl, clockEl, gameId, opts, se
       const want = f ? "blur(" + (t < 7 ? 5 : 5 * (10 - t) / 3).toFixed(1) + "px) brightness(.55)" : "";
       if (canvas.style.filter !== want) canvas.style.filter = want;
     }
-    if (clockEl) clockEl.textContent = gm.noClock && !mount ? "" : fmt(limit - Math.max(0, Math.min(limit, t)));
+    if (clockEl) clockEl.textContent = gm.noClock ? "" : fmt(limit - Math.max(0, Math.min(limit, t)));
     if (statEl) {
       if (statusT > 0) {
         statusT -= dt;
