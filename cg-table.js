@@ -1,4 +1,4 @@
-// The table everything is played on: solid 3D dice, the board frame, brass name plates, clocks and player rows. Used by BPG Clue and BPG Risk.
+// The table everything is played on: solid 3D dice, the board frame, brass name plates, clocks and player rows. Used by Who Dookied? and Cult Domination.
 import { rrect } from './cg-games.js';
 import { panel } from './cg-paint.js';
 import { L, F, OL, T, F7, man } from './cg-bowling-derby.js';

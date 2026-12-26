@@ -1,4 +1,4 @@
-// BPG Risk: the real Earth, cut into the 42 classic lands. To rename a land, change the first name on its line.
+// Cult Domination: the real Earth, cut into the 42 classic lands. To rename a land, change the first name on its line.
 export const LAND = [
   ["Moose Parking", 56, 150, 0, "Alaska"],
   ["Brrr-itory", 168, 155, 0, "Northwest Territory"],

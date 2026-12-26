@@ -1,4 +1,4 @@
-// BAD PARENT GAMING community games: BPG Clue. Someone stole the Golden Carrot: who, with what, and where?
+// BAD PARENT GAMING community games: Who Dookied? Someone stole the Golden Carrot: who, with what, and where?
 // Played like the real thing: roll the dice, walk the halls, and you can only ask about the room you are standing in.
 // Cards are secret, so each player's hand and answers go only to that player's own phone.
 import { panel, cover, scene } from './cg-paint.js';
@@ -39,7 +39,7 @@ const weaponCard = (g, i, x, y, w, h, on) => { g.fillStyle = 'rgba(0,0,0,.35)'; 
 
 /* what somebody still does not know, worked out from their own cards and everything they were shown */
 export function install(SH) {
-  SH['bpg-clue'] = {
+  SH['who-dookied'] = {
     pubMs: 90,
     host: {
       init(c) { const sus = shuffle(c.us.slice()).concat(extras(c).map((k) => '*' + k)), zero = Object.fromEntries(c.us.map((u) => [u, 0])), seat = shuffle(c.us.slice()); use({ sus }); c.picks = { v: {}, sol: [], hand: {}, seen: {}, q: {}, req: {}, res: {} }; c.cs = { us: c.us, sus, thg: [0, 1, 2, 3, 4, 5, 6], vt: WPN.map(() => 0), vd: {}, seat, n: zero, pos: Object.fromEntries(seat.map((u, i) => [u, STARTS[i % STARTS.length]])), r: 1, tn: 0, si: -1, act: [], st: {}, dice: {}, pull: {}, ph: 'vote', log: [], out: {}, win: [], know: zero, sol: null, ra: 0, endsAt: c.startAt + 30000, done: false }; },

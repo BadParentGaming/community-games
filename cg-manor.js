@@ -1,4 +1,4 @@
-// Bad Parent Manor: the board for BPG Clue. Nine rooms, hallways made of squares, doors, and secret tunnels between the corner rooms.
+// Bad Parent Manor: the board for Who Dookied? Nine rooms, hallways made of squares, doors, and secret tunnels between the corner rooms.
 import { rrect } from './cg-games.js';
 import { L, OL, man } from './cg-bowling-derby.js';
 import { sparkles, sparkReady } from './cg-sparkles.js';
@@ -34,7 +34,7 @@ const furn = (q, p, W, H) => { const box = (x, y, w, h, c, r = 0.12, sh = 1) => 
   if (p === 7) { box(0.5, 0.9, 2.9, 0.55, '#8a3f6a', 0.18); box(0.5, 1.25, 2.9, 0.72, '#a8527f', 0.18, 0); line([[1.95, 1.35], [1.95, 1.9]], 'rgba(0,0,0,.4)', 0.05); box(3.85, 1.55, 0.8, 0.55, '#ffd34a', 0.06); q.strokeStyle = OL; q.lineWidth = 0.06; [[1.32, 0.36], [1.06, 0.26], [0.84, 0.16]].forEach(([y, r]) => { q.fillStyle = '#8a5a2c'; q.beginPath(); q.ellipse(4.25, y, r, r * 0.52, 0, 0, 7); q.fill(); q.stroke(); }); q.fillStyle = 'rgba(255,255,255,.45)'; q.beginPath(); q.ellipse(4.13, 1.27, 0.08, 0.05, 0, 0, 7); q.fill(); dot(1.95, 2.65, 1.05, '#e8d9a8', 0.4); dot(1.95, 2.65, 0.65, '#c99a4a', 0.24); }
   if (p === 8) { [[0.45, 0.95], [1.3, 0.95], [0.85, 0.55]].forEach(([x, y]) => { box(x, y, 0.95, 0.6, '#f0c850', 0.12); line([[x + 0.12, y + 0.2], [x + 0.8, y + 0.2]], '#b88a24', 0.05); line([[x + 0.12, y + 0.4], [x + 0.8, y + 0.4]], '#b88a24', 0.05); }); [2.9, 3.9, 4.9].forEach((x) => { box(x, 0.65, 0.16, 1.2, '#fff6e4', 0.04); }); box(2.7, 0.85, 2.7, 0.18, '#fff6e4', 0.04); box(2.7, 1.35, 2.7, 0.18, '#fff6e4', 0.04); box(4.35, 2.25, 1.15, 0.5, '#7a4f2c', 0.08); [[4.65, 2.3], [4.95, 2.24], [5.2, 2.32]].forEach(([x, y]) => dot(x, y, 0.13, '#ff8a2a')); }
 };
-let BD = null, BS = false; let ART = null; const art = () => { if (!ART) { ART = new Image(); ART.src = 'img/clue_board.webp'; } return ART.complete && ART.naturalWidth ? ART : null; };
+let BD = null, BS = false; let ART = null; const art = () => { if (!ART) { ART = new Image(); ART.src = 'img/manor_board.webp'; } return ART.complete && ART.naturalWidth ? ART : null; };
 export const preload = () => { art(); sparkReady(); };
 const arrow = (q, x, y, d) => { q.save(); q.translate(x + 0.5, y + 0.5); q.rotate({ u: 0, r: 1.5708, d: 3.1416, l: -1.5708 }[d]); [[0.05, 'rgba(60,20,0,.35)'], [0, '#e0461c']].forEach(([o, c]) => { q.save(); q.rotate(-{ u: 0, r: 1.5708, d: 3.1416, l: -1.5708 }[d]); q.translate(0, o); q.rotate({ u: 0, r: 1.5708, d: 3.1416, l: -1.5708 }[d]); q.fillStyle = c; q.strokeStyle = c; q.lineWidth = 0.1; q.lineJoin = 'round'; q.beginPath(); q.moveTo(0, -0.32); q.lineTo(0.27, 0.04); q.lineTo(0.11, 0.04); q.lineTo(0.11, 0.3); q.lineTo(-0.11, 0.3); q.lineTo(-0.11, 0.04); q.lineTo(-0.27, 0.04); q.closePath(); q.fill(); q.stroke(); q.restore(); }); q.restore(); };
 export const board = () => { const pic = art(), sr = sparkReady() + (pic ? 2 : 0); if (BD && BS === sr) return BD; BS = sr;

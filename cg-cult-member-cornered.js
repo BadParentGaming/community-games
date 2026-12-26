@@ -1,4 +1,4 @@
-// BAD PARENT GAMING community games: Guess Who (with our own avatars) and Cornered (corner-to-corner tile battle).
+// BAD PARENT GAMING community games: Which Cult Member? (with our own avatars) and Cornered (corner-to-corner tile battle).
 import { panel, scene, cover, block } from './cg-paint.js';
 import { W, H, clamp, SFX, mkRng, rrect, local } from './cg-games.js';
 import { SPR } from './cg-avatars.js';
@@ -9,7 +9,7 @@ const hsh = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 +
 const short = (n, k = 10) => (n.length > k ? n.slice(0, k - 1) + '…' : n);
 const shuffle = (a, r = Math.random) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-/* ===================================================================== GUESS WHO */
+/* ===================================================================== WHICH CULT MEMBER? */
 export const WHO = Object.keys(SPR);
 const Q = [
   ['Glasses or shades?', 'overalls racer beach frank adventurer hotdog cupid prcapguy mushroom king'],
@@ -69,7 +69,7 @@ const choose = (cs, i, u) => { const st = (cs.use[u] || 0) ? null : cs.st[i], as
 
 export function install(SH) {
   /* Everyone holds a secret avatar. On your turn, type a question or ask it out loud; everybody else answers YES or NO for their own secret. */
-  SH['guess-who'] = {
+  SH['which-cult-member'] = {
     host: {
       init(c) { const m = shuffle(WHO.map((_, i) => i)), sec = {}; c.us.forEach((u, i) => { sec[u] = m[i % N0]; }); c.picks = { sec, ans: {} }; c.cs = { us: c.us, od: shuffle(c.us.slice()), i: 0, n: 1, ph: 'ask', q: '', ans: {}, in: {}, out: {}, ko: {}, g: null, hist: [], endsAt: c.startAt + secW(c.o) * 1000 + 12000, done: false }; },
       send(c, u) { c.priv(u, { me: c.picks.sec[u] }); },
