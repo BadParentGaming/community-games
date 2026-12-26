@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BPG Stream</title>
+<script src="config.js"></script>
+<style>
+/* The one OBS browser source, 1920x1080. It shows whichever show is picked in the BPG dock. */
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
+iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;opacity:0;transition:opacity .6s}iframe.on{opacity:1}
+</style>
+</head>
+<body>
+<script type="module">
+import {link,SHOWS} from './bpg-link.js';
+const more=location.search.replace(/^\?/,'').split('&').filter(x=>x&&!/^demo\b/.test(x)).join('&');let f=null,url='',hid=false;
+const add=u=>more?u+(u.includes('?')?'&':'?')+more:u,vis=()=>{if(f)f.classList.toggle('on',f._ok&&!hid)};
+let L;try{L=await link('show')}catch(e){setTimeout(()=>location.reload(),6000);throw e}
+L.onShow(v=>{if(!v||!SHOWS[v.k])return;hid=!!v.h;const u=add(SHOWS[v.k].stream);if(u===url)return vis();url=u;const old=f,n=f=document.createElement('iframe');n.allow='autoplay';n.onload=()=>setTimeout(()=>{n._ok=1;vis();if(old){old.classList.remove('on');setTimeout(()=>old.remove(),700)}},900);n.src=u;document.body.append(n)});
+</script>
+</body>
+</html>

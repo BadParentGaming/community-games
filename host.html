@@ -35,10 +35,10 @@ table{width:100%;border-collapse:collapse}td,th{padding:4px 6px;border-bottom:1p
 <body>
 <div id="login" class="login card" hidden><img src="img/logo.webp" alt="Bad Parent Gaming"><p style="margin:0">Community Games host sign-in. Use the same email and password as your other host pages.</p><input class="inp" id="em" type="email" placeholder="Email" autocomplete="username"><input class="inp" id="pw" type="password" placeholder="Password" autocomplete="current-password"><button class="big" id="go">Sign in</button><p id="lerr" style="color:#ff9c9c;margin:0"></p></div>
 <div id="main" hidden>
-<header><img src="img/logo.webp" alt="Bad Parent Gaming"><div><div class="ttl">COMMUNITY GAMES</div><div id="ph">Lobby</div></div><div id="clk"></div><div class="sp"></div>
+<header><img src="img/logo.webp" alt="Bad Parent Gaming"><div><div class="ttl" id="ttl">COMMUNITY GAMES</div><div id="ph">Lobby</div></div><div id="clk"></div><div class="sp"></div>
 <button class="s" id="bAdd">+30 seconds</button><button class="s" id="bLobby">Back to lobby</button><button class="big" id="bNext" style="min-height:50px;font-size:20px">Start</button></header>
 <div class="wrap"><p id="say" role="status"></p><div class="cols"><div>
-<section class="box"><h2>Pick a game</h2><div class="games" id="games"></div><p id="gRules" class="note" style="font-size:15px;margin:10px 0 0"></p><div class="form" id="gForm"></div></section>
+<section class="box"><h2 id="gH">Pick a game</h2><div class="games" id="games"></div><p id="gRules" class="note" style="font-size:15px;margin:10px 0 0"></p><div class="form" id="gForm"></div></section>
 <section class="box"><h2 id="chH">Standings</h2><div id="chLive"></div></section>
 </div><div>
 <section class="box"><h2>Players <small id="pc"></small></h2><table><tbody id="ptab"></tbody></table>
@@ -52,13 +52,22 @@ table{width:100%;border-collapse:collapse}td,th{padding:4px 6px;border-bottom:1p
 <div class="row"><span class="note">OBS browser source, 1920 × 1080</span><input class="inp" id="strUrl" readonly style="flex:1;width:auto;min-width:200px"><button class="s" id="copyStr">Copy</button></div>
 <div class="row"><button class="s" id="reset" style="border-color:#c2426a">Start a new night</button><span class="note">Removes every player and score.</span></div></section>
 </div></div></div></div>
+<script>
+/* one set of controls per show at a time: two of them would both try to run the same game */
+window.oneHost=function(name){return new Promise(function(ok){if(!navigator.locks||/[?&]demo\b/.test(location.search)&&!/[?&]lock\b/.test(location.search))return ok();
+  var hold=function(){return new Promise(function(){})},key='bpg-host-'+name;
+  navigator.locks.request(key,{ifAvailable:true},function(l){if(l){ok();return hold()}
+    var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:99;background:#120925;color:#fff;font:600 17px/1.4 Fredoka,system-ui,sans-serif;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;text-align:center;padding:24px';
+    d.innerHTML='<div>These controls are already open in another dock or tab.<br>Only one can run the show at a time.</div>';var b=document.createElement('button');b.textContent='Use them here instead';b.style.cssText='font:600 17px Fredoka,system-ui,sans-serif;padding:12px 20px;border-radius:12px;border:2px solid #fff1b0;background:#ffd84d;color:#23103f;cursor:pointer';d.append(b);document.body.append(d);
+    b.onclick=function(){d.remove();ok();navigator.locks.request(key,{steal:true},hold).catch(function(){location.reload()})}}).catch(function(){location.reload()})})};
+</script>
 <script type="module">
 import * as S from './cg-core.js';
 import {CH} from './cg-cast.js';
 import * as G from './cg-games.js';
 import {createEngine,createBots} from './cg-engine.js';
 const ico=s=>s.replace(/\u{1F955}/gu,'<img src="img/gold_carrot.webp" alt="Golden Carrots" class="gi">').replace(/\u{1FA99}/gu,'<img src="img/cult_coin.webp" alt="Cult Coins" class="gi">');
-const {esc,fmt}=S,$=id=>document.getElementById(id);await S.init('host');
+const {esc,fmt}=S,$=id=>document.getElementById(id);await window.oneHost('cg');await S.init('host');
 const ICON={'bad-parent-party':'🎉','bowling':'🎳','home-run-derby':'⚾','free-throws':'🏀','field-goal':'🏈','track-meet':'🏃','guess-who':'🕵️','cornered':'🧩','bpg-clue':'🔎','bpg-risk':'🌍','corrupt-sparkles':'🦄','jump-hoops':'🎪','rps-tourney':'✊','busy-streets':'🚕','pick-side':'🚪','parent-ball':'⚽','pixel-painter':'🟧','laser-dodge':'🚨'};
 let E=null,sayT=0;const say=m=>{$('say').textContent=m||'';clearTimeout(sayT);sayT=setTimeout(()=>{$('say').textContent=''},7000)};
 const PC={};const pic=k=>{const c=document.createElement('canvas');c.width=c.height=60;const ch=CH[k];if(!ch)return c;const d=()=>{const s=Math.min(54/ch.w,54/ch.h);c.getContext('2d').drawImage(ch.img,0,0,ch.w,ch.h,30-ch.w*s/2,58-ch.h*s,ch.w*s,ch.h*s)};ch.img.complete?d():ch.img.addEventListener('load',d);return c};
@@ -87,6 +96,10 @@ async function start(){
     set.forEach(s=>{const e=$('go-'+s.id);e.onchange=()=>{let v=s.type==='check'?e.checked:s.type==='number'?Number(e.value):e.value;if(s.type==='number'){if(!isFinite(v)||e.value==='')v=s.def;v=Math.max(s.min??v,Math.min(s.max??v,v));e.value=v}o[s.id]=v;E.pick({id,opts:o})}});E.pick({id,opts:o})};
   $('games').querySelectorAll('button').forEach(b=>b.onclick=()=>form(b.dataset.g));const n0=E.eng.next&&G.gameById(E.eng.next.id)?E.eng.next:{id:G.GAMES[0].id};form(n0.id,n0.opts);
   setInterval(clock,250);render();
+  /* inside the BPG dock this page is both Community Games and Bad Parent Party: the dock says which one to show */
+  const PT='bad-parent-party',mode=m=>{const pt=m==='party';$('ttl').textContent=pt?'BAD PARENT PARTY':'COMMUNITY GAMES';$('gH').textContent=pt?'Party settings':'Pick a game';$('games').querySelectorAll('button').forEach(b=>{b.style.display=(b.dataset.g===PT)===pt?'':'none'});const nx=E.eng.next&&E.eng.next.id;if(pt!==(nx===PT)&&!E.inParty())pt?form(PT,partyO):(partyO=nx===PT?E.eng.next.opts:partyO,form(lastG.id,lastG.opts))};
+  let partyO=null,lastG=E.eng.next&&E.eng.next.id!==PT?E.eng.next:{id:G.GAMES.find(g=>g.id!==PT).id};const pick0=E.pick;E.pick=n=>{if(n&&n.id!==PT)lastG=n;else if(n)partyO=n.opts;return pick0(n)};
+  addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.bpgShow)mode(e.data.bpgShow)});if(window.parent!==window)parent.postMessage({bpgReady:1},location.origin);
 }
 const clock=()=>{const e=E.eng,l=e.endsAt?(e.endsAt-S.now())/1000:0;$('clk').textContent=l>0?fmt(l):''};
 let pKey='';

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BPG Dock</title>
+<link rel="icon" href="img/logo.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<style>
+/* One OBS dock for every show: pick a show at the top, its controls fill the rest. */
+:root{--edge:linear-gradient(120deg,#4ff0dc,#5bb8ff 45%,#d3b2ff)}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#120925;color:#f7f2ff;font-family:"Fredoka",system-ui,sans-serif}
+#app{height:100%;display:flex;flex-direction:column}
+#bar{background:#0b0518;padding:7px 8px 6px;border-bottom:3px solid;border-image:var(--edge) 1;flex:none}
+#tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}@media (max-width:620px){#tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+button{font:600 14px "Fredoka",sans-serif;color:#f7f2ff;background:#241647;border:2px solid #40297a;border-radius:10px;cursor:pointer;min-height:34px;padding:3px 10px}
+button:hover{border-color:#8f6bff}button:focus-visible{outline:3px solid #ffd84d;outline-offset:1px}
+#tabs button{min-height:44px;font:400 17px/1.1 "Lilita One",sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#tabs small{font:500 11.5px/1 "Fredoka",sans-serif;color:#bfb0e6}#tabs small.live{color:#7dffae}
+#tabs button[aria-pressed=true]{background:linear-gradient(#ffd84d,#ffb01f);border-color:#fff1b0;color:#23103f}#tabs button[aria-pressed=true] small{color:#4a2a00}
+#row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:6px;font-size:13.5px;color:#cbbdf0}#row b{color:#fff}.sp{flex:1}
+#dot{width:10px;height:10px;border-radius:50%;background:#7dffae;display:inline-block;margin-right:6px}#dot.off{background:#ff6b5b}#row button[aria-pressed=true]{background:#4ff0dc;color:#0b0518;border-color:#c8fff8}
+#sub{display:flex;gap:6px}#sub[hidden]{display:none}
+#frames{flex:1;position:relative;min-height:0}#frames iframe{position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden;background:#120925}#frames iframe.on{visibility:visible}
+#empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:17px;color:#cbbdf0}
+#login{max-width:380px;margin:36px auto;padding:0 16px;display:flex;flex-direction:column;gap:10px}#login img{width:150px;margin:0 auto}#login input{font:16px system-ui;min-height:44px;border-radius:10px;border:2px solid #40297a;background:#0b0518;color:#fff;padding:6px 12px}#login button{min-height:48px;font-size:17px;background:#ffd84d;color:#23103f;border-color:#fff1b0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<form id="login" hidden><img src="img/logo.webp" alt="Bad Parent Gaming"><p style="margin:0">Sign in once with your host email and password. It covers every show.</p><input id="em" type="email" placeholder="Email" autocomplete="username" aria-label="Email"><input id="pw" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password"><button>Sign in</button><p id="lerr" role="alert" style="color:#ff9c9c;margin:0"></p></form>
+<div id="app" hidden>
+<div id="bar"><div id="tabs"></div>
+<div id="row"><span><span id="dot"></span><span id="now"></span></span><span id="sub" hidden><button data-v="screwvivor">Full game</button><button data-v="arcade">Arcade</button></span><span class="sp"></span><button id="hide">Hide on stream</button><button id="url">Copy stream address</button></div></div>
+<div id="frames"><div id="empty">Pick a show at the top. Its controls open here, and your stream switches to it.</div></div>
+</div>
+<script type="module">
+import {link,SHOWS,DEMO,CGB} from './bpg-link.js';
+const $=id=>document.getElementById(id);let L;
+try{L=await link('host')}catch(e){document.body.textContent='Could not reach the database. Trying again in a few seconds…';setTimeout(()=>location.reload(),6000);throw e}
+if(!L.signedIn){$('login').hidden=false;$('login').onsubmit=async e=>{e.preventDefault();$('lerr').textContent='';try{await L.login($('em').value.trim(),$('pw').value);location.reload()}catch(x){$('lerr').textContent=/network/.test(x.code||'')?'No internet connection. Try again in a moment.':'Sign-in failed. Check the email and password.'}}}else run();
+function run(){
+  $('app').hidden=false;const TABS=[['community','Community Games'],['party','Bad Parent Party'],['screwvivor','Screwvivor'],['least','Least Games']],tabOf=k=>k==='arcade'?'screwvivor':k,F={},ST={},online={v:true};let cur=null,hid=false,first=true;
+  $('tabs').innerHTML=TABS.map(([k,n])=>`<button data-v="${k}">${n}<small></small></button>`).join('');
+  /* what each show is doing right now, read from the database */
+  const busy=k=>{const s=ST[SHOWS[k].root]||{};if(k==='least')return !!(s.game&&s.game.status&&s.game.status!=='done');if(k==='screwvivor')return !!s.phase&&!['lobby','over'].includes(s.phase);const g=(s.challenge||{});const on=['prechallenge','challenge'].includes(s.phase)||(s.phase==='results'&&!!g.party);if(k==='arcade'||!on)return on;const pt=g.id==='bad-parent-party'||!!g.party;return k==='party'?pt:!pt};
+  const label=()=>{$('tabs').querySelectorAll('button').forEach(b=>{const k=b.dataset.v,on=tabOf(cur)===k,p=busy(k)||(k==='screwvivor'&&busy('arcade')),m=b.querySelector('small');b.setAttribute('aria-pressed',on);m.textContent=p?'Game on':on?'Open':'';m.className=p?'live':''});$('sub').hidden=tabOf(cur)!=='screwvivor';$('sub').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===cur));
+    $('dot').className=online.v?'':'off';$('now').innerHTML=!online.v?'No connection. Trying again…':cur?(hid?'Hidden on stream: ':'On stream: ')+'<b>'+SHOWS[cur].name+'</b>':'Nothing on stream yet';$('hide').disabled=!cur;$('hide').setAttribute('aria-pressed',hid);$('hide').textContent=hid?'Show on stream':'Hide on stream'};
+  /* community games and the party are the same page, so they share one frame. A frame stays open once it is loaded: a game in it keeps running */
+  const open=k=>{const u=SHOWS[k].host;let f=F[u];if(!f){f=F[u]=document.createElement('iframe');f.allow='clipboard-write; autoplay';f.title=SHOWS[k].name+' controls';f.onload=()=>tell(f);f.src=u;$('frames').append(f)}Object.values(F).forEach(x=>x.classList.toggle('on',x===f));$('empty').hidden=true;tell(f)},tell=f=>{if(cur==='community'||cur==='party')f.contentWindow&&f.contentWindow.postMessage({bpgShow:cur},location.origin)};
+  const go=async k=>{if(k===cur)return;if(cur&&busy(cur)&&!confirm(`${SHOWS[cur].name} still has a game going. Switch the stream to ${SHOWS[k].name} anyway? The game keeps running and you can come back to it.`))return;const was=cur;cur=k;hid=false;open(k);label();try{await L.setShow({k,h:0,t:Date.now()})}catch(e){cur=was;if(was)open(was);label();alert('That did not save. Check the connection and try again.')}};
+  document.querySelectorAll('#tabs button,#sub button').forEach(b=>b.onclick=()=>go(b.dataset.v));
+  $('hide').onclick=()=>{hid=!hid;label();L.setShow({k:cur,h:hid?1:0,t:Date.now()})};
+  $('url').onclick=async()=>{const u=CGB+'show.html'+(DEMO?'?demo':'');try{await navigator.clipboard.writeText(u);$('url').textContent='Copied!'}catch(e){prompt('Stream address',u)}setTimeout(()=>{$('url').textContent='Copy stream address'},2000)};
+  L.onShow(v=>{if(v&&SHOWS[v.k]){const ch=v.k!==cur;cur=v.k;hid=!!v.h;if(ch||first)open(cur)}first=false;label()});['cg','sv','sva','lg'].forEach(r=>L.on(r+'/state',v=>{ST[r]=v||{};label()}));L.online(v=>{online.v=v;label()});setTimeout(label,50);addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.bpgReady)Object.values(F).forEach(tell)});if(DEMO)window.__D={ST,label,F};
+}
+</script>
+</body>
+</html>
