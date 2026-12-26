@@ -60,6 +60,7 @@ import {LR} from './cg-paint.js';
 /* the games with no place of their own are played in tonight's scene */
 LR.p=new Image();LR.p.src=(getComputedStyle(document.documentElement).getPropertyValue('--scn').match(/img\/[\w.]+/)||['img/scn_yard_p.webp'])[0];
 import {dress} from './cg-lg.js';
+import {watchState} from './cg-home.js';
 const {esc}=S,$=id=>document.getElementById(id),body=$('body');
 await S.init('player');const ME=S.SV.uid;
 let P=null,st={},priv={},cs={},live={},key='',chal=null,sel=null,joined=false,ro=null;
@@ -123,7 +124,7 @@ function play(c,gm){
     pub:x=>{const n=performance.now(),j=JSON.stringify(x);if(j===pubL||n-pubT<100)return;pubT=n;pubL=j;S.set('live/'+ME,Object.assign({seed:c.seed},x))}};
   chal=G.runChallenge({canvas:$('chalCv'),ctrlEl:$('chalCtrl'),msgEl:$('chalMsg'),statEl:$('chalStat'),clockEl:$('chalClk'),gameId:c.id,opts:c.opts,seed:c.seed,t0:performance.now()+(c.startAt-S.now()),mount:sh.mount,extra,avatar:avOf(ME),...(sh.solo?{tape,onReport:rep,onEnd:s=>rep(Object.assign({},s,{ended:1}))}:sh.own?{tape}:{})});
 }
-S.on('players',v=>{P=S.LGM?dress(v||{},CH):v||{};render()});S.on('state',v=>{st=v||{};render()});S.on('cs',v=>{cs=S.dec(v||{});render()});S.on('live',v=>{live=v||{}});S.on('private/'+ME,v=>{priv=v||{}});
+S.on('players',v=>{P=S.LGM?dress(v||{},CH):v||{};render()});watchState(v=>{st=v;render()});S.on('cs',v=>{cs=S.dec(v||{});render()});S.on('live',v=>{live=v||{}});S.on('private/'+ME,v=>{priv=v||{}});
 </script>
 </body>
 </html>

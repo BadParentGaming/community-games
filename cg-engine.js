@@ -10,8 +10,9 @@ export function createEngine(ui) {
   const now = () => S.now(), alive = () => Object.keys(players).filter((u) => players[u] && players[u].status === 'alive'), name = (u) => players[u]?.name || '?';
   const fresh = () => ({ settings: { rules: 15 }, phase: 'lobby', endsAt: null, challenge: null, next: null, results: null, board: {}, lastPts: null, played: 0, priv: {} });
   const save = () => { if (saveT) return; saveT = setTimeout(() => { saveT = null; S.set('hostonly/eng', eng); }, 400); };
-  const publish = () => { clearTimeout(pubT); pubT = setTimeout(() => { S.set('state', { phase: eng.phase, endsAt: eng.endsAt, challenge: eng.challenge, results: eng.results, board: eng.board, last: eng.lastPts, played: eng.played }); save(); ui.refresh(); }, 60); };
-  const setPhase = (p, endsAt = null) => { eng.phase = p; eng.endsAt = endsAt; eng.allEndAt = null; publish(); };
+  const publish = () => { clearTimeout(pubT); pubT = setTimeout(() => { S.set('state', { phase: eng.phase, endsAt: eng.endsAt, challenge: eng.challenge, results: eng.results, board: eng.board, last: eng.lastPts, played: eng.played, at: now() }); save(); ui.refresh(); }, 60); };
+  const HOME = 60000; let homeAt = 0; // the results stay up for a minute, then it is back to the home screen
+  const setPhase = (p, endsAt = null) => { homeAt = p === 'results' && !endsAt && !S.LGM ? now() + HOME : 0; eng.phase = p; eng.endsAt = endsAt; eng.allEndAt = null; publish(); };
   const privSet = (u, k, v) => { (eng.priv[u] = eng.priv[u] || {})[k] = v; S.set('private/' + u + '/' + k, v); save(); };
 
   /* ---- one game: sx is what the game's own referee sees ---- */
@@ -53,12 +54,21 @@ export function createEngine(ui) {
 
   async function boot() {
     const sv = await S.get('hostonly/eng'), f = fresh(); eng = Object.assign(f, sv || {}); eng.settings = Object.assign({ rules: 15 }, eng.settings); ['board', 'priv'].forEach((k) => { eng[k] = eng[k] || {}; }); if (eng.challenge) eng.challenge.opts = eng.challenge.opts || {};
-    players = (await S.get('players')) || {}; resume();
+    players = (await S.get('players')) || {};
+    if (!S.LGM) {
+      /* a game left over from an earlier time is over. A quick refresh of the dock carries on, and a party waits ten minutes for you */
+      const old = (await S.get('state')) || {}, away = old.off ? now() - old.off : 0, pt = inParty();
+      if (eng.phase !== 'lobby' && (pt ? away > 600000 || (!old.off && now() - (old.at || 0) > 14400000) : away > 60000 || (eng.endsAt && now() > eng.endsAt + 30000) || (eng.phase === 'results' && now() - (old.at || 0) > HOME))) toLobby();
+      if (eng.phase === 'results' && !eng.endsAt) homeAt = now() + HOME;
+      /* when this page closes, the database itself marks the show as off. While it is open, the mark is taken away again */
+      S.onConnected((ok) => { if (ok) { S.onDisconnectSet('state/off', S.TS()); if (eng) publish(); } }); S.on('state/off', (v) => { if (v) S.remove('state/off'); });
+    }
+    resume();
     S.on('players', (v) => { players = v || {}; ui.refresh(); }); let posT = 0; S.on('pos', (v) => { pos = v || {}; const n = Date.now(); if (n - posT > 700) { posT = n; ui.refresh(); } });
     S.on('live', (v) => { live = v || {}; const n = Date.now(); if (n - rankT > 500) { rankT = n; ui.refresh(); } });
     S.on('inputs', (v) => Object.keys(v || {}).forEach((u) => Object.keys(v[u] || {}).forEach((k) => onInput(u, k, v[u][k]))));
     S.every(40, () => { if (!sx || eng.phase !== 'challenge') return; const sh = SH[sx.id], n = now(); if (n - (sx.lastTk || 0) < (sh.tickMs || 150) - 8) return; sx.lastTk = n; sh.host.tick(sx); if (sx.id === PARTY && sx.cs.go) return toMini(); if (sx.cs.done === true && !eng.allEndAt) eng.allEndAt = now() + 2500; });
-    S.every(250, () => { const n = now(); if (eng.phase === 'challenge' && eng.allEndAt && n >= eng.allEndAt) return next(); if (eng.endsAt && n >= eng.endsAt) next(); });
+    S.every(250, () => { const n = now(); if (homeAt && n >= homeAt && eng.phase === 'results') return toLobby(); if (eng.phase === 'challenge' && eng.allEndAt && n >= eng.allEndAt) return next(); if (eng.endsAt && n >= eng.endsAt) next(); });
     publish();
   }
   /* Least Games: play this one game now, with everybody who is still in */
