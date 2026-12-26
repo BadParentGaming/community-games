@@ -6593,8 +6593,514 @@ PARTYG.more = { "surprise me": " TONIGHT’S BOARD is a surprise. If it turns ou
 var SPARKC = sharedMeta("corrupt-sparkles", "Corrupt Sparkles", "Everyone gets a secret team, picked at random. PROTECTORS want Sparkles the unicorn clean and happy. CORRUPTERS want her muddy and mean, and only they know who is with them. Give her carrots, wash her in the tub or the pond, or drop her in the mud. Anyone can pick her up, but after about 5 seconds she bucks you off. Whistle and she comes to you. Corrupters can also feed her rotten carrots and spook her, and nobody is told who did it. Think you know who it is? Press ACCUSE. Enough accusations and they get PENALIZED: 15 seconds in the penalty box. When time runs out, the side the bar is on wins.", [{ id: "time", label: "Time limit (seconds)", type: "number", def: 180, min: 60, max: 600 }, { id: "bad", label: "How many Corrupters", type: "select", def: "half", opts: ["half", "about a third"] }], (o) => clamp(Number(o.time) || 180, 60, 600) + 10);
 SPARKC.max = 16;
 SPARKC.tail = 12.5;
+var TS = { W: 300, B: 180, H: 26, sp: (l) => Math.min(150 + l * 8, 400) };
+var tsCol = (i) => `hsl(${(i * 23 + 330) % 360} 78% 58%)`;
+var tsEdge = (i) => `hsl(${(i * 23 + 330) % 360} 70% 34%)`;
+var tsTop = (i) => `hsl(${(i * 23 + 330) % 360} 95% 76%)`;
+var tsBlock = (g, x, y, w, h, i) => {
+  if (w <= 0) return;
+  const r = Math.min(5, w / 3, h / 3);
+  if (i < 0) {
+    g.fillStyle = "#5b4a72";
+  } else {
+    const q = g.createLinearGradient(0, y, 0, y + h);
+    q.addColorStop(0, tsTop(i));
+    q.addColorStop(0.25, tsCol(i));
+    q.addColorStop(1, tsEdge(i));
+    g.fillStyle = q;
+  }
+  rrect(g, x, y, w, h - 1, r);
+  g.fill();
+  g.strokeStyle = "#160c05";
+  g.lineWidth = 1.6;
+  g.stroke();
+  if (h > 13 && w > 16) {
+    g.fillStyle = "rgba(255,255,255,.5)";
+    g.fillRect(x + 4, y + 3, Math.max(0, w - 8), 2);
+    g.fillStyle = "rgba(255,240,170,.75)";
+    const n = Math.floor((w - 10) / 17);
+    for (let k = 0; k < n; k++) g.fillRect(x + w / 2 - (n * 17 - 8) / 2 + k * 17, y + h * 0.42, 9, h * 0.32);
+  }
+};
+var TOWERS = {
+  id: "tower-stack",
+  name: "Tower Stack",
+  rules: "A block swings back and forth. Tap to drop it on your tower. Anything hanging over the edge gets sliced off, so your next block is smaller. Line it up perfectly and it keeps its full size, and three perfect drops in a row make it a little wider. Miss completely and your tower falls. Tallest tower wins.",
+  settings: [
+    { id: "time", label: "Time limit (seconds)", type: "number", def: 90, min: 20, max: 600 },
+    { id: "speed", label: "Block speed", type: "select", def: "normal", opts: ["slow", "normal", "fast"] },
+    { id: "adv", label: "Advantage: start with a wider block", type: "check", def: false }
+  ],
+  noTime: true,
+  score: (s) => s.h || 0,
+  label: (p, s) => s.dead ? "Fell at " + (s.h || 0) : "Height " + (s.h || 0),
+  endText: (y) => y.dead ? "Your tower fell!" : "Time!",
+  makeBot: (n, r) => ({ n, every: 1.5 + r() * 1.3, err: 5 + r() * 13, seed: Math.floor(r() * 1e9), b: null }),
+  bot: (b, t) => {
+    const r = mkRng(b.seed);
+    const B = [[(TS.W - TS.B) / 2, TS.B]];
+    let tt = 1, dead = 0;
+    while (tt < t && !dead) {
+      const top = B[B.length - 1], e = (r() + r() + r() - 1.5) * b.err * (1 + B.length * 0.02), d = Math.abs(e) < 3 ? 0 : e, L = Math.max(top[0] + d, top[0]), R = Math.min(top[0] + d + top[1], top[0] + top[1]);
+      if (R - L < 2) dead = 1;
+      else B.push([Math.round(L), Math.round(R - L)]);
+      tt += b.every * (0.7 + r() * 0.6);
+    }
+    return { h: B.length - 1, b: B.slice(-14), dead, p: Math.min(0.99, (B.length - 1) / 40), ended: dead ? 1 : 0 };
+  },
+  mount(api) {
+    const o = api.opts, r = mkRng(api.seed), SP = { slow: 0.75, normal: 1, fast: 1.3 }[o.speed] || 1, off = Array.from({ length: 500 }, () => r()), bw = o.adv ? TS.B + 34 : TS.B;
+    const st = { B: [[(TS.W - bw) / 2, bw]], cur: null, cam: 0, run: 0, dead: 0, cut: [], flash: "", fT: 0, shake: 0, land: 0, tilt: 0 };
+    const next = () => {
+      const top = st.B[st.B.length - 1], l = st.B.length;
+      st.cur = { x: (off[l % 500] < 0.5 ? 0 : 1) * (TS.W - top[1]), w: top[1], d: off[l % 500] < 0.5 ? 1 : -1 };
+    };
+    next();
+    const report = () => api.report({ h: st.B.length - 1, b: st.B.slice(-14), dead: st.dead, p: Math.min(0.99, (st.B.length - 1) / 40) });
+    report();
+    const drop = () => {
+      if (!api.live() || st.dead) return;
+      const top = st.B[st.B.length - 1], lv = st.B.length;
+      let { x, w } = st.cur;
+      const near = Math.abs(x - top[0]) <= 5;
+      if (near) x = top[0];
+      const L = Math.max(x, top[0]), R = Math.min(x + w, top[0] + top[1]);
+      if (R - L <= 1) {
+        st.dead = 1;
+        st.cut.push({ x, w, lv, vx: st.cur.d * 40, vy: 0, a: 0, va: st.cur.d * 2, dy: 0 });
+        st.shake = 0.5;
+        SFX.bad();
+        report();
+        setTimeout(() => api.finish(), 1100);
+        return;
+      }
+      if (near) {
+        st.run++;
+        let nw = R - L, nx = L;
+        if (st.run % 3 === 0) {
+          nw = Math.min(bw, nw + 14);
+          nx = Math.max(0, Math.min(TS.W - nw, L - 7));
+          st.flash = "Perfect ×" + st.run + "! Wider!";
+        } else st.flash = "Perfect!";
+        st.fT = 0.8;
+        st.B.push([nx, nw]);
+        SFX.good();
+      } else {
+        st.run = 0;
+        st.B.push([Math.round(L * 10) / 10, Math.round((R - L) * 10) / 10]);
+        const left = x < top[0];
+        st.cut.push({ x: left ? x : R, w: left ? L - x : x + w - R, lv, vx: (left ? -1 : 1) * 50, vy: -20, a: 0, va: left ? -2.4 : 2.4, dy: 0 });
+        SFX.tap();
+      }
+      st.land = 0.16;
+      next();
+      report();
+    };
+    api.ctrl('<button class="big" id="tsDrop" style="width:100%;min-height:78px">DROP</button>');
+    $("tsDrop").addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      drop();
+    });
+    api.on("pointerdown", drop);
+    api.key((k) => {
+      if (k === " " || k === "Enter" || k === "ArrowDown") drop();
+    });
+    const S = W / TS.W * 0.93, X0 = (W - TS.W * S) / 2, BH = TS.H * S, GY = H - 54, yOf = (i) => GY - (i + 1) * BH + st.cam;
+    return { frame(t, dt) {
+      const g = api.g;
+      const lv = st.B.length;
+      if (api.live() && !st.dead) {
+        const c = st.cur, m = TS.W - c.w;
+        c.x += c.d * TS.sp(lv) * SP * dt;
+        if (c.x > m) {
+          c.x = m;
+          c.d = -1;
+        }
+        if (c.x < 0) {
+          c.x = 0;
+          c.d = 1;
+        }
+      }
+      const want = Math.max(0, (lv + 5) * BH - (GY - 150));
+      st.cam += (want - st.cam) * Math.min(1, dt * 7);
+      if (st.land > 0) st.land -= dt;
+      if (st.shake > 0) st.shake -= dt;
+      if (st.dead) st.tilt += dt * dt * 9 * 3;
+      const k = clamp(lv / 38, 0, 1), mx = (a, b) => a.map((v, i) => Math.round(v + (b[i] - v) * k)), q = g.createLinearGradient(0, 0, 0, H);
+      q.addColorStop(0, `rgb(${mx([62, 140, 220], [14, 8, 46])})`);
+      q.addColorStop(1, `rgb(${mx([190, 232, 250], [86, 44, 140])})`);
+      g.fillStyle = q;
+      g.fillRect(0, 0, W, H);
+      if (k > 0.35) {
+        const s = mkRng(9);
+        for (let i = 0; i < 60; i++) {
+          g.fillStyle = `rgba(255,255,255,${(k - 0.35) * (0.4 + s() * 0.9) * (0.6 + 0.4 * Math.sin(t * 2 + i))})`;
+          g.fillRect(s() * W, (s() * H + st.cam * 0.05) % H, 2, 2);
+        }
+      }
+      {
+        const s = mkRng(31);
+        for (let i = 0; i < 7; i++) {
+          const cx = (s() * W + t * (4 + i)) % (W + 140) - 70, cy = (s() * H * 1.6 - H * 0.4 + st.cam * 0.45) % (H * 1.5) - 60, z = 0.7 + s() * 0.7;
+          g.fillStyle = `rgba(255,255,255,${0.75 - k * 0.55})`;
+          [[0, 0, 17], [20, 4, 13], [-20, 5, 12], [8, -9, 13]].forEach(([a, b, c]) => {
+            g.beginPath();
+            g.arc(cx + a * z, cy + b * z, c * z, 0, 7);
+            g.fill();
+          });
+        }
+      }
+      const sy = GY + st.cam * 0.6;
+      {
+        const s = mkRng(77);
+        for (let i = 0; i < 12; i++) {
+          const w = 26 + s() * 24, h = 60 + s() * 120;
+          g.fillStyle = i % 2 ? "#5a4a94" : "#6d5aa8";
+          const x = i * 32 - 10;
+          g.fillRect(x, sy - h, w, h + 300);
+          g.fillStyle = "rgba(255,226,140,.65)";
+          for (let a = 0; a < Math.floor(h / 18); a++) for (let b = 0; b < 3; b++) if (s() < 0.6) g.fillRect(x + 5 + b * (w - 10) / 3, sy - h + 7 + a * 18, 4, 6);
+        }
+      }
+      g.save();
+      if (st.shake > 0) g.translate((Math.random() - 0.5) * 10 * st.shake, 0);
+      const gy = GY + st.cam;
+      g.fillStyle = "#4e9a3a";
+      g.fillRect(0, gy, W, H);
+      g.fillStyle = "#62b44a";
+      g.fillRect(0, gy, W, 6);
+      if (st.dead) {
+        g.translate(W / 2, gy);
+        g.rotate(Math.min(1.5, st.tilt) * (st.cur.d || 1));
+        g.translate(-W / 2, -gy);
+      }
+      st.B.forEach(([x, w], i) => {
+        const y = yOf(i);
+        if (y > H + 20 || y < -40) return;
+        const sq = i === lv - 1 && st.land > 0 ? Math.sin(st.land / 0.16 * 3.14) * 4 : 0;
+        tsBlock(g, X0 + x * S, y + sq, w * S, BH - sq, i - 1);
+      });
+      if (!st.dead) {
+        const c = st.cur, y = yOf(lv) - 46;
+        g.globalAlpha = t < 0 ? 0.45 : 1;
+        g.strokeStyle = "#160c05";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(X0 + (c.x + c.w / 2) * S, y);
+        g.lineTo(X0 + (c.x + c.w / 2) * S, -10);
+        g.stroke();
+        tsBlock(g, X0 + c.x * S, y, c.w * S, BH, lv - 1);
+        g.globalAlpha = 1;
+        {
+          const x = X0 + (st.B[lv - 1][0] + st.B[lv - 1][1] / 2) * S;
+          if (!drawAv(g, x, yOf(lv - 1) + 1, Math.min(44, 30 + st.B[lv - 1][1] * 0.1), { pose: st.fT > 0 ? "cheer" : "neutral" })) {
+          }
+        }
+      }
+      g.restore();
+      st.cut.forEach((c) => {
+        c.vy += 620 * dt;
+        c.dy += c.vy * dt;
+        c.x += c.vx * dt;
+        c.a += c.va * dt;
+        const y = yOf(c.lv) + c.dy;
+        if (y > H + 60) return;
+        g.save();
+        g.translate(X0 + (c.x + c.w / 2) * S, y + BH / 2);
+        g.rotate(c.a);
+        tsBlock(g, -c.w * S / 2, -BH / 2, c.w * S, BH, c.lv - 1);
+        g.restore();
+      });
+      st.cut = st.cut.filter((c) => c.dy < 900);
+      panel(g, W / 2 - 74, 8, 148, 46, 12);
+      txt(g, String(lv - 1), W / 2, 32, 30, "#ffe14a");
+      if (st.fT > 0) {
+        st.fT -= dt;
+        g.globalAlpha = Math.min(1, st.fT * 3);
+        txt(g, st.flash, W / 2, 84, 24, "#7dffae");
+        g.globalAlpha = 1;
+      }
+    } };
+  }
+};
+var towerWatch = () => {
+  const V = {};
+  return (g, vw, vh, api, t, dt) => {
+    const cs = api.cs();
+    if (!cs.us) return;
+    const L = api.lv ? api.lv() : {}, R = cs.rank || [], by = {};
+    R.forEach((r, i) => {
+      by[r.u] = Object.assign({ i }, r);
+    });
+    const n = cs.us.length, q = g.createLinearGradient(0, 0, 0, vh);
+    q.addColorStop(0, "#140a34");
+    q.addColorStop(0.6, "#5a2f9c");
+    q.addColorStop(1, "#c46aa8");
+    g.fillStyle = q;
+    g.fillRect(0, 0, vw, vh);
+    const s = mkRng(5);
+    for (let i = 0; i < 110; i++) {
+      g.fillStyle = `rgba(255,255,255,${0.3 + 0.5 * Math.abs(Math.sin(t + i))})`;
+      g.fillRect(s() * vw, s() * vh * 0.6, 2, 2);
+    }
+    for (let i = 0; i < 30; i++) {
+      const w = vw * (0.03 + s() * 0.03), h = vh * (0.12 + s() * 0.22), x = i * vw / 29 - w / 2;
+      g.fillStyle = i % 2 ? "#3a2470" : "#472c84";
+      g.fillRect(x, vh * 0.7 - h, w, h);
+      g.fillStyle = "rgba(255,226,140,.5)";
+      for (let a = 0; a < h / (vh * 0.032) - 1; a++) for (let b = 0; b < 3; b++) if (s() < 0.5) g.fillRect(x + w * (0.2 + b * 0.24), vh * 0.7 - h + vh * (0.012 + a * 0.032), w * 0.1, vh * 0.013);
+    }
+    g.fillStyle = "#2f1a5c";
+    g.fillRect(0, vh * 0.69, vw, vh * 0.4);
+    g.fillStyle = "#4ff0dc";
+    g.fillRect(0, vh * 0.69, vw, vh * 5e-3);
+    const X = vw * 0.02, A = vw * 0.77, cw = Math.min(vw * 0.16, A / n), x0 = X + A / 2 - cw * n / 2, k = cw * 0.86 / TS.W, bh = Math.min(vh * 0.034, TS.H * Math.max(k, 0.55)), gy = vh * 0.69;
+    cs.us.forEach((u, i) => {
+      const l = L[u] || {}, B = l.b || [[(TS.W - TS.B) / 2, TS.B]], hh = l.h || 0, base = hh + 1 - B.length, v = V[u] = V[u] || { c: 0 };
+      const want = Math.max(0, (hh + 1) * bh - vh * 0.36);
+      v.c += (want - v.c) * Math.min(1, dt * 5);
+      const cx = x0 + i * cw + cw / 2;
+      g.save();
+      g.beginPath();
+      g.rect(x0 + i * cw, vh * 0.1, cw, gy - vh * 0.1);
+      g.clip();
+      if (l.dead) {
+        g.globalAlpha = 0.55;
+        g.translate(cx, gy);
+        g.rotate(0.16);
+        g.translate(-cx, -gy);
+      }
+      for (let j = 0; j < base; j++) {
+        const y = gy - (j + 1) * bh + v.c;
+        if (y < gy && y > -bh) tsBlock(g, cx - TS.B * k / 2, y, TS.B * k, bh, j - 1);
+      }
+      B.forEach(([x, w], j) => tsBlock(g, cx - TS.W * k / 2 + x * k, gy - (base + j + 1) * bh + v.c, Math.max(2, w * k), bh, base + j - 1));
+      const top = B[B.length - 1], a = api.av(u);
+      if (a && a.img) drawAvFor(a, g, cx - TS.W * k / 2 + (top[0] + top[1] / 2) * k, gy - (hh + 1) * bh + v.c + 1, Math.min(vh * 0.1, cw * 0.8), { pose: l.dead ? "stunned" : (by[u] || {}).i === 0 && t > 3 ? "cheer" : "neutral" });
+      g.restore();
+      const f = Math.min(vh * 0.028, cw * 0.19);
+      txt(g, api.name(u).slice(0, 12), cx, gy + vh * 0.024, f, "#fff");
+      txt(g, String(hh) + (l.dead ? " ✕" : ""), cx, gy + vh * 0.056, f * 1.35, l.dead ? "#ff9c9c" : (by[u] || {}).i === 0 ? "#ffe14a" : "#d3b2ff");
+    });
+  };
+};
+var coRounds = (seed, n, mode) => {
+  const r = mkRng((seed || 1) + 31);
+  return Array.from({ length: n }, (_, i) => ({ m: mode === "hold only" ? "hold" : mode === "count only" ? "count" : i % 2 ? "count" : "hold", T: 5 + Math.floor(r() * 8) }));
+};
+var coPts = (m, el, T) => m === "hold" && el > T ? 0 : Math.max(0, Math.round(1e3 - Math.abs(el - T) * 180));
+var CLOCKO = {
+  id: "clock-out",
+  name: "Clock Out",
+  rules: "How good is the clock in your head? HOLD rounds: press and hold. The countdown shows for 2 seconds and then disappears. Let go when you think it hits zero, but go over and you score nothing. COUNT rounds: tap START, count in your head, and tap STOP at the target time. The closer you are, the more points you get. Highest total wins.",
+  settings: [
+    { id: "n", label: "Rounds", type: "number", def: 3, min: 1, max: 8 },
+    { id: "mode", label: "Kinds of rounds", type: "select", def: "both", opts: ["both", "hold only", "count only"] },
+    { id: "adv", label: "Advantage: the countdown stays up 2 seconds longer", type: "check", def: false }
+  ],
+  noTime: true,
+  limitFor: (o) => clamp(Number(o.n) || 3, 1, 8) * 21 + 6,
+  score: (s) => s.pts || 0,
+  label: (p, s) => (s.pts || 0).toLocaleString("en-US") + " pts",
+  endText: (y) => (y.pts || 0).toLocaleString("en-US") + " points",
+  makeBot: (n, r) => ({ n, seed: Math.floor(r() * 1e9), sk: 0.25 + r() * 1.2 }),
+  bot: (b, t, L, o) => {
+    const r = mkRng(b.seed), n = clamp(Number(o.n) || 3, 1, 8);
+    let tt = 0, pts = 0, k = 0;
+    const R = [];
+    for (; k < n; k++) {
+      tt += 10 + r() * 7;
+      if (tt > t) break;
+      const e = (r() + r() - 1) * b.sk * 2, hold = o.mode === "hold only" || o.mode !== "count only" && k % 2 === 0, q = hold && e > 0 ? 0 : Math.max(0, Math.round(1e3 - Math.abs(e) * 180));
+      R.push(q);
+      pts += q;
+    }
+    return { pts, r: R, p: k / n * 0.99, done: k >= n, at: k >= n ? tt : void 0 };
+  },
+  mount(api) {
+    const o = api.opts, n = clamp(Number(o.n) || 3, 1, 8), RD = coRounds(api.seed, n, o.mode), SEE = o.adv ? 4 : 2;
+    const st = { i: 0, ph: "ready", t0: 0, res: [], last: null, wait: 0 };
+    const tot = () => st.res.reduce((a, b) => a + b, 0), report = (x) => api.report(Object.assign({ pts: tot(), r: st.res.slice(), p: st.i / n * 0.99 }, x));
+    report();
+    const now = () => performance.now() / 1e3;
+    api.ctrl('<button class="big" id="coB" style="width:100%;min-height:96px;touch-action:none">PRESS AND HOLD</button>');
+    const B = $("coB");
+    const end = () => {
+      const R = RD[st.i], el = now() - st.t0, p = coPts(R.m, el, R.T);
+      st.last = { el, T: R.T, p, m: R.m };
+      st.res.push(p);
+      st.i++;
+      st.ph = "show";
+      st.wait = 2.4;
+      p > 700 ? SFX.good() : p ? SFX.tap() : SFX.bad();
+      report();
+    };
+    const down = () => {
+      if (!api.live() || st.i >= n) return;
+      const R = RD[st.i];
+      if (st.ph === "ready") {
+        st.ph = R.m === "hold" ? "hold" : "count";
+        st.t0 = now();
+        SFX.tick();
+      } else if (st.ph === "count") end();
+    }, up = () => {
+      if (st.ph === "hold") end();
+    };
+    B.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      try {
+        B.setPointerCapture(e.pointerId);
+      } catch (_) {
+      }
+      down();
+    });
+    B.addEventListener("pointerup", up);
+    B.addEventListener("pointercancel", up);
+    B.addEventListener("contextmenu", (e) => e.preventDefault());
+    let kd = false;
+    api.key((k) => {
+      if ((k === " " || k === "Enter") && !kd) {
+        kd = true;
+        down();
+      }
+    });
+    api.keyUp((k) => {
+      if (k === " " || k === "Enter") {
+        kd = false;
+        up();
+      }
+    });
+    const face = (g, x, y, R, a, c) => {
+      g.fillStyle = "rgba(0,0,0,.35)";
+      g.beginPath();
+      g.arc(x + 3, y + 8, R + 10, 0, 7);
+      g.fill();
+      const q = g.createLinearGradient(x - R, y - R, x + R, y + R);
+      q.addColorStop(0, "#ffe9a0");
+      q.addColorStop(0.5, "#e0a52c");
+      q.addColorStop(1, "#8a5a10");
+      g.fillStyle = q;
+      g.beginPath();
+      g.arc(x, y, R + 9, 0, 7);
+      g.fill();
+      g.strokeStyle = "#160c05";
+      g.lineWidth = 3;
+      g.stroke();
+      const f = g.createRadialGradient(x - R * 0.3, y - R * 0.4, 4, x, y, R);
+      f.addColorStop(0, "#3b2478");
+      f.addColorStop(1, "#140a2e");
+      g.fillStyle = f;
+      g.beginPath();
+      g.arc(x, y, R, 0, 7);
+      g.fill();
+      g.stroke();
+      for (let i = 0; i < 60; i++) {
+        const b = i * 0.10472, L = i % 5 ? 4 : 10;
+        g.strokeStyle = i % 5 ? "rgba(211,178,255,.5)" : "#ffe14a";
+        g.lineWidth = i % 5 ? 1.4 : 3;
+        g.beginPath();
+        g.moveTo(x + Math.sin(b) * (R - 6), y - Math.cos(b) * (R - 6));
+        g.lineTo(x + Math.sin(b) * (R - 6 - L), y - Math.cos(b) * (R - 6 - L));
+        g.stroke();
+      }
+      if (a != null) {
+        g.strokeStyle = c;
+        g.lineWidth = 5;
+        g.lineCap = "round";
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x + Math.sin(a) * (R - 24), y - Math.cos(a) * (R - 24));
+        g.stroke();
+        g.fillStyle = "#ffe14a";
+        g.beginPath();
+        g.arc(x, y, 7, 0, 7);
+        g.fill();
+        g.stroke();
+      }
+    };
+    return { frame(t, dt) {
+      const g = api.g;
+      const q = g.createRadialGradient(W / 2, 190, 10, W / 2, 230, 420);
+      q.addColorStop(0, "#5a2fa8");
+      q.addColorStop(1, "#160a33");
+      g.fillStyle = q;
+      g.fillRect(0, 0, W, H);
+      g.save();
+      g.translate(W / 2, 215);
+      g.globalAlpha = 0.07;
+      for (let i = 0; i < 14; i++) {
+        g.rotate(6.2832 / 14);
+        g.fillStyle = "#fff";
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.lineTo(-40, -520);
+        g.lineTo(40, -520);
+        g.fill();
+      }
+      g.restore();
+      if (st.ph === "show") {
+        st.wait -= dt;
+        if (st.wait <= 0) {
+          if (st.i >= n) {
+            st.ph = "done";
+            report({ done: true, p: 1 });
+            api.finish();
+          } else st.ph = "ready";
+        }
+      }
+      const R = RD[Math.min(st.i, n - 1)], el = now() - st.t0, see = st.ph === "hold" && el < SEE, run = st.ph === "hold" || st.ph === "count";
+      let big = "", sub = "", ti = "", col = "#fff", an = 0;
+      if (st.ph === "show" || st.ph === "done") {
+        const L = st.last;
+        ti = L.m === "hold" ? "HOLD" : "COUNT";
+        big = L.el.toFixed(2) + "s";
+        an = L.el / L.T * 6.2832;
+        const over = L.m === "hold" && L.el > L.T;
+        col = L.p > 800 ? "#7dffae" : L.p ? "#ffe14a" : "#ff8a8a";
+        sub = over ? "Went over! 0 points" : "Target " + L.T + ".00s · +" + L.p;
+      } else if (R.m === "hold") {
+        ti = "HOLD FOR " + R.T + " SECONDS";
+        if (st.ph === "hold") {
+          big = see ? Math.max(0, R.T - el).toFixed(1) : "? ? ?";
+          sub = see ? "Watch it… it disappears" : "Let go when it hits zero!";
+          an = see ? el / R.T * 6.2832 : null;
+        } else {
+          big = R.T + ".0";
+          sub = "Going over scores nothing";
+        }
+      } else {
+        ti = "COUNT TO " + R.T + " SECONDS";
+        big = run ? "? ? ?" : R.T + ".0";
+        sub = run ? "Tap STOP when the time is up" : "Tap START, then count in your head";
+        an = run ? null : 0;
+      }
+      face(g, W / 2, 232, 118 + (run ? Math.sin(now() * 3) * 1.5 : 0), an, col === "#fff" ? "#4ff0dc" : col);
+      txt(g, big, W / 2, 232 + (an != null ? 46 : 0), run && !see ? 46 : 38, col);
+      panel(g, 14, 14, W - 28, 56, 12);
+      txt(g, `Round ${Math.min(st.i + (st.ph === "show" || st.ph === "done" ? 0 : 1), n)} of ${n}`, W / 2, 31, 15, "#d3b2ff");
+      txt(g, ti, W / 2, 52, 21, "#ffe14a");
+      txt(g, sub, W / 2, 392, 19, "#fff");
+      const w = Math.min(56, (W - 40) / n - 8);
+      RD.forEach((_, i) => {
+        const x = W / 2 - (n * (w + 8) - 8) / 2 + i * (w + 8), p = st.res[i];
+        rrect(g, x, 432, w, 84, 8);
+        g.fillStyle = "rgba(8,3,20,.55)";
+        g.fill();
+        if (p != null) {
+          const h = Math.max(6, 76 * p / 1e3);
+          rrect(g, x + 4, 512 - h, w - 8, h, 6);
+          g.fillStyle = p > 800 ? "#4ce08a" : p ? "#ffc93a" : "#e8505a";
+          g.fill();
+          txt(g, String(p), x + w / 2, 538, 14, "#fff");
+        } else txt(g, _.m === "hold" ? "HOLD" : "COUNT", x + w / 2, 538, 11, "#b9a3e8");
+      });
+      const lb = !api.live() ? st.ph === "done" ? "DONE" : "GET READY" : st.ph === "show" ? "…" : st.i >= n ? "DONE" : R.m === "hold" ? st.ph === "hold" ? "LET GO AT ZERO" : "PRESS AND HOLD" : st.ph === "count" ? "STOP" : "START";
+      if (B.textContent !== lb) B.textContent = lb;
+    } };
+  }
+};
 var GAMES = [PARTYG, BOWLS, DERBY, HOOPS, FGOAL, TRACKM, GUESSW, CORNER, CLUEG, RISKG, SPARKC, HOOPJ, RPSG, STREETS, SIDES, PBALL, PIXELP, LASERD];
-var MINI_GAMES = [QDRAW, DBLINK, ISLANDP, BOMBS, FISHY, SNAKEG, CONVC, TOWERT, JUNKD, ESCAPE, JUMPC, FALLA, CLAIMF, SPEEDW, PUSHIT, OUNCE, WHACK, BEARS, REDLIGHT, CHOP, STEADY, MEMORY, BRANCH, DALGONA, LETTER, FIRE, SIM, DIG, POLE, MAZE, DRUMS, GLASS, SNACK, PLINKO, FACE, COOKIES];
+var MINI_GAMES = [QDRAW, DBLINK, ISLANDP, BOMBS, FISHY, SNAKEG, CONVC, TOWERT, JUNKD, ESCAPE, JUMPC, FALLA, CLAIMF, SPEEDW, PUSHIT, OUNCE, WHACK, BEARS, REDLIGHT, CHOP, STEADY, MEMORY, BRANCH, DALGONA, LETTER, FIRE, SIM, DIG, POLE, MAZE, DRUMS, GLASS, TOWERS, CLOCKO, SNACK, PLINKO, FACE, COOKIES];
 var gameById = (id) => GAMES.find((g) => g.id === id) || MINI_GAMES.find((g) => g.id === id);
 var defaults = (gm) => {
   const o = {};
@@ -6821,5 +7327,6 @@ export {
   runChallenge,
   sky,
   tone,
+  towerWatch,
   unlock
 };

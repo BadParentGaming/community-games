@@ -26,6 +26,7 @@ canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
 .gi{width:1.15em;height:1.15em;vertical-align:-.22em;margin-right:.12em}
 .low{top:auto!important;bottom:3.2vh;width:55vw!important;text-align:center;padding:1.6vh 2vw!important}
 .nx{display:flex;gap:2vw;align-items:center}.nx>img{width:31vw;aspect-ratio:16/9;object-fit:cover;border-radius:1.4vh;border:3px solid #d3b2ff;box-shadow:0 1.2vh 3vh #0009;flex:none}.wide{width:78vw!important}.wide p{font-size:2.5vh!important}.wide.sm{top:19vh}.wide.sm p{font-size:3.1vh!important}.wide.sm .nx>img{width:34vw}
+body.idle .f,body.idle .tag{display:none!important}#side .no{color:#ff9c9c}#side .cutl{border-top:3px dashed #ff5b6b;margin-top:.4vh;padding-top:.5vh}
 </style>
 </head>
 <body>
@@ -41,9 +42,10 @@ import {SH} from './cg-all.js';
 import {cover,painted} from './cg-paint.js';
 import {spr,beams,vignette} from './cg-sets.js';
 import {man} from './cg-bowling-derby.js';
+import {dress} from './cg-lg.js';
 const {esc,fmt}=S,$=id=>document.getElementById(id);await S.init('stream');
 let st={},P={},live={},cs={},wat=null,H={},last=performance.now();
-S.on('state',v=>{st=v||{}});S.on('players',v=>{P=v||{}});S.on('live',v=>{live=v||{}});S.on('cs',v=>{cs=S.dec(v||{})});
+S.on('state',v=>{st=v||{}});S.on('players',v=>{P=S.LGM?dress(v||{},CH):v||{}});let LG=null;if(S.LGM){S.on('#state/game',v=>{LG=v});document.querySelector('.top img').src='../least-games/logo-wide.png'}S.on('live',v=>{live=v||{}});S.on('cs',v=>{cs=S.dec(v||{})});
 const nm=u=>P[u]?.name||'?',av=u=>{const c=CH[(P[u]||{}).ch];return c?{k:c.k,img:c.img,w:c.w,h:c.h,glide:c.glide,bounce:c.bounce}:null};
 const pic=(k,z=100)=>{const c=document.createElement('canvas');c.width=c.height=z*2;const ch=CH[k];if(!ch)return c;const d=()=>{const s=Math.min(z*1.86/ch.w,z*1.86/ch.h);c.getContext('2d').drawImage(ch.img,0,0,ch.w,ch.h,z-ch.w*s/2,z*1.97-ch.h*s,ch.w*s,ch.h*s)};ch.img.complete?d():ch.img.addEventListener('load',d);return c};
 const ico=s=>s.replace(/\u{1F955}/gu,'<img src="img/gold_carrot.webp" alt="Golden Carrots" class="gi">').replace(/\u{1FA99}/gu,'<img src="img/cult_coin.webp" alt="Cult Coins" class="gi">');
@@ -63,10 +65,10 @@ const frame=now=>{const dt=Math.min(.1,(now-last)/1000);last=now;const c=st.chal
   const on=ph==='challenge'&&c.startAt&&cs.us;
   if(on){painted(c.party);if(!wat||wat.seed!==c.seed)wat={seed:c.seed,draw:SH[c.id].watch()};const o=Object.assign(G.defaults(gm),c.opts||{}),lv={};Object.keys(live).forEach(u=>{if(live[u]&&live[u].seed===c.seed)lv[u]=live[u]});
     try{g.save();wat.draw(g,w,h,{me:null,seed:c.seed,opts:o,limit:c.limit||G.limitOf(gm,o),cs:()=>cs,lv:()=>lv,av,name:nm,now:S.now},(S.now()-c.startAt)/1000,dt);g.restore()}catch(e){console.error('stream view',e)}}
-  else{wat=null;painted(0);g.clearRect(0,0,w,h);if(ph==='lobby'){ids0=Object.keys(st.board||{}).some(u=>P[u]);stage(g,w,h,Object.keys(P).slice(0,27),now/1000)}else if(ph==='prechallenge'){if(!nextBg(g,w,h,pictOf(gm,c.opts)))cover(g,'room',w,h)}else{const im=spr('set_lobby_s');if(im){g.drawImage(im,0,0,w,h);g.fillStyle='rgba(18,8,44,.45)';g.fillRect(0,0,w,h);beams(g,w,h,now/1000,6,.15)}else cover(g,'room',w,h)}}cams(g,w,h);
-  const left=st.endsAt?(st.endsAt-S.now())/1000-(ph==='challenge'&&gm.tail||0):0;txt('clk',left>0&&ph!=='results'&&!(ph==='challenge'&&gm.noClock)?fmt(left):'');txt('ph',c.party&&ph!=='lobby'?(ph==='prechallenge'?'Bad Parent Party':gm.name+(ph==='results'?' results':'')):ph==='lobby'?'Community Games':ph==='prechallenge'?'Up next':gm.name+(ph==='results'?' results':''));
+  else{wat=null;painted(0);g.clearRect(0,0,w,h);if(S.LGM){}else if(ph==='lobby'){ids0=Object.keys(st.board||{}).some(u=>P[u]);stage(g,w,h,Object.keys(P).slice(0,27),now/1000)}else if(ph==='prechallenge'){if(!nextBg(g,w,h,pictOf(gm,c.opts)))cover(g,'room',w,h)}else{const im=spr('set_lobby_s');if(im){g.drawImage(im,0,0,w,h);g.fillStyle='rgba(18,8,44,.45)';g.fillRect(0,0,w,h);beams(g,w,h,now/1000,6,.15)}else cover(g,'room',w,h)}}if(!S.LGM||on)cams(g,w,h);document.body.classList.toggle('idle',S.LGM&&!on);
+  const left=st.endsAt?(st.endsAt-S.now())/1000-(ph==='challenge'&&gm.tail||0):0;txt('clk',left>0&&ph!=='results'&&!(ph==='challenge'&&gm.noClock)?fmt(left):'');txt('ph',c.party&&ph!=='lobby'?(ph==='prechallenge'?'Bad Parent Party':gm.name+(ph==='results'?' results':'')):ph==='lobby'?'Community Games':ph==='prechallenge'?'Up next':gm.name+(ph==='results'?' results':'')+(LG&&on?' · Top '+LG.cutTo+' survive':''));
   const B=st.board||{},ids=Object.keys(B).filter(u=>P[u]).sort((a,b)=>B[b].pts-B[a].pts||B[b].wins-B[a].wins),L=st.last||{};
-  put('side',on&&gm.noSide?'':on?`<h3>Standings</h3>`+(cs.rank||[]).slice(0,13).map((r,i)=>`<div style="${r.fail?'opacity:.45':''}"><i>${i+1}</i>${p(r.u)}${esc(nm(r.u))}<b>${esc(r.lab)}</b></div>`).join(''):ids.length?`<h3>Leaderboard</h3>`+ids.slice(0,13).map((u,i)=>`<div><i>${i+1}</i>${p(u)}${esc(nm(u))}<b>${B[u].pts}</b></div>`).join(''):'');
+  put('side',on&&gm.noSide?'':on?`<h3>Standings</h3>`+(cs.rank||[]).slice(0,LG?16:13).map((r,i)=>`<div class="${LG&&i>=LG.cutTo?'no':''}${LG&&i===LG.cutTo?' cutl':''}" style="${r.fail?'opacity:.45':''}"><i>${i+1}</i>${p(r.u)}${esc(nm(r.u))}<b>${esc(r.lab)}</b></div>`).join(''):ids.length?`<h3>Leaderboard</h3>`+ids.slice(0,13).map((u,i)=>`<div><i>${i+1}</i>${p(u)}${esc(nm(u))}<b>${B[u].pts}</b></div>`).join(''):'');
   const us=Object.keys(P);let pn='';
   if(ph==='lobby')pn=`<h2>Come play with us!</h2><p>${us.length?us.length+' player'+(us.length===1?'':'s')+' in so far. ':''}The link and join code are in the Discord. You play on your phone.</p>`;
   else if(ph==='prechallenge')pn=`<div class="nx"><img src="${pictOf(gm,c.opts)}" alt="" onerror="this.remove()"><div><h2>${esc(gm.name)}</h2><p>${esc((m=>m[0]==='='?m.slice(1):gm.rules+m)((gm.more||{})[(c.opts||{}).board]||''))}</p></div></div>`+(c.tm?[0,1].map(k=>`<p style="margin-top:1.4vh;font-family:'Lilita One',sans-serif;color:${k?'#ffd84d':'#ff9a4a'}">Team ${k?'Kumquat':'Carrot'}</p><div class="who" style="margin-top:.4vh">${us.filter(u=>c.tm[u]!=null&&(c.tm[u]||0)===k).map(u=>`<div>${p(u)}${esc(nm(u))}</div>`).join('')}</div>`).join(''):'');

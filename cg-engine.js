@@ -61,8 +61,10 @@ export function createEngine(ui) {
     S.every(250, () => { const n = now(); if (eng.phase === 'challenge' && eng.allEndAt && n >= eng.allEndAt) return next(); if (eng.endsAt && n >= eng.endsAt) next(); });
     publish();
   }
+  /* Least Games: play this one game now, with everybody who is still in */
+  function direct(q) { const gm = G.gameById(q.id), us = alive(); if (!gm || !us.length) return; const o = Object.assign(G.defaults(gm), q.opts || {}); eng.party = null; eng.board = {}; eng.results = null; eng.lastPts = null; eng.sxSave = null; eng.priv = {}; sx = null; S.remove('cs'); S.remove('live'); eng.challenge = { id: q.id, opts: o, seed: q.seed, limit: G.limitOf(gm, o), startAt: q.startAt, lgk: q.key }; makeSx(eng.challenge, us); SH[q.id].host.init(sx); setTimeout(() => sx && sx.pub(), 120); setPhase('challenge', q.startAt + eng.challenge.limit * 1000 + 2500); }
   return {
-    boot, next, toLobby, inParty, alive, name, rank, problem, input: (u, m) => onInput(u, 'bot', m),
+    boot, direct, next, toLobby, inParty, alive, name, rank, problem, input: (u, m) => onInput(u, 'bot', m),
     get eng() { return eng; }, get players() { return players; }, get pos() { return pos; }, get live() { return live; }, get sx() { return sx; },
     setRules(n) { eng.settings.rules = n; save(); }, pick(g) { eng.next = g; save(); ui.refresh(); }, addTime(s) { if (eng.endsAt) { eng.endsAt += s * 1000; publish(); } },
     kick(u) { ['players', 'pos', 'live', 'private', 'joinkeys'].forEach((p) => S.remove(p + '/' + u)); }, resetBoard() { eng.board = {}; eng.lastPts = null; eng.played = 0; publish(); },

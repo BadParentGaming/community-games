@@ -1,6 +1,10 @@
 // BAD PARENT GAMING community games shared core: live link to Firebase (or an offline demo between tabs).
 // Everything lives under /cg in the database, on its own.
-const ROOT = 'cg';
+// ?lg: one mini game played inside Least Games, with that show's players. Everything it needs maps onto spots the Least Games rules already allow.
+export const LGM = /[?&]lg\b/.test(location.search);
+const ROOT = LGM ? 'lg' : 'cg', MAP = { state: 'live/mini_state', cs: 'live/mini_cs', live: 'live/mini_live', pos: 'live/mini_pos', inputs: 'inputs/mini', hostonly: 'minihost' };
+const mp = (p) => { if (!LGM) return p; if (p[0] === '#') return p.slice(1); const i = p.indexOf('/'), h = i < 0 ? p : p.slice(0, i); return (MAP[h] || h) + (i < 0 ? '' : p.slice(i)); };
+const ppl = (p, v) => (LGM && p === 'players' ? Object.fromEntries(Object.entries(v || {}).filter(([, x]) => x && x.name).map(([u, x]) => [u, Object.assign({}, x, { name: x.ytName || x.name })])) : v);
 const FB_VERSION = '10.12.2';
 
 export const SV = { mode: null, uid: null, offset: 0 };
@@ -17,14 +21,14 @@ export async function init(role) {
   else SV.uid = await impl.currentUid();
   return SV;
 }
-export const on = (p, cb) => impl.on(p, cb);
-export const set = (p, v) => impl.set(p, v);
-export const update = (p, v) => impl.update(p, v);
-export const get = (p) => impl.get(p);
-export const remove = (p) => impl.set(p, null);
-export const push = (p, v) => impl.push(p, v);
-export const newKey = (p) => impl.key(p);
-export const onDisconnectSet = (p, v) => impl.onDisconnectSet(p, v);
+export const on = (p, cb) => impl.on(mp(p), (v) => cb(ppl(p, v)));
+export const set = (p, v) => impl.set(mp(p), v);
+export const update = (p, v) => impl.update(mp(p), v);
+export const get = async (p) => ppl(p, await impl.get(mp(p)));
+export const remove = (p) => impl.set(mp(p), null);
+export const push = (p, v) => impl.push(mp(p), v);
+export const newKey = (p) => impl.key(mp(p));
+export const onDisconnectSet = (p, v) => impl.onDisconnectSet(mp(p), v);
 export const onConnected = (cb) => impl.connected(cb);
 export const TS = () => impl.TS;
 export const now = () => Date.now() + (SV.offset || 0);
@@ -48,7 +52,7 @@ async function firebaseImpl(cfg, role) {
   ]);
   // A separate app name per role keeps the host login separate from the overlay's
   // anonymous login when both run inside OBS.
-  const app = appM.initializeApp(cfg, 'cg-' + role);
+  const app = appM.initializeApp(cfg, LGM ? 'lg-' + ({ stream: 'overlay' }[role] || role) : 'cg-' + role);
   const auth = authM.getAuth(app);
   const db = dbM.getDatabase(app);
   const r = (p) => dbM.ref(db, p ? ROOT + '/' + p : ROOT);

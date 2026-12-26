@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Mini game referee</title><script src="config.js"></script></head><body>
+<script type="module">
+/* Runs unseen inside the Least Games host page (?lg). It referees the mini game that Least Games has on, and keeps its ranking up to date there. */
+import * as S from './cg-core.js';
+import {CH} from './cg-cast.js';
+import {createEngine,createBots} from './cg-engine.js';
+await S.init('host');const E=createEngine({say:m=>console.log(m),refresh:()=>{}});let g=null,ready=false,last='',told='';
+await E.boot();createBots(E,CH);if(S.SV.mode==='demo')window.__E=E;ready=true;
+const look=()=>{if(!ready)return;const c=E.eng.challenge;if(g&&g.mini&&g.status==='playing'){if(!c||c.lgk!==g.key){last=told='';E.direct({id:g.mini,opts:g.mopts,seed:g.seed,startAt:g.startedAt,key:g.key})}}else if(c)E.toLobby()};
+S.on('#state/game',v=>{g=v||null;look()});
+S.every(500,()=>{const c=E.eng.challenge;if(!g||!g.mini||g.status!=='playing'||!c||c.lgk!==g.key)return;const R=E.rank(),n=R.length,o={};R.forEach((r,i)=>{o[r.u]={s:n-i,lab:String(r.lab||''),dead:!!r.fail,t:i}});const j=JSON.stringify(o);
+  const done=E.eng.phase==='results';if(done&&!E.sx&&!last){parent.postMessage({miniDone:g.key},location.origin);return}if(n&&j!==last&&E.sx){last=j;S.set('#live/'+g.key,o)}if(done&&told!==g.key){told=g.key;setTimeout(()=>parent.postMessage({miniDone:g.key},location.origin),500)}});
+</script></body></html>
