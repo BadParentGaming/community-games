@@ -91,6 +91,11 @@ var sky = (g, top, bot) => {
   g.fillStyle = gr;
   g.fillRect(0, 0, W, H);
 };
+var GDK = null;
+var GUARD = (seed) => {
+  if (!GDK && POSES) GDK = Object.keys(SPR).filter((k) => POSES[k] && POSES[k].f.face_angry && POSES[k].f.face_scared && POSES[k].f.face_happy).sort();
+  return GDK && GDK.length ? GDK[(seed >>> 0) % GDK.length] : "";
+};
 var POSES = null;
 var PIM = {};
 var PLEFT = { recoil: 1, axdown: 1, hamswing: 1, knocked: 1 };
@@ -2736,7 +2741,7 @@ var botLive = (b) => LIVE[b.n] || { p: 0 };
 var SNACK = {
   id: "snack-attack",
   name: "Snack Attack",
-  rules: "Everyone shares one beach and food falls from the sky. Slide your cup left and right (drag, or the arrow keys) to catch it. Other cups block your way, so hop over them: tap a Hop button, or press Up or Space to hop the way you are facing. You can catch things in mid-air too. Coconuts and bananas are 1 point, fish 2, golden coconuts 5. Catch a boulder and you are stunned for a few seconds. Most points when time runs out wins.",
+  rules: "Everyone shares one beach and food falls from the sky. Hold the left or right button (or the arrow keys) to slide your basket and catch it. Other baskets block your way, so press HOP (or Up or Space) to jump over them the way you are going. You can catch things in mid-air too. Coconuts and bananas are 1 point, fish 2, golden coconuts 5. Catch a boulder and you are stunned for a few seconds. Most points when time runs out wins.",
   settings: [
     { id: "time", label: "Round length (seconds)", type: "number", def: 60, min: 30, max: 300 },
     { id: "speed", label: "Drop speed", type: "select", def: "normal", opts: ["slow", "normal", "fast"] },
@@ -4584,7 +4589,7 @@ var REDLIGHT = {
           g.fillRect(80, 0, 200, 190);
         }
         const pf = red ? "face_angry" : L.c === "yellow" ? "face_scared" : "face_happy", shk = red ? Math.sin(t * 30) * 1.6 : 0;
-        if (!drawFace(g, "survivorhost", pf, 180 + shk, 98, 104)) {
+        if (!drawFace(g, GUARD(api.seed), pf, 180 + shk, 98, 104)) {
           g.fillStyle = "#e8b088";
           g.beginPath();
           g.arc(180, 98, 34, 0, 7);
