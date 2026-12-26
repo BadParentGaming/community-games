@@ -2,7 +2,7 @@
 // Collect Cult Coins, buy Golden Cult Coins. Most Golden Cult Coins at the end wins, Cult Coins break a tie.
 import { panel, cover } from './cg-paint.js';
 import { W, H, clamp, SFX, rrect, gameById, rankKey, labelOf, towerWatch } from './cg-games.js';
-import { wall } from './cg-wall.js';
+import { wall, board } from './cg-wall.js';
 import { L, OL, put, lerp, T, F7, man, pop, say, confetti, drawConf } from './cg-bowling-derby.js';
 import { BOARDS, CARS, RU, SLOTS, TY, PER, KIND, boardFor, distTo } from './cg-boards.js';
 import { MINIS, miniById } from './cg-minis.js';
@@ -249,5 +249,5 @@ export const soloHost = (id) => { const gm = gameById(id), over = (s) => !!s && 
   init(c) { c.cs = { us: c.us, done: false }; }, input() { }, tick(c) { if (c.cs.done || c.t() < 0) return; if (c.us.every((u) => over(liveOf(c, u)) || (c.off && c.off(u)))) c.cs.done = true; c.pub(); },
   rank(c) { const R = c.us.map((u) => { const s = liveOf(c, u), key = rankKey(gm, c.o, s, c.limit); return { u, key: isFinite(key) ? key : -1e9, lab: s ? labelOf(gm, c.o, s) || '' : '', p: s ? clamp(s.p || 0, 0, 1) : 0, done: !!(s && s.done), fail: !!(s && s.fail) }; }).sort((a, b) => b.key - a.key); return R; } },
   bot(b, sx, send, dt, now, live) { const t = sx.t(), L_ = sx.limit; if (t < 0) return; if (!b.sm || b.sm.seed !== sx.seed) { const r = Math.random; b.sm = { seed: sx.seed, b: gm.makeBot ? gm.makeBot(b.u, r, sx.o, L_) : { T: (gm.botTime ? gm.botTime(sx.o) : 60) * (0.75 + r() * 0.85) }, l: -1 }; } if (b.sm.end) return; const q = b.sm.b; let s = gm.bot ? gm.bot(q, Math.min(t, L_), L_, sx.o) : t >= q.T ? { p: 1, done: true, at: q.T } : { p: Math.min(0.97, t / q.T) }; const end = s.done || s.fail || s.ended || t >= L_; if (end) { s = Object.assign({}, s, { ended: 1 }); b.sm.end = 1; } if (end || Math.abs((s.p || 0) - b.sm.l) > 0.02) { b.sm.l = s.p || 0; live(s); } } }; };
-export function install(SH) { SH[PARTY] = { pubMs: 80, tickMs: 90, host, mount, watch, bot }; MINIS.forEach((m) => { if (m.k === 'solo') SH[m.id] = soloHost(m.id); if (m.id === 'tower-stack') SH[m.id].watch = towerWatch; if (SH[m.id] && !SH[m.id].watch) { SH[m.id].watch = () => wall(m.id); SH[m.id].wall = 1; } }); }
+export function install(SH) { SH[PARTY] = { pubMs: 80, tickMs: 90, host, mount, watch, bot }; MINIS.forEach((m) => { if (m.k === 'solo') SH[m.id] = soloHost(m.id); if (m.id === 'tower-stack') SH[m.id].watch = towerWatch; if (m.k === 'solo' && !SH[m.id].watch) { SH[m.id].watch = () => wall(m.id); SH[m.id].wall = 1; } }); }
 export { miniById };

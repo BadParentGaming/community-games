@@ -76,8 +76,16 @@ export function createEngine(ui) {
 const NAMES = ['Bot Bustin', 'Bot Otipel', 'Bot Jaime', 'Bot Matt', 'Bot Valkyrie', 'Bot Viking', 'Bot Twisty', 'Bot Gremlin', 'Bot BST', 'Bot Arigato', 'Bot Rillos', 'Bot Puppet', 'Bot Shad', 'Bot Duke'];
 export function createBots(E, CH) {
   const B = {}, isBot = (u) => u.startsWith('bot_'); let last = performance.now();
-  S.every(100, () => { const n = performance.now(), dt = Math.min(0.5, (n - last) / 1000); last = n; const c = E.eng && E.eng.challenge, sx = E.sx; if (!c || E.eng.phase !== 'challenge' || !sx || !sx.cs || sx.t() < 0) return;
-    sx.us.filter(isBot).forEach((u) => { const b = B[u] = B[u] || { u }; if (!b.sh || b.sh.seed !== c.seed) b.sh = { seed: c.seed, next: 0, x: 40 + Math.random() * 280 }; SH[c.id].bot && SH[c.id].bot(b, sx, (m) => E.input(u, Object.assign({ seed: c.seed }, m, { k: 'cg' })), dt, S.now, (x) => S.set('live/' + u, Object.assign({ seed: c.seed }, x))); }); });
+  /* games on your own screen: the bot plays the real game, and sends the same tape a phone does so the stream can show it */
+  function auto(b, c, sx) {
+    const u = b.u, sh = SH[c.id];
+    if (!b.ap || b.ap.seed !== c.seed) { const a = b.ap = { seed: c.seed, id: Math.random().toString(36).slice(2, 8), n: 0, at: 0 }, put = (s) => S.set('live/' + u, Object.assign({}, s, { seed: c.seed })), av = (w) => { const q = CH[(E.players[w] || {}).ch]; return q ? { k: q.k, img: q.img, w: q.w, h: q.h, glide: q.glide, bounce: q.bounce } : null; };
+      a.g = G.autoplay(Object.assign({ gameId: c.id, opts: c.opts, seed: c.seed, avatar: av(u) }, sh.solo ? { onReport: put, onEnd: (s) => put(Object.assign({}, s, { ended: 1 })) } : { mount: sh.mount, extra: { me: u, cs: () => Object.assign({ adv: {} }, sx.cs), lv: () => E.live, name: (w) => E.name(w), av, now: S.now, priv: () => ({}), pub: () => { }, send: (m) => E.input(u, Object.assign({ seed: c.seed }, m, { k: 'cg' })) } })); }
+    const a = b.ap; if (a.g.over) return; a.g.step(sx.t() * 1000); const n = performance.now(); if (n - a.at < 380) return; const t = a.g.take(); if (!t) return; a.at = n; const k = 'c' + String(a.n).padStart(4, '0');
+    if (!a.n++) S.set('pos/' + u + '/tp', { seed: c.seed, id: a.id, c: { [k]: t } }); else S.set('pos/' + u + '/tp/c/' + k, t);
+  }
+  S.every(100, () => { const n = performance.now(), dt = Math.min(0.5, (n - last) / 1000); last = n; const c = E.eng && E.eng.challenge, sx = E.sx; if (!c || E.eng.phase !== 'challenge' || !sx || !sx.cs || sx.t() < ((SH[c.id].solo || SH[c.id].own) ? -3 : 0)) return;
+    sx.us.filter(isBot).forEach((u) => { const b = B[u] = B[u] || { u }; if (SH[c.id].solo || SH[c.id].own) return auto(b, c, sx); if (!b.sh || b.sh.seed !== c.seed) b.sh = { seed: c.seed, next: 0, x: 40 + Math.random() * 280 }; SH[c.id].bot && SH[c.id].bot(b, sx, (m) => E.input(u, Object.assign({ seed: c.seed }, m, { k: 'cg' })), dt, S.now, (x) => S.set('live/' + u, Object.assign({ seed: c.seed }, x))); }); });
   return {
     async add(n) { const P = Object.values(E.players), tk = new Set(P.map((p) => p.ch)), nm = new Set(P.map((p) => p.name)), free = Object.keys(CH).filter((k) => !tk.has(k)), names = NAMES.filter((x) => !nm.has(x)); let k = 0;
       for (; k < n && free.length && names.length; k++) await S.set('players/bot_' + Math.random().toString(36).slice(2, 9), { name: names.shift(), ch: free.splice(Math.floor(Math.random() * free.length), 1)[0], status: 'alive', joinedAt: S.TS(), bot: 1 }); return k; },

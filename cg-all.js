@@ -8,7 +8,7 @@ const colOf = (us, u) => COL[Math.max(0, us.indexOf(u)) % COL.length];
 const byScore = (us, pts) => us.slice().sort((a, b) => (pts[b] || 0) - (pts[a] || 0));
 const tieKey = (c, cs) => (u) => (cs.pts[u] || 0) + (c.at && c.at[u] ? 0.5 / (1 + (c.at[u] - c.startAt) / 1000) : 0);
 const shortName = (n) => (n.length > 11 ? n.slice(0, 10) + '…' : n);
-function strip(g, api, pts) {
+function strip(g, api, pts) { if (api.tv) return;
   const us = api.cs().us || [], order = byScore(us, pts), me = api.me;
   let show = order.slice(0, 3); if (!show.includes(me) && us.includes(me)) show = show.slice(0, 2).concat(me);
   panel(g, 8, 8, W - 16, 34, 10);
@@ -34,3 +34,7 @@ import { install as i15 } from './cg-party.js'; i15(SH);
 import { install as i16 } from './cg-hoops.js'; i16(SH);
 import { install as i17 } from './cg-four.js'; i17(SH);
 import { install as i18 } from './cg-pixel-laser.js'; i18(SH);
+import { wall, board } from './cg-wall.js';
+/* own: everybody has a board of their own, so the stream shows a wall of them. The others share one board, so the stream shows that */
+['conveyor-chaos', 'tower-trouble', 'defend-junk'].forEach((id) => { const h = SH[id]; if (!h) return; h.own = 1; h.wall = 1; h.watch = () => wall(id, h.mount); });
+['plinko', 'cookies', 'snack-attack', 'dont-blink', 'bombs-away', 'fishy-business'].forEach((id) => { const h = SH[id]; if (!h) return; h.board = 1; h.watch = () => board(id, h.mount); });

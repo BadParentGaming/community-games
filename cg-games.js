@@ -342,8 +342,34 @@ var LETTER = {
       }
       return { worst, fail };
     };
+    api.play = (t, dt, z) => {
+      const n = st.stack.length;
+      z.w = (z.w == null ? 5 + (1 - z.q) * 26 * z.r() : z.w) - dt;
+      if (st.fall || st.rest > 0 || z.w > 0) return;
+      if (!st.slider) {
+        if (correct() < n || n >= len) {
+          z.btn($("lsKnock"), "click");
+          z.w = 1;
+          return;
+        }
+        const want = z.r() < 0.06 * (1.2 - z.q) ? "" : need[n], P = rack.filter((k2) => !k2.used), k = P.find((k2) => k2.ch === want) || P[Math.floor(z.r() * P.length)];
+        if (k) {
+          z.btn(rackBtns[rack.indexOf(k)], "click");
+          z.w = 0.7 + z.r() * 1.1;
+          z.off = (z.r() - 0.5) * (1.2 - z.q) * 44;
+        }
+      } else {
+        const bx = n ? ex(n - 1) : 180, tx = clamp(180 - (bx - 180) * 0.3, bx - 15, bx + 15) + z.off;
+        if (Math.abs(sliderX() - tx) < 6) {
+          z.key(" ");
+          z.keyUp(" ");
+          z.w = 0.3;
+        }
+      }
+    };
     syncRack();
     const drawBlock = (g, ch, x, y, adv, tint) => {
+      if (api.veil) ch = "?";
       block(g, x - BW / 2, y, BW, BH, ch, adv ? "gold" : "wood");
       if (adv) {
         g.fillStyle = "#3b2410";
@@ -466,7 +492,7 @@ var LETTER = {
           g.font = `${Math.round(cw * 0.85)}px "Lilita One",sans-serif`;
           g.textAlign = "center";
           g.textBaseline = "middle";
-          g.fillText(placed ? placed.ch : "_", x0 + cw * i + cw / 2, 33);
+          g.fillText(placed ? api.veil ? "?" : placed.ch : "_", x0 + cw * i + cw / 2, 33);
         }
         g.fillStyle = "rgba(246,234,208,.85)";
         g.font = '700 12px "Fredoka",sans-serif';
@@ -553,6 +579,19 @@ var FIRE = {
     api.key((k) => {
       if (k === " " || k === "Enter") stoke();
     });
+    api.play = (t, dt, z) => {
+      const ps = pass(t);
+      if (z.ps !== ps) {
+        z.ps = ps;
+        z.go = z.r() < 0.34 + 0.42 * z.q;
+        z.at = 0.5 + (z.r() - 0.5) * (1.1 - z.q) * win * 1.3;
+        z.did = 0;
+      }
+      if (!z.did && z.go && Math.abs(marker(t) - z.at) < 0.055) {
+        z.did = 1;
+        z.tapKey(" ");
+      }
+    };
     return {
       frame(t, dt) {
         const g = api.g;
@@ -604,7 +643,7 @@ var FIRE = {
         const by = snapped ? ROPE - 60 - drop * 0 : ROPE - 60;
         if (snapped) {
           block(g, 102, ROPE - 74 - drop * 40, 156, 54, "", "gold", 9);
-          txt(g, "IMMUNE", 180, ROPE - 46 - drop * 40, 31, "#fff6d8");
+          txt(g, "YOU DID IT!", 180, ROPE - 46 - drop * 40, 25, "#fff6d8");
         }
         const fh = 20 + Math.min(1.12, st.f) * (GROUND - ROPE - 10);
         if (st.f > 0.02) {
@@ -697,7 +736,7 @@ var FIRE = {
 var SIM = {
   id: "simmotion",
   name: "Simmotion",
-  rules: "Balls roll down the sculpture and drop out at the bottom left and bottom right. Tap a ball before it hits the sand to catch it, then tap the funnel at the top (or Drop in) to send it back down. You have two hands. A new ball joins every few seconds. Let one hit the sand and you are out. Last one standing wins.",
+  rules: "Balls roll down the sculpture and drop out at the bottom left and bottom right. Tap a ball before it hits the sand to catch it, then tap the funnel at the top (or Drop in) to send it back down. With keys or a controller, press left or right to catch on that side, and space or A to send it back. You have two hands. A new ball joins every few seconds. Let one hit the sand and you are out. Last one standing wins.",
   settings: [
     { id: "time", label: "Time limit (seconds)", type: "number", def: 180, min: 30, max: 900 },
     { id: "every", label: "New ball every (seconds)", type: "number", def: 14, min: 5, max: 60 },
@@ -782,9 +821,52 @@ var SIM = {
         hands();
       }
     });
+    const grab = (sd) => {
+      if (!api.live()) return;
+      const b = st.balls.filter((b2) => b2.state !== "track" && (b2.path ? 1 : -1) === sd).sort((a, b2) => b2.y - a.y)[0];
+      if (!b) return;
+      if (st.hands.length >= 2) {
+        st.flash = "Hands full";
+        st.flashT = 0.7;
+        SFX.bad();
+        return;
+      }
+      st.balls.splice(st.balls.indexOf(b), 1);
+      st.hands.push(b.col);
+      SFX.good();
+      hands();
+    };
+    const dnK = {};
     api.key((k) => {
       if (k === " " || k === "Enter") dropIn();
+      else if ((k === "ArrowLeft" || k === "ArrowRight") && !dnK[k]) {
+        dnK[k] = 1;
+        grab(k === "ArrowLeft" ? -1 : 1);
+      }
     });
+    api.keyUp((k) => {
+      dnK[k] = 0;
+    });
+    api.play = (t, dt, z) => {
+      z.w = (z.w || 0) - dt;
+      if (z.w > 0) return;
+      const due = st.balls.filter((b2) => b2.state !== "track").sort((a, b2) => b2.y - a.y), b = due[0];
+      if (b && st.hands.length < 2) {
+        if (z.b !== b) {
+          z.b = b;
+          z.miss = z.r() < (0.03 + 0.022 * (st.balls.length + st.hands.length)) * (1.2 - z.q);
+          z.w = 0.08 + z.r() * 0.2 * (1.3 - z.q);
+          return;
+        }
+        if (!z.miss) {
+          z.tap(b.x, b.y);
+          z.w = 0.12;
+        }
+      } else if (st.hands.length) {
+        z.tapKey(" ");
+        z.w = 0.22 + z.r() * 0.3;
+      }
+    };
     return {
       frame(t, dt) {
         const g = api.g, live = t >= 0 && !api.over();
@@ -1266,6 +1348,64 @@ var DIG = {
     };
     api.on("pointerup", up);
     api.on("pointercancel", up);
+    api.play = (t, dt, z) => {
+      z.w = (z.w || 0) - dt;
+      if (z.w > 0) return;
+      const V = (270 + 200 * z.q) * dt, go = (x, y, v) => {
+        const dx = x - z.p[0], dy = y - z.p[1], d = Math.hypot(dx, dy), k = Math.min(1, v / (d || 1));
+        z.p = [z.p[0] + dx * k, z.p[1] + dy * k];
+        z.move(...z.p);
+        return d <= v;
+      };
+      if (st.phase === "dig") {
+        if (!z.path || !z.path.length) {
+          const Q = [], L = pieces.filter((p2) => !p2.found), row = (y, a, b, k) => k % 2 ? Q.push([b, y], [a, y]) : Q.push([a, y], [b, y]);
+          if (!z.s1) {
+            z.s1 = 1;
+            for (let y = 84, k = 0; y < 470; y += 34, k++) row(y, 15, 345, k);
+          } else {
+            const p2 = L[Math.floor(z.r() * L.length)];
+            if (p2) for (let y = p2.by + 8, k = 0; y < p2.by + D; y += 18, k++) row(y, p2.bx, p2.bx + D, k);
+          }
+          z.path = Q;
+          if (!Q.length) return;
+          if (z.on) z.up(...z.p);
+          z.p = Q[0].slice();
+          z.down(...z.p);
+          z.on = 1;
+        }
+        if (go(...z.path[0], V)) z.path.shift();
+        return;
+      }
+      if (z.on && !z.dr) {
+        z.up(...z.p);
+        z.on = 0;
+        z.w = 0.8;
+        return;
+      }
+      if (z.dr) {
+        if (go(z.dr[0], z.dr[1], V * 0.8)) {
+          z.up(...z.p);
+          z.dr = null;
+          z.on = 0;
+          z.w = 0.4 + z.r() * 0.9;
+        }
+        return;
+      }
+      const f = pieces.find((p2) => p2.found && !p2.locked);
+      if (!f) return;
+      const p = pieceAt(f.x + PS * 0.36, f.y + PS * 0.36) || f, cx = p.x + PS * 0.36, cy = p.y + PS * 0.36;
+      z.p = [cx, cy];
+      if (p.rot) {
+        z.tap(cx, cy);
+        z.w = 0.25 + z.r() * 0.35;
+        return;
+      }
+      const er = z.r() < 0.22 * (1.1 - z.q) ? PS * 0.7 : 0;
+      z.down(cx, cy);
+      z.on = 1;
+      z.dr = [BX + p.i % N * PS + PS * 0.5 + er, BY + Math.floor(p.i / N) * PS + PS * 0.5];
+    };
     return {
       frame(t, dt) {
         const g = api.g;
@@ -1538,6 +1678,22 @@ var OUNCE = {
         SFX.win();
         later(() => api.finish(), 500);
       }
+    };
+    api.play = (t, dt, z) => {
+      if (st.phase !== "fill") return;
+      if (z.s == null) {
+        z.s = 0.8 + z.r() * 3;
+        z.goal = need * (1 + (z.r() - 0.64) * (1.15 - z.q) * 0.3);
+      }
+      if (t < z.s) return;
+      if (!z.on && !z.dn) {
+        z.on = 1;
+        z.key(" ");
+      } else if (z.on && st.vb >= z.goal) {
+        z.on = 0;
+        z.dn = t + 0.5 + z.r();
+        z.keyUp(" ");
+      } else if (z.dn && t > z.dn) z.tapKey("Enter");
     };
     return {
       frame(t, dt) {
@@ -1926,6 +2082,13 @@ var POLE = {
     });
     const lim = (t) => o.adv && t < 30 ? 0.82 : 0.6;
     api.report({ p: 0 });
+    api.play = (t, dt, z) => {
+      z.w = (z.w || 0) - dt;
+      if (z.w > 0) return;
+      z.w = 0.05 + (1.1 - z.q) * (0.2 + t * 5e-3) * z.r();
+      const s = st.th + st.w * 0.5 + (z.r() - 0.5) * (1.15 - z.q) * (0.3 + t * 0.022);
+      z.hold(s > 0.03 ? "ArrowLeft" : s < -0.03 ? "ArrowRight" : "");
+    };
     return {
       frame(t, dt) {
         const g = api.g;
@@ -2507,6 +2670,29 @@ var MAZE = {
     });
     const report = (done) => api.report({ p: done ? 1 : Math.min(0.98, st.best / (path.length - 1)), done });
     report(false);
+    api.play = (t, dt, z) => {
+      if (z.i == null || st.fall > 0) {
+        z.i = o.adv ? midI : 0;
+        if (st.fall > 0) return;
+      }
+      if (!z.on) {
+        z.on = 1;
+        z.down(180, 300);
+      }
+      const wp = (i) => {
+        const [c, y] = path[Math.min(i, path.length - 1)], [px, py] = ctr(c, y), h = holes.find((h2) => Math.hypot(h2[0] - px, h2[1] - py) < cell * 0.3);
+        return h ? [px - (h[0] - px) * 0.95, py - (h[1] - py) * 0.95] : [px, py];
+      };
+      let [gx, gy] = wp(z.i);
+      if (Math.hypot(st.x - gx, st.y - gy) < cell * 0.15 && z.i < path.length - 1) {
+        z.i++;
+        [gx, gy] = wp(z.i);
+      }
+      z.nx = (z.nx || 0) * 0.94 + (z.r() - 0.5) * (1.05 - z.q) * 0.2;
+      z.ny = (z.ny || 0) * 0.94 + (z.r() - 0.5) * (1.05 - z.q) * 0.2;
+      const mv = cell * (0.9 + z.q * 1.3), vx = clamp((gx - st.x) * 3.4, -mv, mv), vy = clamp((gy - st.y) * 3.4, -mv, mv), u = clamp((vx - st.vx) * 5 / (cell * 9) + z.nx, -1, 1), v = clamp((vy - st.vy) * 5 / (cell * 9) + z.ny, -1, 1);
+      z.move(180 - u * 45, 300 - v * 45);
+    };
     return {
       frame(t, dt) {
         const g = api.g;
@@ -3291,6 +3477,18 @@ var DRUMS = {
     api.key((k) => {
       if (k in KEYS) hit(KEYS[k]);
     });
+    api.play = (t, dt, z) => {
+      const M = z.m || (z.m = /* @__PURE__ */ new Map());
+      for (const n of notes) {
+        if (n.t > t + 0.3) break;
+        if (n.hit || n.t < t - 0.2) continue;
+        if (!M.has(n)) M.set(n, z.r() < 0.34 + 0.5 * z.q ? n.t + (z.r() - 0.5) * (1.15 - z.q) * 0.2 : 1e9);
+        if (t >= M.get(n)) {
+          M.set(n, 1e9);
+          z.tapKey("dfjk"[n.lane]);
+        }
+      }
+    };
     return {
       frame(t, dt) {
         const g = api.g;
@@ -3551,6 +3749,17 @@ var BRANCH = {
       g.rotate(rot);
       g.drawImage(fol, -10, -35);
       g.restore();
+    };
+    api.play = (t, dt, z) => {
+      if (st.stun > 0) {
+        z.w = 0.15 + z.r() * 0.2;
+        return;
+      }
+      z.w = (z.w || 0.3) - dt;
+      if (z.w > 0) return;
+      const d = sideOf(st.lv + 1) * (z.r() < 0.035 * (1.2 - z.q) ? -1 : 1);
+      z.tapKey(d < 0 ? "ArrowLeft" : "ArrowRight");
+      z.w = 0.2 + (1 - z.q) * 0.3 + z.r() * 0.14;
     };
     return {
       frame(t, dt) {
@@ -4326,6 +4535,12 @@ var CHOP = {
     api.key((k) => {
       if (k === " " || k === "Enter") chop();
     });
+    api.play = (t, dt, z) => {
+      z.w = (z.w || 0.2) - dt;
+      if (z.w > 0) return;
+      z.tapKey(" ");
+      z.w = 1 / (3.7 + 3.4 * z.q) * (0.7 + z.r() * 0.6);
+    };
     return {
       frame(t, dt) {
         const g = api.g;
@@ -4546,6 +4761,25 @@ var REDLIGHT = {
     });
     const report = () => api.report({ p: st.fin ? 1 : Math.min(0.99, st.d / 100), d: Math.round(st.d), k: st.k, done: st.fin });
     report();
+    api.play = (t, dt, z) => {
+      const L = lightAt(t), c = L.c;
+      if (z.c !== c) {
+        z.c = c;
+        if (c === "green") z.at = t + 0.12 + z.r() * 0.4;
+        if (c === "yellow") z.at = z.r() < 0.2 * (1.15 - z.q) ? 1e9 : t + 0.1 + z.r() * 0.45;
+      }
+      const run = c === "green" ? t >= z.at : c === "yellow" ? t < z.at : z.at === 1e9 && L.f < GRACE + 0.1;
+      if (z.k && !st.hold) {
+        z.keyUp(" ");
+        z.k = 0;
+      } else if (run && !z.k) {
+        z.key(" ");
+        z.k = 1;
+      } else if (!run && z.k) {
+        z.keyUp(" ");
+        z.k = 0;
+      }
+    };
     return {
       frame(t, dt) {
         const g = api.g, L = lightAt(t);
@@ -4804,6 +5038,36 @@ var DALGONA = {
       trail = [];
     });
     api.ctrl(`<div style="opacity:.8;font-size:14px;text-align:center">Shape: <b>${esc(shape)}</b>. Keep your finger down and go slowly.</div>`);
+    api.play = (t, dt, z) => {
+      if (cracked) return;
+      if (!z.L) {
+        z.L = [0];
+        for (let i = 1; i <= DGM; i++) {
+          const a2 = pts[i - 1], b2 = pts[i % DGM];
+          z.L.push(z.L[i - 1] + Math.hypot(b2[0] - a2[0], b2[1] - a2[1]));
+        }
+        z.d = 0;
+        z.ex = z.ey = 0;
+        z.w = 0.4 + z.r() * 1.5;
+        z.i = 0;
+        z.sg = 1.3 + (1 - z.q) * 2.4;
+        z.v = 34 + 24 * z.q;
+      }
+      z.w -= dt;
+      if (z.w > 0) return;
+      const nz = () => (z.r() + z.r() + z.r() - 1.5) * 2 * z.sg * Math.sqrt(5 * dt);
+      z.ex += -z.ex * 2.5 * dt + nz();
+      z.ey += -z.ey * 2.5 * dt + nz();
+      const all = z.L[DGM], d = z.d % all;
+      if (d < z.L[z.i]) z.i = 0;
+      while (z.i < DGM - 1 && z.L[z.i + 1] < d) z.i++;
+      const a = pts[z.i], b = pts[(z.i + 1) % DGM], u = (d - z.L[z.i]) / Math.max(0.01, z.L[z.i + 1] - z.L[z.i]), x = OX + (a[0] + (b[0] - a[0]) * u + z.ex) * S, y = OY + (a[1] + (b[1] - a[1]) * u + z.ey) * S;
+      if (!z.on) {
+        z.on = 1;
+        z.down(x, y);
+      } else z.move(x, y);
+      z.d += z.v * dt;
+    };
     return {
       frame(t, dt) {
         const g = api.g;
@@ -4999,6 +5263,26 @@ var MEMORY = {
       const n = "123456789".indexOf(k);
       if (n >= 0) tap(n);
     });
+    api.play = (t, dt, z) => {
+      if (st.phase !== "input") {
+        z.w = 0.3 + z.r() * 0.3;
+        return;
+      }
+      z.w -= dt;
+      if (z.w > 0) return;
+      let i = seq[st.pos];
+      if (z.r() < (0.012 + st.lv * 0.013) * (1.35 - z.q)) i = (i + 1 + Math.floor(z.r() * 8)) % 9;
+      z.tapKey("123456789"[i]);
+      z.w = 0.22 + z.r() * 0.3;
+    };
+    const VL = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+    if (api.veil) {
+      const q = mkRng(api.veil);
+      for (let i = 8; i > 0; i--) {
+        const j = Math.floor(q() * (i + 1));
+        [VL[i], VL[j]] = [VL[j], VL[i]];
+      }
+    }
     return {
       frame(t, dt) {
         const g = api.g;
@@ -5032,8 +5316,8 @@ var MEMORY = {
         });
         for (const pass of [0, 1]) for (let i = 0; i < 9; i++) {
           const [x, y, w, h] = cell(i);
-          if (!pass) st.lit[i] = Math.max(0, st.lit[i] - dt);
-          const on = st.lit[i] > 0;
+          if (!pass) st.lit[VL[i]] = Math.max(0, st.lit[VL[i]] - dt);
+          const on = st.lit[VL[i]] > 0;
           if (on !== !!pass) continue;
           if (!spr(g, "mt" + i + (on ? "on" : ""), x + 46, y + 50 + (on ? 2 : 0), on ? 0.98 : 1)) {
             g.fillStyle = on ? MT_COL[i] : "#4a4c46";
@@ -5124,7 +5408,7 @@ var GLASS = {
         SFX.bad();
         st.fall = 1;
         st.wait = 3;
-        for (let k = 0; k < 14; k++) st.shards.push({ x: sd ? 250 : 110, y: 0, vx: (rnd() - 0.5) * 160, vy: -rnd() * 120, l: 1.2, row: st.pos });
+        for (let k = 0; k < 14; k++) st.shards.push({ x: sx(st.pos, sd) ? 250 : 110, y: 0, vx: (rnd() - 0.5) * 160, vy: -rnd() * 120, l: 1.2, row: st.pos });
         st.fallRow = st.pos;
         st.fallSide = sd;
         st.pos = 0;
@@ -5150,6 +5434,20 @@ var GLASS = {
       const [x] = local(e);
       step(x < W / 2 ? 0 : 1);
     });
+    api.play = (t, dt, z) => {
+      if (st.wait > 0 || st.fin) {
+        z.w = 0.4;
+        return;
+      }
+      z.w = (z.w || 0.8) - dt;
+      if (z.w > 0) return;
+      const M = z.m || (z.m = {}), k = know[st.pos] || (z.r() < 0.55 + 0.4 * z.q ? M[st.pos] : ""), sd = k ? k === "L" ? 0 : 1 : z.r() < 0.5 ? 0 : 1, p = st.pos;
+      z.tapKey(sd ? "ArrowRight" : "ArrowLeft");
+      M[p] = know[p] || M[p];
+      const nk = know[st.pos] || M[st.pos];
+      z.w = nk ? 0.3 + z.r() * 0.25 : 0.7 + z.r() * 1.1;
+    };
+    const vq = api.veil ? mkRng(api.veil) : null, SW = Array.from({ length: N + 1 }, () => vq && vq() < 0.5 ? 1 : 0), sx = (i, sd) => sd < 0 ? sd : sd ^ (SW[i] || 0);
     return {
       frame(t, dt) {
         const g = api.g;
@@ -5179,7 +5477,7 @@ var GLASS = {
           g.fillStyle = "#b98a50";
           g.fillRect(LX - 10, y + PH / 2 - 2, RX + PW - LX + 20, 3.4);
           for (const sd of [0, 1]) {
-            const x = sd ? RX : LX;
+            const x = sx(i, sd) ? RX : LX;
             const kn = know[i];
             const shown = !(mem && st.wait > 0 && false);
             const safeKnown = kn === "LR"[sd], badKnown = kn && kn !== "LR"[sd];
@@ -5212,7 +5510,7 @@ var GLASS = {
         });
         st.shards = st.shards.filter((s) => s.l > 0);
         if (st.wait <= 0 || !st.fall) {
-          const y = rowY(st.pos - 1) + PH / 2 + 4, x = st.side < 0 ? 180 : (st.side ? RX : LX) + PW / 2;
+          const y = rowY(st.pos - 1) + PH / 2 + 4, x = st.side < 0 ? 180 : (sx(st.pos - 1, st.side) ? RX : LX) + PW / 2;
           castaway(g, x, y, 0.9);
         }
         hud(g, "Step " + st.pos + "/" + N + " · best " + st.best, (mem ? "From memory · " : "") + (st.f ? "fell " + st.f + "×" : ""));
@@ -5362,6 +5660,21 @@ var WHACK = {
         g.drawImage(a.img, 0, 0, a.w, a.h * 0.62, x - a.w * q / 2, y - s * 0.5, a.w * q, a.h * 0.62 * q);
       }
     };
+    api.play = (t, dt, z) => {
+      z.w = (z.w || 0) - dt;
+      if (z.w > 0) return;
+      const c0 = Math.floor(z.r() * 9);
+      for (let q = 0; q < 9; q++) {
+        const c = (c0 + q) % 9, i = active(c, t);
+        if (i < 0) continue;
+        const p = pops[i];
+        if (p.kind === "spark" || t - p.at < 0.2 + (1 - z.q) * 0.3 || p.kind === "bomb" && z.r() > 0.01) continue;
+        const [x, y] = C(c);
+        z.tap(x, y - 50);
+        z.w = 0.18 + z.r() * 0.25 + (1 - z.q) * 0.4;
+        break;
+      }
+    };
     return {
       frame(t, dt) {
         const g = api.g;
@@ -5494,6 +5807,21 @@ var STEADY = {
       if (k === "ArrowLeft" || k === "ArrowRight") st.key = 0;
     });
     let lastRep = 0;
+    api.play = (t, dt, z) => {
+      const y = st.d + 8, amp = (1.25 - z.q) * T.hw(y) * (0.5 + t * 0.026), tx = T.cx(y) + Math.sin(t * 1.7 + z.ph) * Math.sin(t * 0.63 + z.ph * 2) * amp;
+      if (!z.on) {
+        z.on = 1;
+        z.px = 180;
+        z.down(180, 300);
+      }
+      const v = 190 * dt;
+      z.px += clamp(tx - st.x, -v, v) * S;
+      if (z.px < 20 || z.px > 340) {
+        z.up(z.px, 300);
+        z.px = 180;
+        z.down(180, 300);
+      } else z.move(z.px, 300);
+    };
     return {
       frame(t, dt) {
         const g = api.g;
@@ -6350,6 +6678,15 @@ var BEARS = {
       }
       g.restore();
     };
+    api.play = (t, dt, z) => {
+      z.w = (z.w || 0) - dt;
+      if (z.w > 0) return;
+      const f = front();
+      if (!f || f.q.p < 0.22) return;
+      const e = (1.2 - z.q) * f.q.h * 0.95 + 4;
+      z.tap(f.q.x + (z.r() - 0.5) * e, f.q.y - f.q.h * 0.5 + (z.r() - 0.5) * e);
+      z.w = 0.26 + z.r() * 0.25 + (1 - z.q) * 0.34;
+    };
     return {
       frame(t, dt) {
         const g = api.g;
@@ -6466,8 +6803,8 @@ var SNAKEG = sharedMeta("snake-grass", "Carrot Patch Showdown", "Everyone is a c
 var CONVC = sharedMeta("conveyor-chaos", "Conveyor Chaos", "You are running on a conveyor belt that keeps changing direction. Use the arrows to run (it carries you along, so run against it). JUMP over the crates and hold DUCK to get under the drones. Grab coins for 1 point and golden coins for 3. Hitting a crate or a drone costs you 2. Fall off either end and you lose 3 and respawn. Most points when time runs out wins.", [{ id: "time", label: "Time limit (seconds)", type: "number", def: 75, min: 30, max: 240 }]);
 var TOWERT = sharedMeta("tower-trouble", "Tower of Trouble", "Stack a pile of odd things as high as you can: baby carrots, unicorn horns, microphones, bongs, anvils and all kinds of strange shapes. Slide each one into place, TURN it until it looks right, then LOWER it. It comes down slowly on a rope and lets go when it touches, so nothing bounces off. They really balance, roll and fall, and anything that falls off the stand is gone. The tallest tower standing when time runs out wins.", [{ id: "time", label: "Time limit (seconds)", type: "number", def: 90, min: 30, max: 240 }]);
 var JUNKD = sharedMeta("defend-junk", "Defend Your Junk", "Pick the junk you want to guard: 5 ounces, baby carrots, Sparkles’ horn, Ferb’s Corolla Cross and more. Between waves you have a few seconds to build around it. Tap a square to put up a wall, and tap the same wall again to stack it higher (1 scrap each time). Taller walls take longer to chew through, and a wall 3 high or more blocks the birds too. Spike boards hurt whatever walks over them. Then rats, raccoons and birds attack: tap them to bonk them, and every one you stop earns scrap. The last wave ends with the Trash Goblin. The waves keep getting bigger, and your hammer can only swing so fast, so you will need walls and spikes too. Most junk left wins, and if yours is gone, whoever held out longer places higher.", [{ id: "waves", label: "Number of waves", type: "number", def: 4, min: 2, max: 8 }], (o) => clamp(Number(o.waves) || 4, 2, 8) * 25 + 8 + 14);
-var ESCAPE = sharedMeta("great-escape", "Great Escape", "Race through a jungle obstacle course. Everyone runs it at the same time, and it is a new course every game. Hold the arrows to run and tap JUMP, holding it longer to jump higher. Ride the moving logs, bounce on the mushrooms and dodge spikes, swinging logs, rolling barrels and fire. Fall in the water and you go back to the last flag. First to the finish wins.", [{ id: "len", label: "Course length (number of sections)", type: "number", def: 10, min: 4, max: 30 }, { id: "after", label: "Seconds left once the first player finishes", type: "number", def: 45, min: 5, max: 300 }, { id: "time", label: "Time limit (seconds)", type: "number", def: 180, min: 60, max: 600 }]);
-var JUMPC = sharedMeta("jump-conclusions", "Jumping to Conclusions", "Jump across the platforms to the other side of the lava. Some platforms move, some crumble, some blink in and out, and some are traps that drop the moment you land on them. Traps give themselves away with a little shiver and some falling dust, so look before you leap. Fall and you go back to the last flag. Fastest to the end wins.", [{ id: "len", label: "Course length (number of sections)", type: "number", def: 9, min: 4, max: 30 }, { id: "after", label: "Seconds left once the first player finishes", type: "number", def: 45, min: 5, max: 300 }, { id: "time", label: "Time limit (seconds)", type: "number", def: 180, min: 60, max: 600 }]);
+var ESCAPE = sharedMeta("great-escape", "Great Escape", "Race through a jungle obstacle course. Everyone runs it at the same time, and it is a new course every game. Hold the arrows to run and tap JUMP, holding it longer to jump higher. Ride the moving logs, bounce on the mushrooms and dodge spikes, swinging logs, rolling barrels and fire. Fall in the water and you go back to the last flag. First to the finish wins.", [{ id: "diff", label: "Difficulty (hard is made for controllers)", type: "select", def: "medium", opts: ["easy", "medium", "hard"] }, { id: "len", label: "Course length (number of sections)", type: "number", def: 10, min: 4, max: 30 }, { id: "after", label: "Seconds left once the first player finishes", type: "number", def: 45, min: 5, max: 300 }, { id: "time", label: "Time limit (seconds)", type: "number", def: 180, min: 60, max: 600 }]);
+var JUMPC = sharedMeta("jump-conclusions", "Jumping to Conclusions", "Jump across the platforms to the other side of the lava. Some platforms move, some crumble, some blink in and out, and some are traps that drop the moment you land on them. Traps give themselves away with a little shiver and some falling dust, so look before you leap. Fall and you go back to the last flag. Fastest to the end wins.", [{ id: "diff", label: "Difficulty (hard is made for controllers)", type: "select", def: "medium", opts: ["easy", "medium", "hard"] }, { id: "len", label: "Course length (number of sections)", type: "number", def: 9, min: 4, max: 30 }, { id: "after", label: "Seconds left once the first player finishes", type: "number", def: 45, min: 5, max: 300 }, { id: "time", label: "Time limit (seconds)", type: "number", def: 180, min: 60, max: 600 }]);
 var FALLA = sharedMeta("falling-apart", "Falling Apart", "The floor is collapsing under everyone. Move with the thumb stick (or the arrow keys) and tap JUMP to clear the gaps. Every tile can only take so many footsteps. Each time somebody walks on one it cracks a little more, and when it has had enough it turns red, shakes and drops. The floor gets weaker as time goes on, near the end the most walked-on tiles start to go by themselves, and if you stand still for too long the tile under you goes too. Fall through and you are out. The last player standing wins.", [{ id: "time", label: "How long the floor lasts (seconds)", type: "number", def: 75, min: 40, max: 240 }]);
 var CLAIMF = sharedMeta("claim-fame", "Claim to Fame", "Run across the floor to claim squares in your color. Cross someone else’s squares and they become yours. Grab the roller to paint wider, the boots to run faster, and the bomb to claim everything around it. Whoever owns the most squares when time runs out wins.", [{ id: "time", label: "Time limit (seconds)", type: "number", def: 75, min: 30, max: 300 }]);
 var SPEEDW = sharedMeta("screwball-speedway", "Kumquat Speedway", "Everyone races karts on the same track, and it is a new track every game. Your kart drives itself: you steer with the arrows. Hold DRIFT while turning to slide around sharp corners, then let go for a boost. Hit the blue pads to go faster, steer around oil slicks and cones, and stay on the road because the dirt slows you down. First across the finish line after the last lap wins.", [{ id: "laps", label: "Laps", type: "number", def: 4, min: 1, max: 10 }, { id: "after", label: "Seconds left once the first player finishes", type: "number", def: 30, min: 5, max: 300 }, { id: "time", label: "Time limit (seconds)", type: "number", def: 180, min: 60, max: 600 }]);
@@ -6623,6 +6960,16 @@ var TOWERS = {
     api.key((k) => {
       if (k === " " || k === "Enter" || k === "ArrowDown") drop();
     });
+    api.play = (t, dt, z) => {
+      if (st.dead) return;
+      const n = st.B.length, c = st.cur, top = st.B[n - 1][0];
+      if (z.n !== n) {
+        z.n = n;
+        z.e = (z.r() + z.r() - 1) * (1.15 - z.q) * 17 * (1 + n * 0.02);
+        z.at = t + 0.35 + z.r() * 0.4;
+      }
+      if (t >= z.at && (c.x - top - z.e) * c.d >= 0 && Math.abs(c.x - top - z.e) < 9) z.tapKey(" ");
+    };
     const S = W / TS.W * 0.93, X0 = (W - TS.W * S) / 2, BH = TS.H * S, GY = H - 54, yOf = (i) => GY - (i + 1) * BH + st.cam;
     return { frame(t, dt) {
       const g = api.g;
@@ -6889,6 +7236,22 @@ var CLOCKO = {
         up();
       }
     });
+    api.play = (t, dt, z) => {
+      if (st.i >= n) return;
+      const R = RD[st.i];
+      if (st.ph === "ready") {
+        if (z.i !== st.i) {
+          z.i = st.i;
+          z.at = t + 0.6 + z.r() * 1.4;
+        }
+        if (t >= z.at) {
+          z.key(" ");
+          if (R.m !== "hold") z.keyUp(" ");
+          z.at = t + R.T + (R.m === "hold" ? (z.r() - 0.8) * (1.2 - z.q) * 2 : (z.r() - 0.5) * (1.2 - z.q) * 2.6);
+        }
+      } else if (st.ph === "hold" && t >= z.at) z.keyUp(" ");
+      else if (st.ph === "count" && t >= z.at) z.tapKey(" ");
+    };
     const face = (g, x, y, R, a, c) => {
       g.fillStyle = "rgba(0,0,0,.35)";
       g.beginPath();
@@ -7059,6 +7422,10 @@ var drawAvFor = (av, g, x, y, h, o) => {
     CUR.av = s;
   }
 };
+var MOUSE = new Set("letter-stack dig-puzzle dalgona whack-a-parent airport-bears cookies fishy-business defend-junk guess-who cornered bpg-clue bpg-risk home-run-derby memory-tiles face-off bad-parent-party tiki-drums five-ounces steady-hand bowling".split(" "));
+var PADS = new Set("snack-attack island-push bombs-away snake-grass conveyor-chaos great-escape jump-conclusions falling-apart claim-fame screwball-speedway push-it jump-hoops busy-streets pick-side parent-ball pixel-painter laser-dodge corrupt-sparkles track-meet".split(" "));
+var bestWith = (id) => MOUSE.has(id) ? "🖱️ On a computer: easier with a mouse and keyboard than a controller" : PADS.has(id) ? "🎮 On a computer: a controller works great, and so does a keyboard" : "👍 On a computer: a keyboard, mouse or controller all work fine";
+var running = () => VC;
 function runChallenge({ canvas, ctrlEl, msgEl, statEl, clockEl, gameId, opts, seed, t0, adv, head = 0, fog = false, onReport, onEnd, mount, extra, avatar, tape, rp }) {
   const gm = gameById(gameId);
   if (!rp) window.__padGame = gameId;
@@ -7068,7 +7435,7 @@ function runChallenge({ canvas, ctrlEl, msgEl, statEl, clockEl, gameId, opts, se
   cv = canvas;
   const limit = limitOf(gm, o) + head;
   t0 -= head * 1e3;
-  const vc = tape || rp ? { T: -2e4, r: mkRng((seed || 1) ^ 6017513), q: [], root: rp ? ctrlEl : null, cv: canvas, show: false, nil: rp ? nilCtx(canvas) : null } : null;
+  const rec = tape || rp === "rec", vc = tape || rp ? { T: -2e4, r: mkRng((seed || 1) ^ 6017513), q: [], root: rp ? ctrlEl : null, cv: canvas, show: false, nil: rp ? nilCtx(canvas) : null } : null;
   if (vc) VC = vc;
   let buf = "", bufT = 0, lastR = -2e4, tapeEnd = 0;
   const stamp = () => {
@@ -7157,14 +7524,14 @@ function runChallenge({ canvas, ctrlEl, msgEl, statEl, clockEl, gameId, opts, se
     if (tape) {
       if (!handlers[ev]) return;
       stamp();
-      const [a, b] = local(e), q = [Math.round(a * 10), Math.round(b * 10), (e.pointerId || 0) % 1e3];
+      const [a, b] = local(e), q = [Math.round(a * 10), Math.round(b * 10), (e.pointerId || 0) % 1e3, e.buttons || e.pointerType === "touch" ? 1 : 0];
       note(EVC[ev], q.join());
       return poke(ev, q);
     }
     (handlers[ev] || []).forEach((f) => f(e));
   };
   const poke = (ev, q) => {
-    const e = { type: ev, lx: q[0] / 10, ly: q[1] / 10, pointerId: q[2], timeStamp: pnow(), preventDefault() {
+    const e = { type: ev, lx: q[0] / 10, ly: q[1] / 10, pointerId: q[2], buttons: q[3] ? 1 : 0, pointerType: "mouse", timeStamp: pnow(), preventDefault() {
     }, target: canvas, currentTarget: canvas };
     (handlers[ev] || []).forEach((f) => f(e));
   };
@@ -7227,15 +7594,15 @@ function runChallenge({ canvas, ctrlEl, msgEl, statEl, clockEl, gameId, opts, se
     if (tape) {
       stamp();
       note("f");
-    }
+    } else if (rec) note("f");
     if (vc) {
       dt = lastT == null ? 0 : Math.min(0.05, (vc.T - lastT) / 1e3);
       lastT = vc.T;
       due();
     }
     const t = tNow();
+    if (rec && ended && !tapeEnd) tapeEnd = vc.T + 2500;
     if (tape) {
-      if (ended && !tapeEnd) tapeEnd = vc.T + 2500;
       if (buf && now - bufT > 380) {
         bufT = now;
         const b = buf;
@@ -7284,7 +7651,11 @@ function runChallenge({ canvas, ctrlEl, msgEl, statEl, clockEl, gameId, opts, se
     }
     if (!rp) requestAnimationFrame(loop);
   };
-  if (rp) return { you, limit, gm, vc, poke, frame: loop, key: (k) => keyFn && keyFn(k), keyUp: (k) => keyUpFn && keyUpFn(k), get ended() {
+  if (rp) return { you, limit, gm, vc, poke, note, api, take() {
+    const b = buf;
+    buf = "";
+    return b;
+  }, handles: (ev) => !!handlers[ev], frame: loop, key: (k) => keyFn && keyFn(k), keyUp: (k) => keyUpFn && keyUpFn(k), get ended() {
     return ended;
   } };
   requestAnimationFrame(loop);
@@ -7319,7 +7690,148 @@ var nilCtx = (c) => {
     return true;
   } });
 };
-function replay({ gameId, opts, seed, avatar, adv, head, w, h }) {
+function autoplay({ gameId, opts, seed, avatar, mount, extra, adv, head, skill, onReport, onEnd }) {
+  const root = document.createElement("div"), msg = document.createElement("div"), canvas = document.createElement("canvas");
+  canvas.width = 36;
+  canvas.height = 56;
+  let R = null, T = -3e3, last = null, off = 0, bad = 0;
+  const inside = (f) => {
+    const a = VC, b = CUR.opts, c = CUR.av, d = cv;
+    try {
+      if (R) {
+        VC = R.vc;
+        CUR.opts = R.o;
+        CUR.av = avatar || null;
+        cv = canvas;
+      }
+      return f();
+    } catch (e) {
+      if (bad++ < 3) console.error("autoplay", gameId, e);
+    } finally {
+      VC = a;
+      CUR.opts = b;
+      CUR.av = c;
+      cv = d;
+    }
+  };
+  inside(() => {
+    const q = runChallenge({ canvas, ctrlEl: root, msgEl: msg, gameId, opts, seed, t0: 0, adv, head, avatar, mount, extra, onReport, onEnd, rp: "rec" });
+    q.o = CUR.opts;
+    R = q;
+  });
+  const pt = (ev) => (x, y) => {
+    if (!R.handles(ev)) return;
+    const q = [Math.round(x * 10), Math.round(y * 10), 1, 1];
+    R.note(EVC[ev], q.join());
+    R.poke(ev, q);
+  }, z = {
+    q: skill == null ? 0.3 + Math.random() * 0.55 : skill,
+    r: Math.random,
+    ph: Math.random() * 9,
+    down: pt("pointerdown"),
+    move: pt("pointermove"),
+    up: pt("pointerup"),
+    key(k) {
+      R.note("k", encodeURIComponent(k));
+      R.key(k);
+    },
+    keyUp(k) {
+      R.note("K", encodeURIComponent(k));
+      R.keyUp(k);
+    },
+    tapKey(k) {
+      z.key(k);
+      z.keyUp(k);
+    },
+    tap(x, y) {
+      z.down(x, y);
+      z.up(x, y);
+    },
+    hold(k, g = "h") {
+      if (z["_" + g] === k) return;
+      if (z["_" + g]) z.keyUp(z["_" + g]);
+      z["_" + g] = k;
+      if (k) z.key(k);
+    },
+    btn(el, ty) {
+      const i = [...root.querySelectorAll("*")].indexOf(el);
+      if (i < 0 || el.disabled) return;
+      R.note("b", i + "," + BEV.indexOf(ty));
+      el.dispatchEvent(new Event(ty, { bubbles: true, cancelable: true }));
+    }
+  };
+  return {
+    get you() {
+      return R && R.you;
+    },
+    get over() {
+      return off > 0 && T > off + 2600;
+    },
+    take() {
+      return R ? R.take() : "";
+    },
+    step(to) {
+      if (!R) return;
+      if (to - T > 4e3) T = to - 1500;
+      inside(() => {
+        let n = 0;
+        while (T + 33 <= to && n++ < 60) {
+          T += 33;
+          R.vc.T = T;
+          const t = T / 1e3;
+          R.frame(0);
+          if (R.ended) {
+            if (!off) off = T;
+            continue;
+          }
+          if (t >= 0 && R.api.play) R.api.play(t, last == null ? 0.033 : Math.min(0.05, (T - last) / 1e3), z);
+          last = T;
+        }
+      });
+    }
+  };
+}
+function spectate({ gameId, opts, seed, mount, extra, w, h }) {
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const root = document.createElement("div"), msg = document.createElement("div");
+  let R = null, T = -2e4, bad = 0;
+  const inside = (f) => {
+    const a = VC, b = CUR.opts, c = CUR.av, d = cv;
+    try {
+      if (R) {
+        VC = R.vc;
+        CUR.opts = R.o;
+        CUR.av = null;
+        cv = canvas;
+      }
+      return f();
+    } catch (e) {
+      if (bad++ < 3) console.error("spectate", gameId, e);
+    } finally {
+      VC = a;
+      CUR.opts = b;
+      CUR.av = c;
+      cv = d;
+    }
+  };
+  inside(() => {
+    const q = runChallenge({ canvas, ctrlEl: root, msgEl: msg, gameId, opts, seed, t0: 0, mount, extra, rp: 1 });
+    q.o = CUR.opts;
+    q.vc.show = true;
+    R = q;
+  });
+  return { canvas, draw(ms) {
+    if (!R) return;
+    inside(() => {
+      T = Math.max(T, Math.round(ms));
+      R.vc.T = T;
+      R.frame(0);
+    });
+  } };
+}
+function replay({ gameId, opts, seed, avatar, adv, head, w, h, mount, extra }) {
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
@@ -7345,7 +7857,7 @@ function replay({ gameId, opts, seed, avatar, adv, head, w, h }) {
     }
   };
   inside(() => {
-    const q = runChallenge({ canvas, ctrlEl: root, msgEl: msg, gameId, opts, seed, t0: 0, adv, head, avatar, rp: 1 });
+    const q = runChallenge({ canvas, ctrlEl: root, msgEl: msg, gameId, opts, seed, t0: 0, adv, head, avatar, mount, extra, rp: 1 });
     q.o = CUR.opts;
     R = q;
   });
@@ -7421,6 +7933,7 @@ function replay({ gameId, opts, seed, avatar, adv, head, w, h }) {
   };
 }
 export {
+  $,
   EARLY,
   FACEQ,
   GAMES,
@@ -7429,6 +7942,8 @@ export {
   PLK,
   SFX,
   W,
+  autoplay,
+  bestWith,
   clamp,
   defaults,
   drawAv,
@@ -7438,14 +7953,19 @@ export {
   gameById,
   isSurvival,
   labelOf,
+  later,
   limitOf,
   local,
   mkRng,
+  pnow,
   rankKey,
   replay,
+  rnd,
   rrect,
   runChallenge,
+  running,
   sky,
+  spectate,
   tone,
   tooEarly,
   towerWatch,
