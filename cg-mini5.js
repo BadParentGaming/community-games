@@ -11,6 +11,7 @@ export function install(SH, U) {
   const T = (g, txt, x, y, font, col, al = 'center') => { g.font = font; g.textAlign = al; g.textBaseline = 'middle'; const z = parseFloat((/([\d.]+)px/.exec(font) || [0, 14])[1]); if (z >= 10 && col !== '#102') { g.lineJoin = 'round'; g.lineWidth = Math.max(2.4, z * 0.17); g.strokeStyle = 'rgba(22,12,6,.8)'; g.strokeText(txt, x, y); } g.fillStyle = col; g.fillText(txt, x, y); };
   const L = '"Lilita One",sans-serif', F = '700 13px "Fredoka",sans-serif';
   const put = (o, k, v) => Object.assign({}, o || {}, { [k]: v });
+  const penal = () => { try { globalThis.dispatchEvent(new Event('penalized')); } catch (e) { } };
   const pops = [];
   const drawPops = (g, dt) => { for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.l -= dt; if (p.l <= 0) { pops.splice(i, 1); continue; } p.y -= 38 * dt; g.globalAlpha = Math.min(1, p.l * 1.6); g.font = (p.big ? '32px ' : '24px ') + L; { const hw = g.measureText(p.txt).width / 2 + 8; T(g, p.txt, clamp(p.x, hw, W - hw), p.y, (p.big ? '32px ' : '24px ') + L, p.c); } g.globalAlpha = 1; } };
   const pop = (x, y, txt, c, big) => pops.push({ x, y, txt, c, l: 1, big });
@@ -104,7 +105,7 @@ export function install(SH, U) {
       const myMatch = (cs) => { const i = mine(cs); return i >= 0 && cs.phase !== 'bracket' && qOn(cs, i) ? cs.m[i] : null; };
       const tap = () => {
         const cs = api.cs(); if (!api.live() || !cs.m || cs.done || st.sent) return; const mm = myMatch(cs); if (!mm || mm.w) return; const ph = phaseNow(cs);
-        if (ph === 'wait') { st.sent = true; st.early = true; api.send({ r: cs.rd, early: 1 }); SFX.bad && SFX.bad(); }
+        if (ph === 'wait') { st.sent = true; st.early = true; api.send({ r: cs.rd, early: 1 }); SFX.bad && SFX.bad(); penal(); }
         else if (ph === 'go') { st.sent = true; st.myRt = Math.round(performance.now() - st.goSeen); st.shotAt = performance.now(); api.send({ r: cs.rd, rt: st.myRt }); SFX.tap && SFX.tap(); }
       };
       document.getElementById('qdBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); tap(); });
@@ -144,9 +145,9 @@ export function install(SH, U) {
       };
     },
     /* the stream: the whole bracket between rounds, every duel at once in the early rounds, then one big duel at a time */
-    watch() {
+    watch() { let seenP = null;
       return (g, vw, vh, api, t) => {
-        const cs = api.cs(); if (!cs.us || !cs.m) return; cover(g, 'west', vw, vh, '#f0705a');
+        const cs = api.cs(); if (!cs.us || !cs.m) return; cover(g, 'west', vw, vh, '#f0705a'); { const k = cs.m.map((q, i) => (q.w && !q.bye && (q.ea || q.eb) ? cs.rd + '.' + i : '')).filter(Boolean); if (seenP && k.some((x) => !seenP.includes(x))) penal(); seenP = k; }
         const X = vw * 0.02, Y = vh * 0.135, AW = vw * 0.745, AH = vh * 0.615, fz = (z) => Math.round(z) + 'px ' + L, ph = cs.phase === 'wait' && api.now() >= cs.goAt ? 'go' : cs.phase;
         const pose = (q, u) => (q.w ? (q.w === u ? 'cheer' : 'knocked') : (q.a === u ? q.ea : q.eb) ? 'stunned' : ph === 'go' ? 'blaster' : 'crouch');
         const how = (q, u) => { const e = q.a === u ? q.ea : q.eb, r = q.a === u ? q.ra : q.rb; return e ? 'Too early!' : r ? r + ' ms' : q.w ? 'No shot' : ''; };
