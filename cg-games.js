@@ -38,7 +38,7 @@ var unlock = () => {
   }
 };
 var tone = (f, d = 0.08, type = "square", vol = 0.05, slide = 1, delay = 0) => {
-  if (!AC || VC && VC.root) return;
+  if (!AC || globalThis.__sfxOff || VC && VC.root) return;
   try {
     const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
     o.type = type;

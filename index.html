@@ -31,7 +31,7 @@ ol.res{list-style:none;padding:0;margin:10px 0}ol.res li{display:flex;align-item
 .place{font:400 34px "Lilita One",sans-serif;color:#fff}
 /* the game itself */
 body[data-ph=play]{overflow:hidden}body[data-ph=play] #in{padding:max(4px,env(safe-area-inset-top)) 6px 6px}body[data-ph=play] .card{padding:4px 7px 9px}
-.chalbar{display:flex;justify-content:space-between;font:600 15px "Fredoka",sans-serif;padding:3px 4px}
+.chalbar{display:flex;align-items:center;justify-content:space-between;font:600 15px "Fredoka",sans-serif;padding:3px 4px}
 #chalStage{position:relative;width:min(100%,var(--sw,300px));aspect-ratio:360/560;margin:2px auto 0;border-radius:12px;overflow:hidden;border:2px solid var(--line);background:#0b0518;touch-action:none}
 #chalCv{width:100%;height:100%;display:block;touch-action:none}
 #chalMsg{position:absolute;left:0;right:0;top:38%;text-align:center;font:400 64px "Lilita One",sans-serif;color:#fff;text-shadow:0 3px 0 #000;pointer-events:none}
@@ -63,13 +63,14 @@ import {LR} from './cg-paint.js';
 LR.p=new Image();LR.p.src=(getComputedStyle(document.documentElement).getPropertyValue('--scn').match(/img\/[\w.]+/)||['img/scn_yard_p.webp'])[0];
 import {dress} from './cg-lg.js';
 import {watchState} from './cg-home.js';
+import {music,musicOf,soundButtons} from './cg-sound.js';
 const {esc}=S,$=id=>document.getElementById(id),body=$('body');
 await S.init('player');const ME=S.SV.uid;
 let P=null,st={},priv={},cs={},live={},key='',chal=null,sel=null,joined=false,ro=null;
 const pic=(k,size)=>{const c=document.createElement('canvas');c.width=c.height=size*2;const ch=CH[k];if(!ch)return c;const d=()=>{const g=c.getContext('2d'),s=Math.min(size*1.8/ch.w,size*1.8/ch.h);g.drawImage(ch.img,0,0,ch.w,ch.h,size-ch.w*s/2,size*1.95-ch.h*s,ch.w*s,ch.h*s)};ch.img.complete?d():ch.img.addEventListener('load',d);return c};
 const fill=()=>body.querySelectorAll('[data-k]:not(button)').forEach(e=>{if(!e.firstChild||e.dataset.p){const c=pic(e.dataset.k,Number(e.dataset.s)||30);e.replaceWith(c)}});
 const nm=u=>P&&P[u]?P[u].name:'Someone',avOf=u=>{const c=CH[((P||{})[u]||{}).ch];return c?{k:c.k,img:c.img,w:c.w,h:c.h,glide:c.glide,bounce:c.bounce}:null};
-const stop=()=>{if(chal){chal.stop();chal=null}};
+const stop=()=>{music(null);if(chal){chal.stop();chal=null}};
 const buzz=(p,s)=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}try{s&&s()}catch(e){}};
 addEventListener('pointerdown',G.unlock);
 /* how big the game can be: next to the buttons on a computer, above them on a phone */
@@ -119,8 +120,9 @@ function render(){
   lobby('Hang tight. The host is picking a game.')}
 function play(c,gm){
   const k='play'+c.seed;if(key===k)return;key=k;stop();document.body.dataset.ph='play';$('brand').hidden=true;
-  body.innerHTML='<div class="chalbar"><span id="chalStat"></span><span id="chalClk"></span></div><div id="chalStage"><canvas id="chalCv"></canvas><div id="chalMsg"></div></div><div id="chalCtrl"></div><div id="pcSide"></div>';
+  body.innerHTML='<div class="chalbar"><span id="chalStat"></span><span style="flex:1"></span><span id="chalClk"></span><span id="sndB" style="display:inline-flex"></span></div><div id="chalStage"><canvas id="chalCv"></canvas><div id="chalMsg"></div></div><div id="chalCtrl"></div><div id="pcSide"></div>';
   /* the board takes whatever room the buttons leave, on any phone */
+  soundButtons($('sndB'),!!musicOf(c.id));music(musicOf(c.id));
   wideW=isPC()&&!S.LGM&&gm.wide||0;document.body.classList.toggle('wide',!!wideW);sideH='';if(ro)ro.disconnect();ro=new ResizeObserver(fit);ro.observe($('chalCtrl'));ro.observe(document.documentElement);fit();
   let pubT=0,pubL='',raw=null,val={};const sh=SH[c.id];const rep=s=>S.set('live/'+ME,Object.assign({},s,{seed:c.seed}));
   /* the tape of this phone's game, so the stream can show it. Its own spot in the database: only the stream reads it */

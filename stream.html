@@ -47,6 +47,7 @@ import {spr,beams,vignette} from './cg-sets.js';
 import {man} from './cg-bowling-derby.js';
 import {dress} from './cg-lg.js';
 import {watchState} from './cg-home.js';
+import {music,musicOf} from './cg-sound.js';
 const {esc,fmt}=S,$=id=>document.getElementById(id);await S.init('stream');
 let pos={};S.on('pos',v=>{pos=v||{}});const tapeOf=()=>{const o={};Object.keys(pos).forEach(u=>{if(pos[u]&&pos[u].tp)o[u]=pos[u].tp});return o};
 let st={},P={},live={},cs={},wat=null,H={},last=performance.now();
@@ -70,7 +71,7 @@ let NB=null,NBk='';const nextBg=(g,w,h,src)=>{if(NBk!==src){NBk=src;NB=null;cons
 const frame=now=>{const dt=Math.min(.1,(now-last)/1000);last=now;const c=st.challenge||{},gm=G.gameById(c.id),ph=gm?st.phase:'lobby',cv=$('cv'),w=Math.min(1920,innerWidth),h=Math.round(w*innerHeight/innerWidth);
   if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}const g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);
   const on=ph==='challenge'&&c.startAt&&cs.us;{const k=ph==='lobby'?'lobby':'g'+c.seed;if(k!==scK){scK=k;nextScene()}}
-  if(on){if(!wat||wat.seed!==c.seed)wat={seed:c.seed,draw:SH[c.id].watch()};const o=Object.assign(G.defaults(gm),c.opts||{}),lv={};Object.keys(live).forEach(u=>{if(live[u]&&live[u].seed===c.seed)lv[u]=live[u]});
+  music(!S.LGM&&gm&&ph==='challenge'?musicOf(c.id):null);if(on){if(!wat||wat.seed!==c.seed)wat={seed:c.seed,draw:SH[c.id].watch()};const o=Object.assign(G.defaults(gm),c.opts||{}),lv={};Object.keys(live).forEach(u=>{if(live[u]&&live[u].seed===c.seed)lv[u]=live[u]});
     try{g.save();wat.draw(g,w,h,{me:null,seed:c.seed,opts:o,limit:c.limit||G.limitOf(gm,o),cs:()=>cs,lv:()=>lv,tape:tapeOf,av,name:nm,now:S.now},(S.now()-c.startAt)/1000,dt);g.restore()}catch(e){console.error('stream view',e)}}
   else{wat=null;g.clearRect(0,0,w,h);if(S.LGM){}else if(ph==='lobby'){ids0=Object.keys(st.board||{}).some(u=>P[u]);stage(g,w,h,Object.keys(P).slice(0,27))}else if(ph==='prechallenge'){if(!drawScene(g,w,h,.34)&&!nextBg(g,w,h,pictOf(gm,c.opts)))cover(g,'room',w,h)}else{if(!drawScene(g,w,h,.3)){g.fillStyle='#120925';g.fillRect(0,0,w,h)}}}if(!S.LGM||on)cams(g,w,h);document.body.classList.toggle('idle',S.LGM&&!on);
   const left=st.endsAt?(st.endsAt-S.now())/1000-(ph==='challenge'&&gm.tail||0):0;txt('clk',left>0&&ph!=='results'&&!(ph==='challenge'&&gm.noClock)?fmt(left):'');txt('ph',c.party&&ph!=='lobby'?(ph==='prechallenge'?'Bad Parent Party':gm.name+(ph==='results'?' results':'')):ph==='lobby'?'Community Games':ph==='prechallenge'?'Up next':gm.name+(ph==='results'?' results':'')+(LG&&on?' · Top '+LG.cutTo+' survive':''));
