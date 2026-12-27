@@ -67,7 +67,7 @@ import {watchState} from './cg-home.js';
 import {music,musicOf,soundButtons} from './cg-sound.js';
 const {esc}=S,$=id=>document.getElementById(id),body=$('body');
 await S.init('player');const ME=S.SV.uid;
-let P=null,st={},priv={},cs={},live={},key='',chal=null,sel=null,joined=false,ro=null;
+let ytSeen='0',P=null,st={},priv={},cs={},live={},key='',chal=null,sel=null,joined=false,ro=null;
 const pic=(k,size)=>{const c=document.createElement('canvas');c.width=c.height=size*2;const ch=CH[k];if(!ch)return c;const d=()=>{const g=c.getContext('2d'),s=Math.min(size*1.8/ch.w,size*1.8/ch.h);g.drawImage(ch.img,0,0,ch.w,ch.h,size-ch.w*s/2,size*1.95-ch.h*s,ch.w*s,ch.h*s)};ch.img.complete?d():ch.img.addEventListener('load',d);return c};
 const fill=()=>body.querySelectorAll('[data-k]:not(button)').forEach(e=>{if(!e.firstChild||e.dataset.p){const c=pic(e.dataset.k,Number(e.dataset.s)||30);e.replaceWith(c)}});
 const nm=u=>P&&P[u]?P[u].name:'Someone',avOf=u=>{const c=CH[((P||{})[u]||{}).ch];return c?{k:c.k,img:c.img,w:c.w,h:c.h,glide:c.glide,bounce:c.bounce}:null};
@@ -112,9 +112,11 @@ const BDP={'The Streak Express':'train','Bad Parent Boulevard':'blvd'},pictOf=(g
 const row=(u,i,r)=>`<li class="${u===ME?'y':''}"><i>${i+1}</i><span data-k="${esc((P[u]||{}).ch)}" data-s="30"></span>${esc(nm(u))}<b>${r}</b></li>`;
 const ico=s=>s.replace(/\u{1F955}/gu,'<img src="img/gold_carrot.webp" alt="Golden Carrots" class="gi">').replace(/\u{1FA99}/gu,'<img src="img/cult_coin.webp" alt="Cult Coins" class="gi">');
 const swap=(k,h,brand=true)=>{if(key===k)return false;key=k;stop();document.body.dataset.ph='';document.body.classList.remove('fs','nat','wide');$('brand').hidden=!brand;body.innerHTML=ico(h);fill();scrollTo(0,0);return true};
+/* for a game that pays real Cult Coins: how to link a YouTube name, or proof that it worked */
+const ytCard=()=>{const y=priv.yt;if(!y||!y.on)return'';return y.name?`<p class="best" style="color:#7dffae!important;border-color:#7dffae66">Real Cult Coins go to <b>${esc(y.name)}</b> on YouTube.</p>`:`<div style="border:2px solid #ffd84d;border-radius:14px;padding:10px 14px;margin:12px 0;background:#2b1c4c"><p style="margin:0;color:#fff"><b>This one pays real Cult Coins.</b> To get yours, type this in the YouTube chat:</p><p style="font:400 32px 'Lilita One',sans-serif;color:#ffd84d;margin:4px 0;letter-spacing:1px">!join ${esc(y.code)}</p><p style="margin:0;font-size:14px">You only do this once. Then we know where to send them.</p></div>`};
 function lobby(msg){
   const us=Object.keys(P),B=st.board||{},ids=Object.keys(B).filter(u=>P[u]).sort((a,b)=>B[b].pts-B[a].pts||B[b].wins-B[a].wins);
-  swap('lobby'+msg+JSON.stringify([us.map(u=>[P[u].name,P[u].ch]),ids.map(u=>B[u].pts)]),`<div class="hero"><canvas class="mv"></canvas><span data-k="${esc(P[ME].ch)}" data-s="66"></span><b>${esc(P[ME].name)}</b></div><h2>You\u2019re in, ${esc(P[ME].name)}!</h2><p>${msg}</p>
+  swap('lobby'+msg+JSON.stringify([priv.yt||0,us.map(u=>[P[u].name,P[u].ch]),ids.map(u=>B[u].pts)]),`<div class="hero"><canvas class="mv"></canvas><span data-k="${esc(P[ME].ch)}" data-s="66"></span><b>${esc(P[ME].name)}</b></div><h2>You\u2019re in, ${esc(P[ME].name)}!</h2><p>${msg}</p>${ytCard()}
    ${ids.length?`<h2 style="margin-top:14px">Leaderboard</h2><ol class="res">${ids.map((u,i)=>row(u,i,B[u].pts+' pts')).join('')}</ol>`:''}<p style="margin-top:12px"><b>${us.length}</b> player${us.length===1?'':'s'} here</p><div class="who">${us.map(u=>`<span><span data-k="${esc(P[u].ch)}" data-s="26" style="padding:0"></span>${esc(P[u].name)}</span>`).join('')}</div>`)}
 function render(){
   if(!P)return;const me=P[ME];if(S.LGM&&!me)return;if(!me){if(joined){joined=false;sel=null;key=''}return join()}
@@ -143,7 +145,7 @@ function play(c,gm){
     pub:x=>{const n=performance.now(),j=JSON.stringify(x);if(j===pubL||n-pubT<100)return;pubT=n;pubL=j;S.set('live/'+ME,Object.assign({seed:c.seed},x))}};
   chal=G.runChallenge({canvas:$('chalCv'),ctrlEl:$('chalCtrl'),msgEl:$('chalMsg'),statEl:$('chalStat'),clockEl:$('chalClk'),gameId:c.id,opts:c.opts,seed:c.seed,t0:performance.now()+(c.startAt-S.now()),mount:sh.mount,extra,avatar:avOf(ME),wide:wideW,full,...(sh.solo?{tape,onReport:rep,onEnd:s=>rep(Object.assign({},s,{ended:1}))}:sh.own?{tape}:{})});
 }
-S.on('players',v=>{P=S.LGM?dress(v||{},CH):v||{};render()});watchState(v=>{st=v;render()});S.on('cs',v=>{cs=S.dec(v||{});render()});S.on('live',v=>{live=v||{}});S.on('private/'+ME,v=>{priv=v||{}});
+S.on('players',v=>{P=S.LGM?dress(v||{},CH):v||{};render()});watchState(v=>{st=v;render()});S.on('cs',v=>{cs=S.dec(v||{});render()});S.on('live',v=>{live=v||{}});S.on('private/'+ME,v=>{priv=v||{};const a=JSON.stringify(priv.yt||0);if(a!==ytSeen){ytSeen=a;render()}});
 </script>
 </body>
 </html>

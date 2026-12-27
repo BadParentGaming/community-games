@@ -37,7 +37,7 @@ export function createEngine(ui) {
     eng.party = null; eng.challenge = { id: gm.id, opts: o, seed: Math.floor(Math.random() * 1e9), limit: G.limitOf(gm, o), startAt: null }; if (gm.cut && alive().length > gm.max) { eng.challenge.us = seats(gm); ui.say(gm.name + ' seats ' + gm.max + '. Playing: ' + eng.challenge.us.map((u) => players[u].name).join(', ') + '. The others watch, and get first pick of the seats next time.'); } eng.results = null; eng.lastPts = null; sx = null; eng.sxSave = null; S.remove('cs'); S.remove('live');
     setPhase('prechallenge', now() + eng.settings.rules * 1000);
   }
-  function startGame() { const gm = G.gameById(eng.challenge.id), us = eng.challenge.party ? alive() : seats(gm, eng.challenge.us); if (!us.length || (gm.max && us.length > gm.max && !eng.challenge.party)) { ui.say(us.length ? gm.name + ' works with up to ' + gm.max + ' players, and you have ' + us.length + '.' : 'Nobody is here to play.'); return toLobby(); } const c = eng.challenge; c.startAt = now() + 5000; if (gm.cut) { const n = (eng.sat = eng.sat || {})[gm.id] = eng.sat[gm.id] || {}; us.forEach((u) => { n[u] = (n[u] || 0) + 1; }); } makeSx(c, us); SH[c.id].host.init(sx); sx.pub(); if (c.id === PARTY) eng.party = { opts: c.opts, q: null }; setPhase('challenge', c.startAt + c.limit * 1000 + 2500); }
+  function startGame() { const gm = G.gameById(eng.challenge.id), us = eng.challenge.party ? alive() : seats(gm, eng.challenge.us); if (!us.length || (gm.max && us.length > gm.max && !eng.challenge.party)) { ui.say(us.length ? gm.name + ' works with up to ' + gm.max + ' players, and you have ' + us.length + '.' : 'Nobody is here to play.'); return toLobby(); } const c = eng.challenge; c.startAt = now() + 5000; if (gm.cut) { const n = (eng.sat = eng.sat || {})[gm.id] = eng.sat[gm.id] || {}; us.forEach((u) => { n[u] = (n[u] || 0) + 1; }); } makeSx(c, us); if (c.id === 'whos-the-mole') { sx.o.skip = eng.moleSkip || []; sx.o.last = eng.moleUsed || []; } SH[c.id].host.init(sx); if (c.id === 'whos-the-mole') eng.moleUsed = sx.picks.list.slice(); sx.pub(); if (c.id === PARTY) eng.party = { opts: c.opts, q: null }; setPhase('challenge', c.startAt + c.limit * 1000 + 2500); }
   const rank = () => { const c = eng.challenge; return sx && c && sx.id === c.id ? SH[c.id].host.rank(sx) : (eng.results || []).map((u) => ({ u, lab: '' })); };
   function endGame() {
     if (sx && eng.challenge && sx.id === eng.challenge.id && SH[sx.id].host.end) SH[sx.id].host.end(sx);
@@ -90,12 +90,12 @@ export function createEngine(ui) {
   return {
     set saved(f) { api0.saved = f; }, get saved() { return api0.saved; },
     boot, direct, next, toLobby, inParty, canTune, hold, tune, repick, mole, alive, name, rank, problem, input: (u, m) => onInput(u, 'bot', m),
-    get eng() { return eng; }, get players() { return players; }, get pos() { return pos; }, get live() { return live; }, get sx() { return sx; },
+    get eng() { return eng; }, get players() { return players; }, get pos() { return pos; }, get live() { return live; }, get sx() { return sx; }, moleGames(L) { eng.moleSkip = L.slice(); save(); },
     /* which mini games the party leaves out. Works in the middle of a party too */
     skipGames(L) { [eng.next && eng.next.id === PARTY && eng.next.opts, eng.party && eng.party.opts, eng.challenge && eng.challenge.id === PARTY && eng.challenge.opts, sx && sx.id === PARTY && sx.o].forEach((o) => { if (o) o.skip = L.slice(); }); if (inParty() && !eng.challenge.party) publish(); save(); },
     setRules(n) { eng.settings.rules = n; save(); }, pick(g) { eng.next = g; save(); ui.refresh(); }, addTime(s) { const m = mole(); if (m) { if (m.cs.endsAt) { m.cs.endsAt += s * 1000; m.pub(); } return; } if (eng.endsAt) { eng.endsAt += s * 1000; publish(); } },
     kick(u) { ['players', 'pos', 'live', 'private', 'joinkeys'].forEach((p) => S.remove(p + '/' + u)); }, resetBoard() { eng.board = {}; eng.lastPts = null; eng.played = 0; publish(); },
-    async reset() { const s = eng.settings, n = eng.next; eng = fresh(); eng.settings = s; eng.next = n; sx = null; await Promise.all(['players', 'pos', 'live', 'inputs', 'private', 'joinkeys', 'cs'].map((p) => S.remove(p))); publish(); }
+    async reset() { const s = eng.settings, n = eng.next, mu = eng.moleUsed; eng = fresh(); eng.settings = s; eng.next = n; eng.moleUsed = mu; sx = null; await Promise.all(['players', 'pos', 'live', 'inputs', 'private', 'joinkeys', 'cs'].map((p) => S.remove(p))); publish(); }
   };
 }
 
