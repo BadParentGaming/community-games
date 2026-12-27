@@ -4,6 +4,7 @@ import * as S from './cg-core.js';
 import * as G from './cg-games.js';
 import { SH } from './cg-all.js';
 import { PARTY, miniById } from './cg-party.js';
+import { MINIS } from './cg-minis.js';
 
 export function createEngine(ui) {
   const api0 = {}; // the page puts its remembered game settings here
@@ -48,8 +49,16 @@ export function createEngine(ui) {
   function toLobby() { eng.party = null; eng.challenge = null; eng.results = null; sx = null; eng.sxSave = null; S.remove('cs'); setPhase('lobby'); }
   /* ---- Bad Parent Party: the board, then a mini game, then the Carrots, then the board again ---- */
   const inParty = () => !!(eng.party && eng.challenge && (eng.challenge.party || eng.challenge.id === PARTY));
-  function toMini() { const cs = sx.cs, m = miniById(cs.go), gm = G.gameById(m.id), tm = (cs.pick || {}).tm || null, o = Object.assign(G.defaults(gm), m.o || {}, api0.saved ? api0.saved(gm.id) : {}, m.words ? { word: m.words[Math.floor(Math.random() * m.words.length)] } : {}); if (!m.words) delete o.adv; eng.party = { opts: eng.challenge.opts, q: S.enc(JSON.parse(JSON.stringify({ cs, picks: sx.picks }))) };
+  /* the settings a mini game starts out with: its own, then whatever the host saved for it, then a secret word if it needs one */
+  const miniOpts = (m) => { const gm = G.gameById(m.id), o = Object.assign(G.defaults(gm), m.o || {}, api0.saved ? api0.saved(gm.id) : {}, m.words ? { word: m.words[Math.floor(Math.random() * m.words.length)] } : {}); if (!m.words) delete o.adv; return o; };
+  function toMini() { const cs = sx.cs, m = miniById(cs.go), gm = G.gameById(m.id), tm = (cs.pick || {}).tm || null, o = miniOpts(m); eng.party = { opts: eng.challenge.opts, q: S.enc(JSON.parse(JSON.stringify({ cs, picks: sx.picks }))) };
     eng.challenge = { id: m.id, party: 1, r: cs.r, R: cs.R, tm, opts: o, seed: Math.floor(Math.random() * 1e9), limit: G.limitOf(gm, o), startAt: null }; eng.results = null; eng.lastPts = null; sx = null; eng.sxSave = null; S.remove('cs'); S.remove('live'); setPhase('prechallenge', now() + Math.max(9, Math.min(eng.settings.rules, 14)) * 1000); }
+  /* while everybody reads the rules of a party mini game, the host can still change it: hold the countdown, change its settings for this one time, or play something else */
+  const canTune = () => eng.phase === 'prechallenge' && !!(eng.challenge && eng.challenge.party && eng.party);
+  function hold(on) { if (!canTune() || on === !eng.endsAt) return; eng.endsAt = on ? null : now() + 10000; publish(); }
+  function tune(k, v) { if (!canTune()) return; const c = eng.challenge; c.opts = Object.assign({}, c.opts, { [k]: v }); c.limit = G.limitOf(G.gameById(c.id), c.opts); publish(); }
+  function repick(id) { if (!canTune()) return; const c = eng.challenge, no = Object.values((eng.party.opts || {}).skip || {}), q = S.dec(eng.party.q), used = (q.picks || {}).used || [], A = MINIS.filter((m) => m.id !== c.id && !no.includes(m.id)), N = A.filter((m) => !used.includes(m.id)), P = N.length ? N : A, m = id ? miniById(id) : P[Math.floor(Math.random() * P.length)]; if (!m || m.id === c.id) return; const gm = G.gameById(m.id), o = miniOpts(m);
+    q.picks = q.picks || {}; q.picks.used = used.concat(m.id).slice(-24); if (q.cs.pick) q.cs.pick.id = m.id; q.cs.go = m.id; eng.party.q = S.enc(JSON.parse(JSON.stringify(q))); eng.challenge = Object.assign({}, c, { id: m.id, opts: o, seed: Math.floor(Math.random() * 1e9), limit: G.limitOf(gm, o) }); if (eng.endsAt) eng.endsAt = Math.max(eng.endsAt, now() + 10000); publish(); }
   function endMini() { const rk = rank().filter((r) => players[r.u]), by = {}; rk.forEach((r) => { by[r.u] = r; }); const q = S.dec(eng.party.q); q.picks = q.picks || {}; eng.results = rk.map((r) => r.u); eng.lastPts = SH[PARTY].host.pay(q, eng.results.filter((u) => (q.cs.pos || {})[u] != null), by); eng.party.q = S.enc(JSON.parse(JSON.stringify(q))); setPhase('results', now() + 9000); }
   function toBoard() { const us = alive(); if (!us.length) return toLobby(); const q = S.dec(eng.party.q); eng.challenge = { id: PARTY, opts: eng.party.opts, seed: Math.floor(Math.random() * 1e9), limit: 14400, startAt: now() + 1500 }; eng.results = null; eng.lastPts = null; S.remove('cs'); S.remove('live'); makeSx(eng.challenge, us); sx.load = q; SH[PARTY].host.init(sx); sx.pub(); setPhase('challenge', eng.challenge.startAt + 14400 * 1000); }
   const next = () => (eng.phase === 'results' && inParty() && eng.challenge.party ? toBoard() : eng.phase === 'challenge' && inParty() && eng.challenge.party ? endMini() : eng.phase === 'prechallenge' ? startGame() : eng.phase === 'challenge' ? endGame() : startRules());
@@ -78,7 +87,7 @@ export function createEngine(ui) {
   function direct(q) { const gm = G.gameById(q.id), us = alive(); if (!gm || !us.length) return; const o = Object.assign(G.defaults(gm), q.opts || {}); eng.party = null; eng.board = {}; eng.results = null; eng.lastPts = null; eng.sxSave = null; eng.priv = {}; sx = null; S.remove('cs'); S.remove('live'); eng.challenge = { id: q.id, opts: o, seed: q.seed, limit: G.limitOf(gm, o), startAt: q.startAt, lgk: q.key }; makeSx(eng.challenge, us); SH[q.id].host.init(sx); setTimeout(() => sx && sx.pub(), 120); setPhase('challenge', q.startAt + eng.challenge.limit * 1000 + 2500); }
   return {
     set saved(f) { api0.saved = f; }, get saved() { return api0.saved; },
-    boot, direct, next, toLobby, inParty, alive, name, rank, problem, input: (u, m) => onInput(u, 'bot', m),
+    boot, direct, next, toLobby, inParty, canTune, hold, tune, repick, alive, name, rank, problem, input: (u, m) => onInput(u, 'bot', m),
     get eng() { return eng; }, get players() { return players; }, get pos() { return pos; }, get live() { return live; }, get sx() { return sx; },
     /* which mini games the party leaves out. Works in the middle of a party too */
     skipGames(L) { [eng.next && eng.next.id === PARTY && eng.next.opts, eng.party && eng.party.opts, eng.challenge && eng.challenge.id === PARTY && eng.challenge.opts, sx && sx.id === PARTY && sx.o].forEach((o) => { if (o) o.skip = L.slice(); }); if (inParty() && !eng.challenge.party) publish(); save(); },
