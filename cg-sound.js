@@ -12,7 +12,7 @@ if (!OFF && globalThis.addEventListener) { ['pointerdown', 'keydown', 'touchend'
 /* play one sound. v: loudness, o.rate: pitch, o.gap: do not repeat it within this many seconds */
 export const snd = (n, v = 1, o = {}) => { if (!PREF.s || !boot() || !B[n] || C.state !== 'running') return null; const t = C.currentTime; if (last[n] != null && t - last[n] < (o.gap == null ? 0.05 : o.gap)) return null; last[n] = t; const s = C.createBufferSource(), g = C.createGain(); s.buffer = B[n]; s.playbackRate.value = (o.rate || 1) * (o.same ? 1 : 0.96 + Math.random() * 0.08); g.gain.value = v; s.connect(g); g.connect(out); s.start(t + (o.wait || 0)); return { stop: (f = 0.08) => { try { g.gain.setTargetAtTime(0, C.currentTime, f / 3); s.stop(C.currentTime + f * 2); } catch (e) { } } }; };
 /* ---- background music. Each piece loops without a gap: the file has a little of its own end in front and a little of its start behind ---- */
-const LOOP = { manor: 68.5714, march: 78.3673 }, WHAT = { 'who-dookied': 'manor', 'cult-domination': 'march' }, MB = {}, MV = q.get('music') != null && q.get('music') !== '' ? clampV(q.get('music')) : STREAM ? 0.15 : 0.12; // soft: it sits behind everything else
+const LOOP = { manor: 68.5714, march: 78.3673 }, WHAT = { 'who-dookied': 'manor', 'cult-domination': 'march', 'whos-the-mole': 'manor' }, MB = {}, MV = q.get('music') != null && q.get('music') !== '' ? clampV(q.get('music')) : STREAM ? 0.15 : 0.12; // soft: it sits behind everything else
 let want = null, cur = null, tm = 0;
 export const musicOf = (id) => WHAT[id] || null;
 const fadeOut = (c) => { try { c.g.gain.cancelScheduledValues(C.currentTime); c.g.gain.setTargetAtTime(0, C.currentTime, 0.35); c.s.stop(C.currentTime + 2); } catch (e) { } };

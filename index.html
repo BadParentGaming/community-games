@@ -86,7 +86,7 @@ addEventListener('pointerdown',G.unlock);
 /* how big the game can be: next to the buttons on a computer, above them on a phone */
 let wideW=0;const isPC=()=>document.body.classList.contains('pc'),fit=()=>{const e=$('chalCtrl'),s=$('chalStage');if(!e||!s)return;const pc=isPC(),ar=(wideW||360)/560;s.style.setProperty('--ar',(wideW||360)+'/560');s.style.setProperty('--sw',(pc?Math.min((innerHeight-(wideW?Math.max(e.offsetHeight,56)+22:46))*ar,innerWidth-(wideW?24:600)):Math.max(200,Math.min(innerWidth/ar,innerHeight-e.offsetHeight-62)*ar))+'px')};addEventListener('resize',()=>{if(key.startsWith('play'))fit()});
 /* live standings beside the game, on a computer */
-let sideH='';setInterval(()=>{const e=$('pcSide');if(!e||!isPC()||wideW)return;const R=(cs.rank||[]).slice(0,Math.max(4,Math.floor((innerHeight-120)/52))),h=R.length>1?'<h3>Standings</h3>'+R.map((r,i)=>`<div class="${r.u===ME?'y':''}${r.fail?' f':''}"><i>${i+1}</i><span data-k="${esc((P[r.u]||{}).ch)}" data-s="36" style="flex:none"></span><span>${esc(nm(r.u))}</span><b>${ico(esc(r.lab||''))}</b></div>`).join(''):'';if(h!==sideH||!e.firstChild&&h){sideH=h;e.innerHTML=h;fill()}},500);
+let sideH='';setInterval(()=>{const e=$('pcSide');if(!e||!isPC()||wideW)return;const R=(cs.rank||[]).slice(0,Math.max(4,Math.floor((innerHeight-120)/52))),h=R.length>1?'<h3>'+((st.challenge||{}).id==='whos-the-mole'?'Players':'Standings')+'</h3>'+R.map((r,i)=>`<div class="${r.u===ME?'y':''}${r.fail?' f':''}"><i>${i+1}</i><span data-k="${esc((P[r.u]||{}).ch)}" data-s="36" style="flex:none"></span><span>${esc(nm(r.u))}</span><b>${ico(esc(r.lab||''))}</b></div>`).join(''):'';if(h!==sideH||!e.firstChild&&h){sideH=h;e.innerHTML=h;fill()}},500);
 
 /* ---------- joining ---------- */
 function join(){

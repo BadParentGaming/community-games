@@ -29,7 +29,7 @@ export function createEngine(ui) {
   /* the host page was refreshed in the middle of a game: carry on */
   function resume() { const c = eng.challenge; if (eng.phase !== 'challenge' || !c || !SH[c.id] || !eng.sxSave) return; const sv = S.dec(eng.sxSave); makeSx(c, sv.us || []); SH[c.id].host.init(sx); KEEP.forEach((k) => { if (sv[k] !== undefined) sx[k] = k === 'cs' ? (c.id === PARTY ? Object.assign({ us: sx.us, it: {}, trap: {}, pen: {}, sh: {}, vs: [], st: {}, act: [] }, sv.cs) : Object.assign(sx.cs || {}, sv.cs)) : sv[k]; }); sx.pub(); }
   /* why the chosen game can't start, or '' */
-  const problem = () => { const n = alive().length, gm = eng.next && G.gameById(eng.next.id); if (!n) return 'Nobody has joined yet.'; if (!gm) return 'Pick a game first.'; if (gm.max && n > gm.max && !gm.cut) return gm.name + ' works with up to ' + gm.max + ' players, and you have ' + n + '.'; return ''; };
+  const problem = () => { const n = alive().length, gm = eng.next && G.gameById(eng.next.id); if (!n) return 'Nobody has joined yet.'; if (!gm) return 'Pick a game first.'; if (gm.min && n < gm.min) return gm.name + ' needs at least ' + gm.min + ' players, and you have ' + n + '. You can fill in with test bots.'; if (gm.max && n > gm.max && !gm.cut) return gm.name + ' works with up to ' + gm.max + ' players, and you have ' + n + '.'; return ''; };
   /* a game with a set number of seats and more people than seats: whoever has sat in it least goes first, real people before bots, the rest is luck. Everybody else watches this one */
   const seats = (gm, had) => { const us = alive(); if (!gm.cut || us.length <= gm.max) return us; const n = (eng.sat = eng.sat || {})[gm.id] || {}, r = {}; us.forEach((u) => { r[u] = ((had || []).includes(u) ? 0 : 1e6) + (u.startsWith('bot_') ? 1e5 : 0) + (n[u] || 0) * 10 + Math.random(); }); const in_ = us.slice().sort((a, b) => r[a] - r[b]).slice(0, gm.max); return us.filter((u) => in_.includes(u)); };
   function startRules() {
@@ -61,7 +61,9 @@ export function createEngine(ui) {
     q.picks = q.picks || {}; q.picks.used = used.concat(m.id).slice(-24); if (q.cs.pick) q.cs.pick.id = m.id; q.cs.go = m.id; eng.party.q = S.enc(JSON.parse(JSON.stringify(q))); eng.challenge = Object.assign({}, c, { id: m.id, opts: o, seed: Math.floor(Math.random() * 1e9), limit: G.limitOf(gm, o) }); if (eng.endsAt) eng.endsAt = Math.max(eng.endsAt, now() + 10000); publish(); }
   function endMini() { const rk = rank().filter((r) => players[r.u]), by = {}; rk.forEach((r) => { by[r.u] = r; }); const q = S.dec(eng.party.q); q.picks = q.picks || {}; eng.results = rk.map((r) => r.u); eng.lastPts = SH[PARTY].host.pay(q, eng.results.filter((u) => (q.cs.pos || {})[u] != null), by); eng.party.q = S.enc(JSON.parse(JSON.stringify(q))); setPhase('results', now() + 9000); }
   function toBoard() { const us = alive(); if (!us.length) return toLobby(); const q = S.dec(eng.party.q); eng.challenge = { id: PARTY, opts: eng.party.opts, seed: Math.floor(Math.random() * 1e9), limit: 14400, startAt: now() + 1500 }; eng.results = null; eng.lastPts = null; S.remove('cs'); S.remove('live'); makeSx(eng.challenge, us); sx.load = q; SH[PARTY].host.init(sx); sx.pub(); setPhase('challenge', eng.challenge.startAt + 14400 * 1000); }
-  const next = () => (eng.phase === 'results' && inParty() && eng.challenge.party ? toBoard() : eng.phase === 'challenge' && inParty() && eng.challenge.party ? endMini() : eng.phase === 'prechallenge' ? startGame() : eng.phase === 'challenge' ? endGame() : startRules());
+  /* Who's the Mole? runs a whole night inside one game: the big button moves it along */
+  const mole = () => (eng.phase === 'challenge' && sx && sx.id === 'whos-the-mole' && !sx.cs.done && now() > sx.startAt ? sx : null);
+  const next = () => (mole() && eng.endsAt > now() ? SH[sx.id].host.next(sx) : eng.phase === 'results' && inParty() && eng.challenge.party ? toBoard() : eng.phase === 'challenge' && inParty() && eng.challenge.party ? endMini() : eng.phase === 'prechallenge' ? startGame() : eng.phase === 'challenge' ? endGame() : startRules());
   function onInput(u, key, m) { S.remove('inputs/' + u + '/' + key); if (m && players[u] && m.k === 'cg' && sx && eng.phase === 'challenge' && m.seed === sx.seed) SH[sx.id].host.input(sx, u, m); }
 
   async function boot() {
@@ -87,11 +89,11 @@ export function createEngine(ui) {
   function direct(q) { const gm = G.gameById(q.id), us = alive(); if (!gm || !us.length) return; const o = Object.assign(G.defaults(gm), q.opts || {}); eng.party = null; eng.board = {}; eng.results = null; eng.lastPts = null; eng.sxSave = null; eng.priv = {}; sx = null; S.remove('cs'); S.remove('live'); eng.challenge = { id: q.id, opts: o, seed: q.seed, limit: G.limitOf(gm, o), startAt: q.startAt, lgk: q.key }; makeSx(eng.challenge, us); SH[q.id].host.init(sx); setTimeout(() => sx && sx.pub(), 120); setPhase('challenge', q.startAt + eng.challenge.limit * 1000 + 2500); }
   return {
     set saved(f) { api0.saved = f; }, get saved() { return api0.saved; },
-    boot, direct, next, toLobby, inParty, canTune, hold, tune, repick, alive, name, rank, problem, input: (u, m) => onInput(u, 'bot', m),
+    boot, direct, next, toLobby, inParty, canTune, hold, tune, repick, mole, alive, name, rank, problem, input: (u, m) => onInput(u, 'bot', m),
     get eng() { return eng; }, get players() { return players; }, get pos() { return pos; }, get live() { return live; }, get sx() { return sx; },
     /* which mini games the party leaves out. Works in the middle of a party too */
     skipGames(L) { [eng.next && eng.next.id === PARTY && eng.next.opts, eng.party && eng.party.opts, eng.challenge && eng.challenge.id === PARTY && eng.challenge.opts, sx && sx.id === PARTY && sx.o].forEach((o) => { if (o) o.skip = L.slice(); }); if (inParty() && !eng.challenge.party) publish(); save(); },
-    setRules(n) { eng.settings.rules = n; save(); }, pick(g) { eng.next = g; save(); ui.refresh(); }, addTime(s) { if (eng.endsAt) { eng.endsAt += s * 1000; publish(); } },
+    setRules(n) { eng.settings.rules = n; save(); }, pick(g) { eng.next = g; save(); ui.refresh(); }, addTime(s) { const m = mole(); if (m) { if (m.cs.endsAt) { m.cs.endsAt += s * 1000; m.pub(); } return; } if (eng.endsAt) { eng.endsAt += s * 1000; publish(); } },
     kick(u) { ['players', 'pos', 'live', 'private', 'joinkeys'].forEach((p) => S.remove(p + '/' + u)); }, resetBoard() { eng.board = {}; eng.lastPts = null; eng.played = 0; publish(); },
     async reset() { const s = eng.settings, n = eng.next; eng = fresh(); eng.settings = s; eng.next = n; sx = null; await Promise.all(['players', 'pos', 'live', 'inputs', 'private', 'joinkeys', 'cs'].map((p) => S.remove(p))); publish(); }
   };

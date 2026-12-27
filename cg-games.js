@@ -7486,7 +7486,13 @@ var CLOCKO = {
 };
 var EARLY = 2;
 var tooEarly = (id, played) => id === "face-off" && played < EARLY;
-var GAMES = [PARTYG, BOWLS, DERBY, HOOPS, FGOAL, TRACKM, MEMBG, CORNER, DOOKG, CULTG, SPARKC, HOOPJ, RPSG, STREETS, SIDES, PBALL, PIXELP, LASERD];
+var MOLEG = sharedMeta("whos-the-mole", "Who’s the Mole?", "One of you is secretly the Mole. Play team games together to win Cult Coins, while the Mole quietly makes you lose them. The Mole keeps every coin the team doesn’t earn. After each round, everybody takes a quiz about who the Mole is. The lowest scores go home, and slow answers lose a tie. The Mole can’t be sent home. When two detectives are left, one last quiz decides who wins the money. Then the Mole is revealed, along with everything they did. Trust nobody.", [{ id: "host", label: "Are you hosting or playing?", type: "select", def: "hosting", opts: ["hosting", "playing"] }, { id: "pace", label: "Moving to the next part", type: "select", def: "I press Next", opts: ["I press Next", "automatic"] }, { id: "who", label: "Who can be the Mole", type: "select", def: "real people first", opts: ["real people first", "anyone, bots too"] }, { id: "games", label: "Team games each round", type: "number", def: 2, min: 1, max: 2 }, { id: "qs", label: "Questions in each quiz", type: "number", def: 7, min: 4, max: 10 }, { id: "glitches", label: "Secret glitches for the Mole", type: "number", def: 2, min: 0, max: 5 }, { id: "button", label: "The Red Button", type: "select", def: "on", opts: ["on", "off"] }], () => 14400);
+MOLEG.noClock = 1;
+MOLEG.noSide = 1;
+MOLEG.max = 12;
+MOLEG.min = 5;
+MOLEG.cut = 1;
+var GAMES = [PARTYG, MOLEG, BOWLS, DERBY, HOOPS, FGOAL, TRACKM, MEMBG, CORNER, DOOKG, CULTG, SPARKC, HOOPJ, RPSG, STREETS, SIDES, PBALL, PIXELP, LASERD];
 var MINI_GAMES = [QDRAW, DBLINK, ISLANDP, BOMBS, FISHY, SNAKEG, CONVC, TOWERT, JUNKD, ESCAPE, JUMPC, FALLA, CLAIMF, SPEEDW, PUSHIT, OUNCE, WHACK, BEARS, REDLIGHT, CHOP, STEADY, MEMORY, BRANCH, DALGONA, LETTER, FIRE, SIM, DIG, POLE, MAZE, DRUMS, GLASS, TOWERS, CLOCKO, SNACK, PLINKO, COOKIES];
 var gameById = (id) => GAMES.find((g) => g.id === id) || MINI_GAMES.find((g) => g.id === id);
 var defaults = (gm) => {
