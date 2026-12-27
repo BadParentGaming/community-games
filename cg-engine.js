@@ -6,6 +6,7 @@ import { SH } from './cg-all.js';
 import { PARTY, miniById } from './cg-party.js';
 
 export function createEngine(ui) {
+  const api0 = {}; // the page puts its remembered game settings here
   let eng = null, players = {}, pos = {}, live = {}, sx = null, sxT = null, saveT = null, pubT = null, rankT = 0, lateT = null;
   const now = () => S.now(), alive = () => Object.keys(players).filter((u) => players[u] && players[u].status === 'alive'), name = (u) => players[u]?.name || '?';
   const fresh = () => ({ settings: { rules: 15 }, phase: 'lobby', endsAt: null, challenge: null, next: null, results: null, board: {}, lastPts: null, played: 0, priv: {} });
@@ -45,7 +46,7 @@ export function createEngine(ui) {
   function toLobby() { eng.party = null; eng.challenge = null; eng.results = null; sx = null; eng.sxSave = null; S.remove('cs'); setPhase('lobby'); }
   /* ---- Bad Parent Party: the board, then a mini game, then the Carrots, then the board again ---- */
   const inParty = () => !!(eng.party && eng.challenge && (eng.challenge.party || eng.challenge.id === PARTY));
-  function toMini() { const cs = sx.cs, m = miniById(cs.go), gm = G.gameById(m.id), tm = (cs.pick || {}).tm || null, o = Object.assign(G.defaults(gm), m.o || {}, m.words ? { word: m.words[Math.floor(Math.random() * m.words.length)] } : {}); if (!m.words) delete o.adv; eng.party = { opts: eng.challenge.opts, q: S.enc(JSON.parse(JSON.stringify({ cs, picks: sx.picks }))) };
+  function toMini() { const cs = sx.cs, m = miniById(cs.go), gm = G.gameById(m.id), tm = (cs.pick || {}).tm || null, o = Object.assign(G.defaults(gm), m.o || {}, api0.saved ? api0.saved(gm.id) : {}, m.words ? { word: m.words[Math.floor(Math.random() * m.words.length)] } : {}); if (!m.words) delete o.adv; eng.party = { opts: eng.challenge.opts, q: S.enc(JSON.parse(JSON.stringify({ cs, picks: sx.picks }))) };
     eng.challenge = { id: m.id, party: 1, r: cs.r, R: cs.R, tm, opts: o, seed: Math.floor(Math.random() * 1e9), limit: G.limitOf(gm, o), startAt: null }; eng.results = null; eng.lastPts = null; sx = null; eng.sxSave = null; S.remove('cs'); S.remove('live'); setPhase('prechallenge', now() + Math.max(9, Math.min(eng.settings.rules, 14)) * 1000); }
   function endMini() { const rk = rank().filter((r) => players[r.u]), by = {}; rk.forEach((r) => { by[r.u] = r; }); const q = S.dec(eng.party.q); q.picks = q.picks || {}; eng.results = rk.map((r) => r.u); eng.lastPts = SH[PARTY].host.pay(q, eng.results.filter((u) => (q.cs.pos || {})[u] != null), by); eng.party.q = S.enc(JSON.parse(JSON.stringify(q))); setPhase('results', now() + 9000); }
   function toBoard() { const us = alive(); if (!us.length) return toLobby(); const q = S.dec(eng.party.q); eng.challenge = { id: PARTY, opts: eng.party.opts, seed: Math.floor(Math.random() * 1e9), limit: 14400, startAt: now() + 1500 }; eng.results = null; eng.lastPts = null; S.remove('cs'); S.remove('live'); makeSx(eng.challenge, us); sx.load = q; SH[PARTY].host.init(sx); sx.pub(); setPhase('challenge', eng.challenge.startAt + 14400 * 1000); }
@@ -74,6 +75,7 @@ export function createEngine(ui) {
   /* Least Games: play this one game now, with everybody who is still in */
   function direct(q) { const gm = G.gameById(q.id), us = alive(); if (!gm || !us.length) return; const o = Object.assign(G.defaults(gm), q.opts || {}); eng.party = null; eng.board = {}; eng.results = null; eng.lastPts = null; eng.sxSave = null; eng.priv = {}; sx = null; S.remove('cs'); S.remove('live'); eng.challenge = { id: q.id, opts: o, seed: q.seed, limit: G.limitOf(gm, o), startAt: q.startAt, lgk: q.key }; makeSx(eng.challenge, us); SH[q.id].host.init(sx); setTimeout(() => sx && sx.pub(), 120); setPhase('challenge', q.startAt + eng.challenge.limit * 1000 + 2500); }
   return {
+    set saved(f) { api0.saved = f; }, get saved() { return api0.saved; },
     boot, direct, next, toLobby, inParty, alive, name, rank, problem, input: (u, m) => onInput(u, 'bot', m),
     get eng() { return eng; }, get players() { return players; }, get pos() { return pos; }, get live() { return live; }, get sx() { return sx; },
     /* which mini games the party leaves out. Works in the middle of a party too */
