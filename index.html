@@ -84,7 +84,7 @@ const stop=()=>{music(null);if(chal){chal.stop();chal=null}};
 const buzz=(p,s)=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}try{s&&s()}catch(e){}};
 addEventListener('pointerdown',G.unlock);
 /* how big the game can be: next to the buttons on a computer, above them on a phone */
-let wideW=0;const isPC=()=>document.body.classList.contains('pc'),fit=()=>{const e=$('chalCtrl'),s=$('chalStage');if(!e||!s)return;const pc=isPC(),ar=(wideW||360)/560;s.style.setProperty('--ar',(wideW||360)+'/560');s.style.setProperty('--sw',(pc?Math.min((innerHeight-46)*ar,innerWidth-(wideW?360:600)):Math.max(200,Math.min(innerWidth/ar,innerHeight-e.offsetHeight-62)*ar))+'px')};addEventListener('resize',()=>{if(key.startsWith('play'))fit()});
+let wideW=0;const isPC=()=>document.body.classList.contains('pc'),fit=()=>{const e=$('chalCtrl'),s=$('chalStage');if(!e||!s)return;const pc=isPC(),ar=(wideW||360)/560;s.style.setProperty('--ar',(wideW||360)+'/560');s.style.setProperty('--sw',(pc?Math.min((innerHeight-(wideW?Math.max(e.offsetHeight,56)+22:46))*ar,innerWidth-(wideW?24:600)):Math.max(200,Math.min(innerWidth/ar,innerHeight-e.offsetHeight-62)*ar))+'px')};addEventListener('resize',()=>{if(key.startsWith('play'))fit()});
 /* live standings beside the game, on a computer */
 let sideH='';setInterval(()=>{const e=$('pcSide');if(!e||!isPC()||wideW)return;const R=(cs.rank||[]).slice(0,Math.max(4,Math.floor((innerHeight-120)/52))),h=R.length>1?'<h3>Standings</h3>'+R.map((r,i)=>`<div class="${r.u===ME?'y':''}${r.fail?' f':''}"><i>${i+1}</i><span data-k="${esc((P[r.u]||{}).ch)}" data-s="36" style="flex:none"></span><span>${esc(nm(r.u))}</span><b>${ico(esc(r.lab||''))}</b></div>`).join(''):'';if(h!==sideH||!e.firstChild&&h){sideH=h;e.innerHTML=h;fill()}},500);
 
@@ -92,7 +92,7 @@ let sideH='';setInterval(()=>{const e=$('pcSide');if(!e||!isPC()||wideW)return;c
 function join(){
   const taken=new Set(Object.values(P).map(p=>p.ch));
   if(key==='join'){body.querySelectorAll('.pick').forEach(b=>{b.disabled=taken.has(b.dataset.k)&&b.dataset.k!==sel});return}
-  key='join';stop();document.body.dataset.ph='';$('brand').hidden=false;
+  key='join';stop();document.body.dataset.ph='';document.body.classList.remove('fs','nat','wide');$('brand').hidden=false;
   body.innerHTML=`<div class="field"><label for="jPass">Join code</label><input id="jPass" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="From the Discord"></div>
   <div class="field"><label for="jName">Your name</label><input id="jName" maxlength="20" autocomplete="nickname" placeholder="Your YouTube name"></div>
   <p>Pick your avatar</p><div class="grid" id="picks"></div><p class="err" id="jErr" role="alert"></p><button class="big" id="jGo" style="width:100%">Join</button>`;
@@ -111,7 +111,7 @@ let was=true;S.onConnected(c=>{$('conn').hidden=c||!joined;if(c&&!was&&joined)on
 const BDP={'The Streak Express':'train','Bad Parent Boulevard':'blvd'},pictOf=(gm,o)=>'img/th_'+(gm.id==='bad-parent-party'?'board_'+(BDP[(o||{}).board]||'farm'):gm.id)+'.webp';
 const row=(u,i,r)=>`<li class="${u===ME?'y':''}"><i>${i+1}</i><span data-k="${esc((P[u]||{}).ch)}" data-s="30"></span>${esc(nm(u))}<b>${r}</b></li>`;
 const ico=s=>s.replace(/\u{1F955}/gu,'<img src="img/gold_carrot.webp" alt="Golden Carrots" class="gi">').replace(/\u{1FA99}/gu,'<img src="img/cult_coin.webp" alt="Cult Coins" class="gi">');
-const swap=(k,h,brand=true)=>{if(key===k)return false;key=k;stop();document.body.dataset.ph='';$('brand').hidden=!brand;body.innerHTML=ico(h);fill();scrollTo(0,0);return true};
+const swap=(k,h,brand=true)=>{if(key===k)return false;key=k;stop();document.body.dataset.ph='';document.body.classList.remove('fs','nat','wide');$('brand').hidden=!brand;body.innerHTML=ico(h);fill();scrollTo(0,0);return true};
 function lobby(msg){
   const us=Object.keys(P),B=st.board||{},ids=Object.keys(B).filter(u=>P[u]).sort((a,b)=>B[b].pts-B[a].pts||B[b].wins-B[a].wins);
   swap('lobby'+msg+JSON.stringify([us.map(u=>[P[u].name,P[u].ch]),ids.map(u=>B[u].pts)]),`<div class="hero"><canvas class="mv"></canvas><span data-k="${esc(P[ME].ch)}" data-s="66"></span><b>${esc(P[ME].name)}</b></div><h2>You\u2019re in, ${esc(P[ME].name)}!</h2><p>${msg}</p>
@@ -131,17 +131,17 @@ function render(){
   lobby('Hang tight. The host is picking a game.')}
 function play(c,gm){
   const k='play'+c.seed;if(key===k)return;key=k;stop();document.body.dataset.ph='play';$('brand').hidden=true;
-  body.innerHTML='<div class="chalbar"><span id="chalStat"></span><span style="flex:1"></span><span id="chalClk"></span><span id="sndB" style="display:inline-flex"></span></div><div id="chalStage"><canvas id="chalCv"></canvas><div id="chalMsg"></div></div><div id="chalCtrl"></div><div id="pcSide"></div>';
+  body.innerHTML='<div class="chalbar"><span id="chalStat"></span><span class="sp" style="flex:1"></span><span id="chalClk"></span><span id="sndB" style="display:inline-flex"></span></div><div id="chalStage"><canvas id="chalCv"></canvas><div id="chalMsg"></div></div><div id="chalCtrl"></div><div id="pcSide"></div>';
   /* the board takes whatever room the buttons leave, on any phone */
   soundButtons($('sndB'),!!musicOf(c.id));music(musicOf(c.id));
-  wideW=isPC()&&!S.LGM&&gm.wide||0;document.body.classList.toggle('wide',!!wideW);sideH='';if(ro)ro.disconnect();ro=new ResizeObserver(fit);ro.observe($('chalCtrl'));ro.observe(document.documentElement);fit();
+  wideW=isPC()&&gm.wide||0;const full=isPC()&&!gm.wide;document.body.classList.toggle('wide',!!wideW);document.body.classList.toggle('fs',full);document.body.classList.toggle('nat',full&&__FULLW.has(gm.id));sideH='';if(ro)ro.disconnect();ro=new ResizeObserver(fit);ro.observe($('chalCtrl'));ro.observe(document.documentElement);fit();
   let pubT=0,pubL='',raw=null,val={};const sh=SH[c.id];const rep=s=>S.set('live/'+ME,Object.assign({},s,{seed:c.seed}));
   /* the tape of this phone's game, so the stream can show it. Its own spot in the database: only the stream reads it */
   let tn=0;const tid=Math.random().toString(36).slice(2,8);const tape=b=>{const k='c'+String(tn).padStart(4,'0');if(!tn++)S.set('pos/'+ME+'/tp',{seed:c.seed,id:tid,c:{[k]:b}}).catch(()=>{});else S.set('pos/'+ME+'/tp/c/'+k,b).catch(()=>{})};
   const extra={me:ME,ico:x=>ico(esc(x)),cs:()=>Object.assign({adv:{}},cs),name:nm,now:S.now,lv:()=>live,av:avOf,send:m=>S.push('inputs/'+ME,Object.assign({t:S.TS(),seed:c.seed},m,{k:'cg'})),
     priv:()=>{const q=priv.cg;if(!q||q.seed!==c.seed)return{};if(q!==raw){raw=q;val=S.dec(q.v)||{}}return val},
     pub:x=>{const n=performance.now(),j=JSON.stringify(x);if(j===pubL||n-pubT<100)return;pubT=n;pubL=j;S.set('live/'+ME,Object.assign({seed:c.seed},x))}};
-  chal=G.runChallenge({canvas:$('chalCv'),ctrlEl:$('chalCtrl'),msgEl:$('chalMsg'),statEl:$('chalStat'),clockEl:$('chalClk'),gameId:c.id,opts:c.opts,seed:c.seed,t0:performance.now()+(c.startAt-S.now()),mount:sh.mount,extra,avatar:avOf(ME),wide:wideW,...(sh.solo?{tape,onReport:rep,onEnd:s=>rep(Object.assign({},s,{ended:1}))}:sh.own?{tape}:{})});
+  chal=G.runChallenge({canvas:$('chalCv'),ctrlEl:$('chalCtrl'),msgEl:$('chalMsg'),statEl:$('chalStat'),clockEl:$('chalClk'),gameId:c.id,opts:c.opts,seed:c.seed,t0:performance.now()+(c.startAt-S.now()),mount:sh.mount,extra,avatar:avOf(ME),wide:wideW,full,...(sh.solo?{tape,onReport:rep,onEnd:s=>rep(Object.assign({},s,{ended:1}))}:sh.own?{tape}:{})});
 }
 S.on('players',v=>{P=S.LGM?dress(v||{},CH):v||{};render()});watchState(v=>{st=v;render()});S.on('cs',v=>{cs=S.dec(v||{});render()});S.on('live',v=>{live=v||{}});S.on('private/'+ME,v=>{priv=v||{}});
 </script>

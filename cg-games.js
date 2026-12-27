@@ -55,8 +55,16 @@ var tone = (f, d = 0.08, type = "square", vol = 0.05, slide = 1, delay = 0) => {
 var SFX = { tap: () => tone(620, 0.05), drop: () => tone(240, 0.12, "triangle", 0.07, 0.6), land: () => tone(150, 0.1, "triangle", 0.08), good: () => tone(880, 0.1, "triangle", 0.06, 1.3), bad: () => tone(160, 0.3, "sawtooth", 0.05, 0.45), win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.16, "triangle", 0.06, 1, i * 0.11)), tick: () => tone(980, 0.04, "square", 0.03) };
 var cv = null;
 var VW = W;
+var FULLW = globalThis.__FULLW = /* @__PURE__ */ new Set(["great-escape", "jump-conclusions", "jump-hoops", "laser-dodge", "parent-ball", "busy-streets", "pick-side", "corrupt-sparkles"]);
+var FS = 0;
+var EX = 0;
+var setEX = (v) => {
+  EX = v;
+  globalThis.__EX = v;
+};
 var ctxFor = () => {
   if (VC && VC.root) {
+    if (EX) setEX(0);
     if (!VC.show) return VC.nil;
     const g2 = VC.cv.getContext("2d");
     g2.setTransform(VC.cv.width / W, 0, 0, VC.cv.height / H, 0, 0);
@@ -68,13 +76,16 @@ var ctxFor = () => {
     cv.height = h;
   }
   const g = cv.getContext("2d");
-  g.setTransform(w / VW, 0, 0, h / H, 0, 0);
+  if (FS) VW = Math.max(W, H * w / h);
+  const x = FS === 1 ? (VW - W) / 2 : 0;
+  if (EX !== x) setEX(x);
+  g.setTransform(w / VW, 0, 0, h / H, x * w / VW, 0);
   return g;
 };
 var local = (e) => {
   if (e.lx != null) return [e.lx, e.ly];
   const r = cv.getBoundingClientRect();
-  return [(e.clientX - r.left) / r.width * VW, (e.clientY - r.top) / r.height * H];
+  return [(e.clientX - r.left) / r.width * VW - (FS === 1 ? (VW - W) / 2 : 0), (e.clientY - r.top) / r.height * H];
 };
 var rrect = (g, x, y, w, h, r) => {
   g.beginPath();
@@ -90,7 +101,7 @@ var sky = (g, top, bot) => {
   gr.addColorStop(0, top);
   gr.addColorStop(1, bot);
   g.fillStyle = gr;
-  g.fillRect(0, 0, W, H);
+  g.fillRect(-EX, 0, W + 2 * EX, H);
 };
 var GDK = null;
 var GUARD = (seed) => {
@@ -1433,6 +1444,31 @@ var DIG = {
           g.shadowOffsetY = 3;
           g.drawImage(sand, 0, 0, W, H);
           g.restore();
+          if (EX) [-1, 1].forEach((s) => {
+            g.save();
+            g.translate(s < 0 ? 0 : W, 0);
+            g.scale(s, 1);
+            g.fillStyle = "rgba(30,14,4,.45)";
+            g.fillRect(16, 0, 9, H);
+            for (let k = 0; k < 4; k++) {
+              const y = k * 142 - 8, q = g.createLinearGradient(-3, 0, 17, 0);
+              q.addColorStop(0, "#8a5a2c");
+              q.addColorStop(0.4, "#c98d4e");
+              q.addColorStop(1, "#6e4320");
+              g.fillStyle = q;
+              g.fillRect(-3, y, 20, 140);
+              g.fillStyle = "rgba(50,24,8,.35)";
+              g.fillRect(3, y + 10, 1.4, 112);
+              g.fillRect(9, y + 24, 1.4, 96);
+              g.fillStyle = "#3a2a20";
+              for (const d of [9, 130]) {
+                g.beginPath();
+                g.arc(7, y + d, 2.2, 0, 7);
+                g.fill();
+              }
+            }
+            g.restore();
+          });
           pieces.forEach((p) => {
             if (!p.anim) return;
             p.anim = Math.max(0, p.anim - dt * 1.6);
@@ -2135,7 +2171,7 @@ var POLE = {
           sg.addColorStop(0, "#4aa9e0");
           sg.addColorStop(1, "#cdeef6");
           g.fillStyle = sg;
-          g.fillRect(0, 0, W, hz + 2);
+          g.fillRect(-EX, 0, W + 2 * EX, hz + 2);
           const gl = g.createRadialGradient(272, 300, 6, 272, 300, 110);
           gl.addColorStop(0, "rgba(255,250,200,.95)");
           gl.addColorStop(0.25, "rgba(255,240,170,.45)");
@@ -2151,7 +2187,7 @@ var POLE = {
           g.lineCap = "round";
           const sw = Math.abs(wd);
           if (sw > 0.12) for (let i = 0; i < 7; i++) {
-            const yy = 70 + i * 53 % 300, L2 = 28 + sw * 60, xx = ((i * 91 + tm * wd * 150) % (W + 120) + W + 120) % (W + 120) - 60;
+            const yy = 70 + i * 53 % 300, L2 = 28 + sw * 60, xw = W + 120 + 2 * EX, xx = ((i * (EX ? 231 : 91) + tm * wd * 150) % xw + xw) % xw - 60 - EX;
             g.globalAlpha = Math.min(0.55, sw * 0.7);
             g.beginPath();
             g.moveTo(xx, yy);
@@ -2163,7 +2199,7 @@ var POLE = {
             c.x += (wd * 20 + 3) * dt * c.s;
             if (c.x > W + 90) c.x = -90;
             if (c.x < -90) c.x = W + 90;
-            spr(g, "cloud", c.x, c.y, c.s * 0.86);
+            for (let o2 = EX ? -1 : 0; o2 <= (EX ? 1 : 0); o2++) spr(g, "cloud", c.x + o2 * (W + 180), c.y + (o2 ? o2 * 22 : 0), c.s * 0.86);
           });
           if (tm >= st.nextBird) {
             const dir = Math.abs(wd) > 0.1 ? Math.sign(wd) : rnd() < 0.5 ? -1 : 1, n = 1 + Math.floor(rnd() * 4), by = 110 + rnd() * 190;
@@ -2190,9 +2226,17 @@ var POLE = {
           sea.addColorStop(0.3, "#2f9cc8");
           sea.addColorStop(1, "#0a3f6e");
           g.fillStyle = sea;
-          g.fillRect(0, hz, W, H - hz);
+          g.fillRect(-EX, hz, W + 2 * EX, H - hz);
           g.fillStyle = "rgba(255,255,255,.35)";
-          g.fillRect(0, hz, W, 2);
+          g.fillRect(-EX, hz, W + 2 * EX, 2);
+          if (EX) for (const [ix, iw, ih] of [[-210, 120, 34], [520, 150, 46]]) {
+            g.fillStyle = "#8fc0b4";
+            g.beginPath();
+            g.moveTo(ix - iw / 2, hz + 1);
+            g.quadraticCurveTo(ix - iw * 0.2, hz - ih, ix + iw * 0.05, hz - ih * 0.55);
+            g.quadraticCurveTo(ix + iw * 0.25, hz - ih * 0.9, ix + iw / 2, hz + 1);
+            g.fill();
+          }
           for (let i = 0; i < 16; i++) {
             const yy = hz + 5 + i * i * 0.85, xx = 272 + Math.sin(tm * 2.1 + i * 2.7) * (3 + i * 2.2), ww = 4 + i * 2.4;
             g.fillStyle = `rgba(255,250,210,${0.55 - i * 0.028})`;
@@ -2204,15 +2248,16 @@ var POLE = {
             g.strokeStyle = `rgba(255,255,255,${0.07 + u * 0.17})`;
             g.lineWidth = 1 + u * 2.2;
             g.beginPath();
-            for (let x = -10; x <= W + 10; x += 8) {
+            const wx0 = -10 - Math.ceil(EX / 8) * 8;
+            for (let x = wx0; x <= W + 10 + EX; x += 8) {
               const yy = wave(y0, x, u, amp, wl, sp);
-              x === -10 ? g.moveTo(x, yy) : g.lineTo(x, yy);
+              x === wx0 ? g.moveTo(x, yy) : g.lineTo(x, yy);
             }
             g.stroke();
             if (bi % 2 === 0) {
               g.fillStyle = `rgba(255,255,255,${0.3 + u * 0.4})`;
-              for (let k = 0; k < 5; k++) {
-                const fx2 = ((k * 97 + bi * 53 + sp * (1 + u * 0.5)) % (W + 80) + W + 80) % (W + 80) - 40, yy = wave(y0, fx2, u, amp, wl, sp);
+              for (let k = 0; k < (EX ? 14 : 5); k++) {
+                const fw = W + 80 + 2 * EX, fx2 = ((k * 97 + bi * 53 + sp * (1 + u * 0.5)) % fw + fw) % fw - 40 - EX, yy = wave(y0, fx2, u, amp, wl, sp);
                 g.fillRect(fx2, yy - 1.5, 8 + u * 16, 1.5 + u * 2.2);
               }
             }
@@ -2228,7 +2273,7 @@ var POLE = {
                 const px = sx + dir * Lx * u, py = yw - Hh * 4 * u * (1 - u), ang = Math.atan2(-Hh * 4 * (1 - 2 * u), Lx), sc = kind === "whale" ? 1.05 : 0.95;
                 g.save();
                 g.beginPath();
-                g.rect(0, 0, W, yw + 3);
+                g.rect(-EX, 0, W + 2 * EX, yw + 3);
                 g.clip();
                 g.translate(px, py);
                 g.scale(dir, 1);
@@ -3737,9 +3782,9 @@ var BRANCH = {
       g.globalAlpha = a;
       g.fillStyle = col;
       g.beginPath();
-      g.moveTo(0, H);
-      for (let x = 0; x <= W + 12; x += 12) g.lineTo(x, base - amp * (Math.sin(x * 0.018 + ph) + 0.5 * Math.sin(x * 0.043 + ph * 2)));
-      g.lineTo(W, H);
+      g.moveTo(-EX, H);
+      for (let x = -EX; x <= W + EX + 12; x += 12) g.lineTo(x, base - amp * (Math.sin(x * 0.018 + ph) + 0.5 * Math.sin(x * 0.043 + ph * 2)));
+      g.lineTo(W + EX, H);
       g.fill();
       g.globalAlpha = 1;
     };
@@ -3796,14 +3841,14 @@ var BRANCH = {
         gr.addColorStop(0, s0);
         gr.addColorStop(1, s1);
         g.fillStyle = gr;
-        g.fillRect(0, 0, W, H);
+        g.fillRect(-EX, 0, W + 2 * EX, H);
         const starA = sm(alt, 40, 78);
         if (starA > 0) {
           for (const s of stars) {
             const y = (s.y + off * 0.06) % H;
             g.globalAlpha = starA * (0.45 + 0.55 * Math.sin(t * 2 + s.ph) * Math.sin(t * 2 + s.ph));
             g.fillStyle = "#fff";
-            g.fillRect(s.x, y, s.r, s.r);
+            for (let o2 = EX ? -1 : 0; o2 <= (EX ? 1 : 0); o2++) g.fillRect(s.x + o2 * W, y, s.r, s.r);
           }
           g.globalAlpha = 1;
           const sk = t % 8 / 0.7;
@@ -3824,7 +3869,7 @@ var BRANCH = {
           sg.addColorStop(0.25, `rgba(255,226,140,${0.55 * sunA})`);
           sg.addColorStop(1, "rgba(255,220,140,0)");
           g.fillStyle = sg;
-          g.fillRect(0, 0, W, H);
+          g.fillRect(-EX, 0, W + 2 * EX, H);
           g.fillStyle = `rgba(255,252,225,${sunA})`;
           g.beginPath();
           g.arc(W - 64, sy, 22, 0, 7);
@@ -3880,7 +3925,7 @@ var BRANCH = {
           for (const c of clouds) {
             const sy = ((c.y + off * c.par) % per + per) % per - 120, sx = (c.x + t * c.v) % (W + 320) - 160;
             g.globalAlpha = cA * (0.45 + c.par * 1.3 > 1 ? 1 : 0.45 + c.par * 1.3);
-            g.drawImage(c.s, sx, sy, c.s.width * c.sc, c.s.height * c.sc);
+            for (let o2 = EX ? -1 : 0; o2 <= (EX ? 1 : 0); o2++) g.drawImage(c.s, sx + o2 * (W + 320), sy, c.s.width * c.sc, c.s.height * c.sc);
           }
           g.globalAlpha = 1;
         }
@@ -3899,11 +3944,11 @@ var BRANCH = {
         g.fillRect(TX - TW / 2, top, 2, bot - top);
         g.fillRect(TX + TW / 2 - 2, top, 2, bot - top);
         g.fillStyle = "#4e9a3a";
-        g.fillRect(0, BASEY + 20, W, 200);
+        g.fillRect(-EX, BASEY + 20, W + 2 * EX, 200);
         g.fillStyle = "#3a7f2c";
-        g.fillRect(0, BASEY + 20, W, 5);
+        g.fillRect(-EX, BASEY + 20, W + 2 * EX, 5);
         g.fillStyle = "#62b44a";
-        for (let x = 4; x < W; x += 13) g.fillRect(x, BASEY + 14 + x * 7 % 5, 2, 7);
+        for (let x = 4 - 13 * Math.ceil(EX / 13); x < W + EX; x += 13) g.fillRect(x, BASEY + 14 + x * 7 % 5, 2, 7);
         const lo = Math.max(1, Math.floor((BASEY - bot) / GAP)), hi = Math.ceil((BASEY - top) / GAP);
         g.textAlign = "center";
         g.textBaseline = "middle";
@@ -5867,12 +5912,12 @@ var STEADY = {
           for (let y = bot; y <= top + stp; y += stp) g.lineTo((T.cx(Y0(y)) + sd * (T.hw(Y0(y)) + off)) * S, sy(y));
         };
         g.fillStyle = lin(g, 0, 0, 0, H, "#3f8f3a", "#2f7a2f");
-        g.fillRect(0, 0, W, H);
-        for (let y = Math.floor(bot / 26) * 26; y <= top + 26; y += 26) for (let k = 0; k < 3; k++) {
+        g.fillRect(-EX, 0, W + 2 * EX, H);
+        for (let y = Math.floor(bot / 26) * 26; y <= top + 26; y += 26) for (let k = EX ? -4 : 0; k < (EX ? 7 : 3); k++) {
           const r = hh(y * 7 + k * 131);
           g.fillStyle = r > 0.5 ? "rgba(20,70,20,.22)" : "rgba(140,210,90,.16)";
           g.beginPath();
-          g.ellipse((r * 300 * ((k + 1) * 0.37 % 1) + k * 90) % 300 * S, sy(y), (14 + r * 20) * S, (7 + r * 8) * S, 0, 0, 7);
+          g.ellipse((k < 0 || k > 2 ? (k + r) * 110 : (r * 300 * ((k + 1) * 0.37 % 1) + k * 90) % 300) * S, sy(y), (14 + r * 20) * S, (7 + r * 8) * S, 0, 0, 7);
           g.fill();
         }
         g.fillStyle = "#e9d08e";
@@ -5971,6 +6016,13 @@ var STEADY = {
             g.beginPath();
             g.ellipse((rx - 1.6) * S, py - 1.8 * S, 2.4 * S, 1.4 * S, 0, 0, 7);
             g.fill();
+          }
+          if (EX) for (let k = 0; k < 8; k++) {
+            const rr = hh(y * 37 + k * 113 + 5);
+            if (rr < 0.5) continue;
+            const sd = k % 2 ? 1 : -1, tx = 150 + sd * (175 + hh(y * 53 + k * 71 + 9) * 330), px2 = tx * S, pz = py + (rr - 0.5) * 26 * S;
+            if (Math.abs(tx - cx) < hw + 30) continue;
+            mprop(g, rr > 0.86 ? "palm" + k % 2 : rr > 0.66 ? "tree" + Math.floor(rr * 100) % 4 : rr > 0.58 ? "bush1" : "bush0", px2, pz + 6 * S, (rr > 0.86 ? 0.9 : rr > 0.66 ? 0.8 : 1) * S);
           }
           [-1, 1].forEach((sd, k) => {
             const rr = hh(y * 29 + k * 7);
@@ -6268,18 +6320,20 @@ var BEARS = {
         else shoot(CX, H * 0.5);
       }
     });
+    const XW = FS ? 440 : 0, XN = FS ? 4 : 0;
     const bg = document.createElement("canvas");
-    bg.width = W * 2;
+    bg.width = (W + XW * 2) * 2;
     bg.height = H * 2;
     {
       const c = bg.getContext("2d");
       c.scale(2, 2);
+      c.translate(XW, 0);
       const wl = c.createLinearGradient(0, 0, 0, 150);
       wl.addColorStop(0, "#dfe6ee");
       wl.addColorStop(1, "#b3bfcc");
       c.fillStyle = wl;
-      c.fillRect(0, 0, W, 150);
-      for (let i = 0; i < 3; i++) {
+      c.fillRect(-XW, 0, W + XW * 2, 150);
+      for (let i = -XN; i < 3 + XN; i++) {
         const x = 14 + i * 115, w = 104;
         c.clearRect(x, 40, w, 92);
         c.fillStyle = "#8c949c";
@@ -6292,14 +6346,20 @@ var BEARS = {
         c.fillRect(x + w / 2 - 1.5, 40, 3, 92);
       }
       c.fillStyle = "#1b3f78";
-      rrect(c, 10, 135, W - 20, 17, 5);
+      rrect(c, 10 - XW, 135, W - 20 + XW * 2, 17, 5);
       c.fill();
       c.fillStyle = "#fff";
       c.font = '400 13px "Lilita One",sans-serif';
       c.textAlign = "center";
       c.textBaseline = "middle";
       c.fillText("ARRIVALS  ▸   WELCOME TO AMERICA", W / 2, 144);
-      for (let i = 0; i < 14; i++) {
+      if (XW) {
+        c.fillText("◂  BAGGAGE CLAIM  1 to 6", -90, 144);
+        c.fillText("FOOD COURT   RESTROOMS  ▸", W + 92, 144);
+        c.fillText("GATES A", -300, 144);
+        c.fillText("GATES B", W + 300, 144);
+      }
+      for (let i = -XN * 5; i < 14 + XN * 5; i++) {
         c.fillStyle = i % 2 ? "#c2272d" : "#fff";
         c.fillRect(10 + i * (W - 20) / 14, 152, (W - 20) / 14, 3);
       }
@@ -6308,9 +6368,9 @@ var BEARS = {
       fl.addColorStop(0.5, "#c4bba8");
       fl.addColorStop(1, "#a0957f");
       c.fillStyle = fl;
-      c.fillRect(0, 150, W, H - 150);
+      c.fillRect(-XW, 150, W + XW * 2, H - 150);
       const FY = (k) => 150 + Math.pow(k / 11, 1.7) * (H - 150), FX = (k, y) => CX + k * (14 + (y - 150) / (H - 150) * 81), fr = mkRng(77);
-      for (let k = 0; k < 11; k++) for (let q = -9; q < 9; q++) {
+      for (let k = 0; k < 11; k++) for (let q = -(XW ? 46 : 9); q < (XW ? 46 : 9); q++) {
         const a = FY(k), b = FY(k + 1), v = fr();
         c.beginPath();
         c.moveTo(FX(q, a), a);
@@ -6326,7 +6386,7 @@ var BEARS = {
       }
       c.save();
       c.globalCompositeOperation = "screen";
-      for (let i = 0; i < 3; i++) {
+      for (let i = -XN; i < 3 + XN; i++) {
         const x = 14 + i * 115;
         c.beginPath();
         c.moveTo(x, 152);
@@ -6341,11 +6401,11 @@ var BEARS = {
         c.fill();
       }
       c.restore();
-      const vg = c.createRadialGradient(CX, 330, 150, CX, 330, 400);
+      const vg = c.createRadialGradient(CX, 330, XW ? 420 : 150, CX, 330, XW ? 760 : 400);
       vg.addColorStop(0, "rgba(30,18,6,0)");
       vg.addColorStop(1, "rgba(30,18,6,.5)");
       c.fillStyle = vg;
-      c.fillRect(0, 150, W, H - 150);
+      c.fillRect(-XW, 150, W + XW * 2, H - 150);
       for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) {
         const y = [214, 300, 430][i], x = CX + sd * [138, 158, 172][i], z = [0.6, 0.9, 1.4][i];
         c.fillStyle = "rgba(0,0,0,.25)";
@@ -6401,6 +6461,36 @@ var BEARS = {
       suit(34, 166, 16, 20, "#b4452e");
       suit(310, 158, 24, 28, "#3a8a4a");
       suit(290, 168, 16, 18, "#c9a23a");
+      if (XW) {
+        for (const s of [-1, 1]) for (let r2 = 0; r2 < 2; r2++) {
+          const z = 1 + r2 * 0.75, y = [236, 372][r2];
+          for (let k = 0; k < 4; k++) {
+            const x = CX + s * ([250, 330][r2] + k * 34 * z) - 14 * z;
+            c.fillStyle = "rgba(0,0,0,.22)";
+            c.beginPath();
+            c.ellipse(x + 14 * z, y + 34 * z, 18 * z, 4 * z, 0, 0, 7);
+            c.fill();
+            c.fillStyle = k % 2 ? "#2f6fb0" : "#3b82c8";
+            c.strokeStyle = "#22180f";
+            c.lineWidth = 1.6;
+            rrect(c, x, y - 24 * z, 28 * z, 30 * z, 5 * z);
+            c.fill();
+            c.stroke();
+            c.fillStyle = "#245a92";
+            rrect(c, x - 1 * z, y + 4 * z, 30 * z, 12 * z, 4 * z);
+            c.fill();
+            c.stroke();
+            c.fillStyle = "#8a949e";
+            c.fillRect(x + 4 * z, y + 16 * z, 3 * z, 17 * z);
+            c.fillRect(x + 21 * z, y + 16 * z, 3 * z, 17 * z);
+          }
+        }
+        suit(-120, 300, 34, 42, "#b4452e");
+        suit(-78, 312, 26, 30, "#c9a23a");
+        suit(W + 90, 300, 34, 44, "#7a4fb0");
+        suit(-210, 470, 54, 60, "#3a8a4a");
+        suit(W + 170, 476, 56, 62, "#2d6a9f");
+      }
       c.fillStyle = "#e8c33a";
       c.beginPath();
       c.moveTo(330, 200);
@@ -6413,33 +6503,39 @@ var BEARS = {
       c.fillText("BEARS", 337.5, 197);
     }
     const sc = document.createElement("canvas");
-    sc.width = W * 2;
+    sc.width = (W + XW * 2) * 2;
     sc.height = 300;
     {
       const c = sc.getContext("2d");
       c.scale(2, 2);
+      c.translate(XW, 0);
       const sk = c.createLinearGradient(0, 40, 0, 100);
       sk.addColorStop(0, "#5fb2e6");
       sk.addColorStop(1, "#d9f1fa");
       c.fillStyle = sk;
-      c.fillRect(0, 0, W, 100);
-      c.fillStyle = "#9fc2cf";
-      c.beginPath();
-      c.moveTo(0, 92);
-      c.quadraticCurveTo(50, 70, 110, 90);
-      c.quadraticCurveTo(170, 74, 230, 92);
-      c.quadraticCurveTo(290, 72, 360, 90);
-      c.lineTo(360, 100);
-      c.lineTo(0, 100);
-      c.fill();
-      c.fillStyle = "#7faa8a";
-      c.beginPath();
-      c.moveTo(0, 96);
-      c.quadraticCurveTo(80, 86, 160, 96);
-      c.quadraticCurveTo(250, 88, 360, 96);
-      c.lineTo(360, 104);
-      c.lineTo(0, 104);
-      c.fill();
+      c.fillRect(-XW, 0, W + XW * 2, 100);
+      for (let o2 = -(XW ? 2 : 0); o2 <= (XW ? 2 : 0); o2++) {
+        c.save();
+        c.translate(o2 * 360, 0);
+        c.fillStyle = "#9fc2cf";
+        c.beginPath();
+        c.moveTo(0, 92);
+        c.quadraticCurveTo(50, 70, 110, 90);
+        c.quadraticCurveTo(170, 74, 230, 92);
+        c.quadraticCurveTo(290, 72, 360, 90);
+        c.lineTo(360, 100);
+        c.lineTo(0, 100);
+        c.fill();
+        c.fillStyle = "#7faa8a";
+        c.beginPath();
+        c.moveTo(0, 96);
+        c.quadraticCurveTo(80, 86, 160, 96);
+        c.quadraticCurveTo(250, 88, 360, 96);
+        c.lineTo(360, 104);
+        c.lineTo(0, 104);
+        c.fill();
+        c.restore();
+      }
       c.fillStyle = "#c9d1d8";
       c.fillRect(294, 70, 6, 30);
       c.fillStyle = "#8fb7d0";
@@ -6461,15 +6557,15 @@ var BEARS = {
       gr.addColorStop(0, "#6a727a");
       gr.addColorStop(1, "#4a5057");
       c.fillStyle = gr;
-      c.fillRect(0, 98, W, 40);
+      c.fillRect(-XW, 98, W + XW * 2, 40);
       c.fillStyle = "#f1c40f";
-      c.fillRect(0, 98, W, 1.5);
+      c.fillRect(-XW, 98, W + XW * 2, 1.5);
       c.fillStyle = "rgba(255,255,255,.85)";
-      for (let x = -10; x < W; x += 34) c.fillRect(x, 106, 18, 2.2);
+      for (let x = -10 - 34 * (XW ? 13 : 0); x < W + XW; x += 34) c.fillRect(x, 106, 18, 2.2);
       c.fillStyle = "rgba(255,255,255,.25)";
       for (let x = 6; x < W; x += 22) c.fillRect(x, 100, 8, 1);
       c.fillStyle = "#f3c431";
-      for (let x = 0; x < W; x += 24) {
+      for (let x = XW ? -456 : 0; x < W + XW; x += 24) {
         c.fillRect(x, 112, 12, 1.6);
       }
     }
@@ -6566,9 +6662,9 @@ var BEARS = {
     };
     const lerp = (a, b, u) => a + (b - a) * u, ease = (u) => u * u * (3 - 2 * u);
     const airfield = (g, t) => {
-      g.drawImage(sc, 0, 0, W, 150);
+      g.drawImage(sc, -XW, 0, W + XW * 2, 150);
       [[20, 52, 1, 7], [150, 64, 0.7, 5], [250, 46, 0.9, 9], [330, 70, 0.6, 6]].forEach(([x, y, s, sp]) => {
-        const xx = (x + t * sp) % (W + 120) - 60;
+        const xx = (x * (XW ? 3 : 1) + t * sp) % (W + 120 + XW * 2) - 60 - XW;
         g.fillStyle = "rgba(255,255,255,.85)";
         [[0, 0, 9], [10, -3, 11], [22, 0, 9], [11, 3, 10]].forEach(([dx, dy, r2]) => {
           g.beginPath();
@@ -6577,7 +6673,7 @@ var BEARS = {
         });
       });
       {
-        const u = t / 26 % 1, fx = -30 + u * (W + 60), fy = 52 - u * 6;
+        const u = t / 26 % 1, fx = -30 - XW + u * (W + 60 + XW * 2), fy = 52 - u * 6;
         g.strokeStyle = "rgba(255,255,255,.7)";
         g.lineWidth = 1.8;
         g.beginPath();
@@ -6591,41 +6687,41 @@ var BEARS = {
         g.restore();
       }
       {
-        const P = 15, u = t % P / P, rollEnd = 0.34, rx = -40 + Math.min(1, u / rollEnd) ** 1.8 * 210;
+        const P = 15, u = t % P / P, rollEnd = 0.34, rx = -40 - XW + Math.min(1, u / rollEnd) ** 1.8 * (210 + XW);
         let x, y, pitch = 0, gear = 1;
         if (u < rollEnd) {
           x = rx;
           y = 103;
         } else {
           const k = (u - rollEnd) / (1 - rollEnd);
-          x = 170 + k * 260;
+          x = 170 + k * (260 + XW);
           y = 103 - ease(Math.min(1, k * 1.6)) * 70 - k * k * 20;
           pitch = -0.1 - Math.min(1, k * 2) * 0.2;
           gear = k < 0.18 ? 1 : 0;
         }
-        if (x < W + 50) jet(g, x, y, 1, pitch, "#d7263d", t, gear);
+        if (x < W + 50 + XW) jet(g, x, y, 1, pitch, "#d7263d", t, gear);
       }
       {
         const P = 19, u = (t + 8) % P / P;
         let x, y, pitch = 0, gear = 1;
         if (u < 0.32) {
           const k = u / 0.32;
-          x = lerp(420, 250, k);
+          x = lerp(420 + XW, 250, k);
           y = lerp(40, 100, k * k * 0.6 + k * 0.4);
           pitch = 0.12 * (1 - k * 0.4);
         } else if (u < 0.82) {
           const k = (u - 0.32) / 0.5;
-          x = 250 - (1 - (1 - k) * (1 - k)) * 300;
+          x = 250 - (1 - (1 - k) * (1 - k)) * (300 + XW);
           y = 103;
           pitch = k < 0.1 ? 0.05 * (1 - k * 10) : 0;
         } else {
-          x = -200;
+          x = -900;
           y = 103;
         }
-        if (x > -50) jet(g, x, y, -1, pitch, "#1f7a3a", t, gear);
+        if (x > -50 - XW) jet(g, x, y, -1, pitch, "#1f7a3a", t, gear);
       }
       {
-        const bx = t * 12 % (W + 80) - 40, by = 118;
+        const bx = t * 12 % (W + 80 + XW * 2) - 40 - XW, by = 118;
         g.fillStyle = "#f2b01e";
         g.fillRect(bx, by - 6, 12, 6);
         g.fillStyle = "#2b6cb0";
@@ -6692,7 +6788,7 @@ var BEARS = {
       frame(t, dt) {
         const g = api.g;
         airfield(g, Math.max(0, t) + 3);
-        g.drawImage(bg, 0, 0, W, H);
+        g.drawImage(bg, -XW, 0, W + XW * 2, H);
         if (st.shake > 0) st.shake -= dt;
         if (st.red > 0) st.red -= dt;
         const now = Math.max(0, t), vis = [];
@@ -6769,7 +6865,7 @@ var BEARS = {
         me(g, t);
         if (st.red > 0) {
           g.fillStyle = "rgba(200,20,20," + st.red * 0.9 + ")";
-          g.fillRect(0, 0, W, H);
+          g.fillRect(-EX, 0, W + 2 * EX, H);
         }
         st.tags.forEach((p) => {
           p.l -= dt;
@@ -7002,18 +7098,18 @@ var TOWERS = {
       q.addColorStop(0, `rgb(${mx([62, 140, 220], [14, 8, 46])})`);
       q.addColorStop(1, `rgb(${mx([190, 232, 250], [86, 44, 140])})`);
       g.fillStyle = q;
-      g.fillRect(0, 0, W, H);
+      g.fillRect(-EX, 0, W + 2 * EX, H);
       if (k > 0.35) {
         const s = mkRng(9);
         for (let i = 0; i < 60; i++) {
           g.fillStyle = `rgba(255,255,255,${(k - 0.35) * (0.4 + s() * 0.9) * (0.6 + 0.4 * Math.sin(t * 2 + i))})`;
-          g.fillRect(s() * W, (s() * H + st.cam * 0.05) % H, 2, 2);
+          g.fillRect(-EX + s() * (W + 2 * EX), (s() * H + st.cam * 0.05) % H, 2, 2);
         }
       }
       {
         const s = mkRng(31);
-        for (let i = 0; i < 7; i++) {
-          const cx = (s() * W + t * (4 + i)) % (W + 140) - 70, cy = (s() * H * 1.6 - H * 0.4 + st.cam * 0.45) % (H * 1.5) - 60, z = 0.7 + s() * 0.7;
+        for (let i = 0; i < (EX ? 16 : 7); i++) {
+          const cx = (s() * (W + 2 * EX) + t * (4 + i)) % (W + 140 + 2 * EX) - 70 - EX, cy = (s() * H * 1.6 - H * 0.4 + st.cam * 0.45) % (H * 1.5) - 60, z = 0.7 + s() * 0.7;
           g.fillStyle = `rgba(255,255,255,${0.75 - k * 0.55})`;
           [[0, 0, 17], [20, 4, 13], [-20, 5, 12], [8, -9, 13]].forEach(([a, b, c]) => {
             g.beginPath();
@@ -7025,7 +7121,7 @@ var TOWERS = {
       const sy = GY + st.cam * 0.6;
       {
         const s = mkRng(77);
-        for (let i = 0; i < 12; i++) {
+        for (let i = EX ? -14 : 0; i < (EX ? 26 : 12); i++) {
           const w = 26 + s() * 24, h = 60 + s() * 120;
           g.fillStyle = i % 2 ? "#5a4a94" : "#6d5aa8";
           const x = i * 32 - 10;
@@ -7038,9 +7134,9 @@ var TOWERS = {
       if (st.shake > 0) g.translate((rnd() - 0.5) * 10 * st.shake, 0);
       const gy = GY + st.cam;
       g.fillStyle = "#4e9a3a";
-      g.fillRect(0, gy, W, H);
+      g.fillRect(-EX, gy, W + 2 * EX, H);
       g.fillStyle = "#62b44a";
-      g.fillRect(0, gy, W, 6);
+      g.fillRect(-EX, gy, W + 2 * EX, 6);
       if (st.dead) {
         g.translate(W / 2, gy);
         g.rotate(Math.min(1.5, st.tilt) * (st.cur.d || 1));
@@ -7313,7 +7409,7 @@ var CLOCKO = {
       q.addColorStop(0, "#5a2fa8");
       q.addColorStop(1, "#160a33");
       g.fillStyle = q;
-      g.fillRect(0, 0, W, H);
+      g.fillRect(-EX, 0, W + 2 * EX, H);
       g.save();
       g.translate(W / 2, 215);
       g.globalAlpha = 0.07;
@@ -7433,9 +7529,16 @@ var MOUSE = new Set("letter-stack dig-puzzle dalgona whack-a-parent airport-bear
 var PADS = new Set("snack-attack island-push bombs-away snake-grass conveyor-chaos great-escape jump-conclusions falling-apart claim-fame screwball-speedway push-it jump-hoops busy-streets pick-side parent-ball pixel-painter laser-dodge corrupt-sparkles track-meet".split(" "));
 var bestWith = (id) => MOUSE.has(id) ? "🖱️ On a computer: easier with a mouse and keyboard than a controller" : PADS.has(id) ? "🎮 On a computer: a controller works great, and so does a keyboard" : "👍 On a computer: a keyboard, mouse or controller all work fine";
 var running = () => VC;
-function runChallenge({ canvas, ctrlEl, msgEl, statEl, clockEl, gameId, opts, seed, t0, adv, head = 0, fog = false, onReport, onEnd, mount, extra, avatar, tape, rp, wide }) {
+function runChallenge({ canvas, ctrlEl, msgEl, statEl, clockEl, gameId, opts, seed, t0, adv, head = 0, fog = false, onReport, onEnd, mount, extra, avatar, tape, rp, wide, full }) {
   const gm = gameById(gameId);
-  if (!rp) VW = wide || W;
+  if (!rp) {
+    FS = full ? FULLW.has(gm.id) ? 2 : 1 : 0;
+    VW = wide || W;
+    if (FS) {
+      const r = canvas.getBoundingClientRect();
+      VW = Math.max(W, H * (r.width || W) / (r.height || H));
+    }
+  }
   if (!rp) window.__padGame = gameId;
   const o = Object.assign(defaults(gm), opts || {}, { adv: !!adv });
   CUR.opts = o;
@@ -7478,7 +7581,15 @@ function runChallenge({ canvas, ctrlEl, msgEl, statEl, clockEl, gameId, opts, se
     seed,
     limit,
     g: null,
-    wide: wide || 0,
+    wide: !rp && FS === 2 ? VW : wide || 0,
+    get vw() {
+      return rp ? W : VW;
+    },
+    get rc() {
+      if (rp || FS !== 2) return 0;
+      const q = ctrlEl.getBoundingClientRect(), r = canvas.getBoundingClientRect();
+      return Math.min(VW * 0.4, Math.max(0, (r.right - q.left + 10) / r.height * H));
+    },
     ctrl: (h) => {
       ctrlEl.innerHTML = h;
     },
