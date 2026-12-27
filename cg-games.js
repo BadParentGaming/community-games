@@ -6823,7 +6823,8 @@ var DOOKG = sharedMeta("who-dookied", "Who Dookied?", "Somebody dookied in Bad P
 DOOKG.noClock = 1;
 DOOKG.noSide = 1;
 DOOKG.wide = 960;
-DOOKG.max = 16;
+DOOKG.max = 6;
+DOOKG.cut = 1;
 var CULTG = sharedMeta("cult-domination", "Cult Domination", "Take over the Bad Parent world. First, everyone takes turns claiming lands until they are all gone, then secretly places their starting troops. Every round after that you get new troops: put them on your own lands. Then give your orders: tap one of your lands and a land next to it to attack, or move troops to another land of yours. Everyone gives orders in secret at the same time, and then the battles are fought one by one with real dice. All but one of your troops go into each attack, so watch your back. Own a whole region and you get extra troops every round. Take a land and you get a card at the end of the round: three of a kind, or one of each, trade for 4 to 10 more troops. Lose every land and you are out. It goes on until one player rules the world, or until the host calls time, and then the most lands wins.", [{ id: "start", label: "How lands are given out", type: "select", def: "players pick", opts: ["players pick", "dealt out at random"] }, { id: "cards", label: "Territory cards you trade for troops", type: "select", def: "on", opts: ["on", "off"] }, { id: "pick", label: "Seconds to claim each land", type: "number", def: 10, min: 4, max: 60 }, { id: "secs", label: "Seconds to give orders each round", type: "number", def: 45, min: 15, max: 120 }], () => 28800);
 CULTG.noClock = 1;
 CULTG.max = 16;

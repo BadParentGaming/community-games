@@ -42,7 +42,7 @@ body[data-ph=play]{overflow:hidden}body[data-ph=play] #in{padding:max(4px,env(sa
 #chalCtrl>div[style*="display:flex"]{width:100%}
 #conn{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);background:#7a5a10;border:2px solid #ffd77a;font:700 15px "Fredoka",sans-serif;padding:6px 14px;border-radius:10px;z-index:30}
 .gi{width:1.15em;height:1.15em;vertical-align:-.22em;margin-right:.12em}
-.hero{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:3/2;background:#1b0f3c var(--scn,url(img/scn_yard_p.webp)) center/cover;margin-bottom:12px;border:2px solid #6a3de0}.hero [data-k],.hero canvas{position:absolute;left:50%;bottom:14.5%;transform:translateX(-50%);filter:drop-shadow(0 0 14px #ffe9b888)}.hero b{position:absolute;left:0;right:0;bottom:2.5%;text-align:center;font:400 21px "Lilita One",sans-serif;color:#fff;text-shadow:0 2px 0 #120925,0 0 8px #120925}
+.hero{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:3/2;background:#1b0f3c var(--scn,url(img/scn_yard_p.webp)) center/cover;margin-bottom:12px;border:2px solid #6a3de0}.hero .mv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .5s}#pcBg{position:fixed;inset:0;width:100vw;height:100vh;z-index:-2;opacity:0;transition:opacity .5s}.hero [data-k],.hero canvas:not(.mv){position:absolute;left:50%;bottom:14.5%;transform:translateX(-50%);filter:drop-shadow(0 0 14px #ffe9b888)}.hero b{position:absolute;left:0;right:0;bottom:2.5%;text-align:center;font:400 21px "Lilita One",sans-serif;color:#fff;text-shadow:0 2px 0 #120925,0 0 8px #120925}
 .cov{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:13px;border:2px solid #6a3de0;margin:6px 0 10px}
 .best{font-size:15px;font-weight:600;color:#4ff0dc!important;border:1.5px solid #4ff0dc66;border-radius:10px;padding:7px 10px;margin:10px 0!important}
 </style>
@@ -50,7 +50,7 @@ body[data-ph=play]{overflow:hidden}body[data-ph=play] #in{padding:max(4px,env(sa
 <body>
 <div id="in"><div class="brand" id="brand"><img src="img/logo.webp" alt="Bad Parent Gaming"><div><b>COMMUNITY GAMES</b><small id="sub">Play on your phone, watch on stream</small></div></div><div class="card" id="body"><p>Connecting…</p></div></div>
 <div id="conn" hidden>Reconnecting…</div>
-<script>{const s='url(img/scn_'+['yard','pier','castle','ship','base'][Math.floor(Math.random()*5)],e=document.documentElement.style;e.setProperty('--scn',s+'_p.webp)');e.setProperty('--scnw',s+'.webp)')}
+<script>{const s='url(img/scn_'+['yard','pier','castle','ship','base'][Math.floor(Math.random()*5)],e=document.documentElement.style;e.setProperty('--scn',s+'_p.webp)');e.setProperty('--scnw',s+'.webp)');window.SCN0=s.match(/scn_(\w+)/)[1]}
 /* a computer gets the big layout. Phones and tablets held upright keep the phone layout */
 {const m=matchMedia('(min-width:900px) and (min-height:440px) and (min-aspect-ratio:6/5) and (any-pointer:fine)'),f=()=>{document.body.classList.toggle('pc',m.matches);const e=document.getElementById('sub');if(e)e.textContent=m.matches?'Play right here, watch on stream':'Play on your phone, watch on stream'};f();m.addEventListener('change',f)}</script>
 <script type="module">
@@ -61,6 +61,7 @@ import {SH} from './cg-all.js';
 import {LR} from './cg-paint.js';
 /* the games with no place of their own are played in tonight's scene */
 LR.p=new Image();LR.p.src=(getComputedStyle(document.documentElement).getPropertyValue('--scn').match(/img\/[\w.]+/)||['img/scn_yard_p.webp'])[0];
+import {drawScene,setScene,sceneOf,small} from './cg-scenes.js';
 import {dress} from './cg-lg.js';
 import {watchState} from './cg-home.js';
 import {music,musicOf,soundButtons} from './cg-sound.js';
@@ -70,6 +71,15 @@ let P=null,st={},priv={},cs={},live={},key='',chal=null,sel=null,joined=false,ro
 const pic=(k,size)=>{const c=document.createElement('canvas');c.width=c.height=size*2;const ch=CH[k];if(!ch)return c;const d=()=>{const g=c.getContext('2d'),s=Math.min(size*1.8/ch.w,size*1.8/ch.h);g.drawImage(ch.img,0,0,ch.w,ch.h,size-ch.w*s/2,size*1.95-ch.h*s,ch.w*s,ch.h*s)};ch.img.complete?d():ch.img.addEventListener('load',d);return c};
 const fill=()=>body.querySelectorAll('[data-k]:not(button)').forEach(e=>{if(!e.firstChild||e.dataset.p){const c=pic(e.dataset.k,Number(e.dataset.s)||30);e.replaceWith(c)}});
 const nm=u=>P&&P[u]?P[u].name:'Someone',avOf=u=>{const c=CH[((P||{})[u]||{}).ch];return c?{k:c.k,img:c.img,w:c.w,h:c.h,glide:c.glide,bounce:c.bounce}:null};
+/* the place we are waiting in: tonight's lobby, or the picked game's own. It moves here too, not only on the stream */
+let place='';const atPlace=n=>{n=n||window.SCN0;if(n===place)return;place=n;const e=document.documentElement.style,s='url(img/scn_'+n;e.setProperty('--scn',s+'_p.webp)');e.setProperty('--scnw',s+'.webp)');setScene(n)};
+const CALM=matchMedia('(prefers-reduced-motion:reduce)').matches,PY={castle:60,cult:60,dookie:40,blvd:40,train:40,farm:50};small(960,540);
+{let bg=null,lt=0;const step=t=>{requestAnimationFrame(step);if(CALM||document.hidden||t-lt<30||S.LGM)return;const h=body.querySelector('.hero .mv'),pc=isPC(),wait=document.body.dataset.ph!=='play'&&joined;
+  if(!pc||!wait){if(bg){bg.remove();bg=null}}else if(!bg){bg=document.createElement('canvas');bg.id='pcBg';document.body.prepend(bg)}
+  if(!wait||!(h||bg))return;lt=t;const m=bg||h,w=bg?Math.min(1280,innerWidth):720,H=bg?Math.round(w*innerHeight/innerWidth):480;if(m.width!==w||m.height!==H){m.width=w;m.height=H}const g=m.getContext('2d');
+  if(bg){const k=Math.max(w/1344,H/756);g.setTransform(k,0,0,k,(w-1344*k)/2,(H-756*k)/2)}else{const k=720/744;g.setTransform(k,0,0,k,-300*k,-(PY[place]||150)*k)}
+  const ok=drawScene(g,1344,756);m.style.opacity=ok?1:0;g.setTransform(1,0,0,1,0,0);
+  if(h&&bg&&ok){if(h.width!==960||h.height!==540){h.width=960;h.height=540}h.getContext('2d').drawImage(bg,0,0,960,540);h.style.opacity=1}};requestAnimationFrame(step)}
 const stop=()=>{music(null);if(chal){chal.stop();chal=null}};
 const buzz=(p,s)=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}try{s&&s()}catch(e){}};
 addEventListener('pointerdown',G.unlock);
@@ -104,13 +114,14 @@ const ico=s=>s.replace(/\u{1F955}/gu,'<img src="img/gold_carrot.webp" alt="Golde
 const swap=(k,h,brand=true)=>{if(key===k)return false;key=k;stop();document.body.dataset.ph='';$('brand').hidden=!brand;body.innerHTML=ico(h);fill();scrollTo(0,0);return true};
 function lobby(msg){
   const us=Object.keys(P),B=st.board||{},ids=Object.keys(B).filter(u=>P[u]).sort((a,b)=>B[b].pts-B[a].pts||B[b].wins-B[a].wins);
-  swap('lobby'+msg+JSON.stringify([us.map(u=>[P[u].name,P[u].ch]),ids.map(u=>B[u].pts)]),`<div class="hero"><span data-k="${esc(P[ME].ch)}" data-s="98"></span><b>${esc(P[ME].name)}</b></div><h2>You\u2019re in, ${esc(P[ME].name)}!</h2><p>${msg}</p>
+  swap('lobby'+msg+JSON.stringify([us.map(u=>[P[u].name,P[u].ch]),ids.map(u=>B[u].pts)]),`<div class="hero"><canvas class="mv"></canvas><span data-k="${esc(P[ME].ch)}" data-s="66"></span><b>${esc(P[ME].name)}</b></div><h2>You\u2019re in, ${esc(P[ME].name)}!</h2><p>${msg}</p>
    ${ids.length?`<h2 style="margin-top:14px">Leaderboard</h2><ol class="res">${ids.map((u,i)=>row(u,i,B[u].pts+' pts')).join('')}</ol>`:''}<p style="margin-top:12px"><b>${us.length}</b> player${us.length===1?'':'s'} here</p><div class="who">${us.map(u=>`<span><span data-k="${esc(P[u].ch)}" data-s="26" style="padding:0"></span>${esc(P[u].name)}</span>`).join('')}</div>`)}
 function render(){
   if(!P)return;const me=P[ME];if(S.LGM&&!me)return;if(!me){if(joined){joined=false;sel=null;key=''}return join()}
   if(!joined){joined=true;online()}
   const c=st.challenge||{},gm=G.gameById(c.id),ph=gm?st.phase:'lobby';
-  if(ph==='prechallenge'){const tm=c.tm;if(swap('pre'+c.seed,`<p>${c.party?'Mini game, round '+c.r+' of '+c.R:'Up next'}</p><h2>${esc(gm.name)}</h2><img class="cov" src="${pictOf(gm,c.opts)}" alt="" onerror="this.remove()">${tm?`<p style="font:400 22px 'Lilita One',sans-serif;color:${tm[ME]?'#ffd84d':'#ff9a4a'}">You\u2019re on Team ${tm[ME]?'Kumquat':'Carrot'}</p><p>Both teams play the same game. The team that places better gets 6 extra Cult Coins each.</p>`:''}<p style="font-size:17px;color:var(--ink)">${esc((m=>m[0]==='='?m.slice(1):gm.rules+m)((gm.more||{})[(c.opts||{}).board]||''))}</p><p class="best">${G.bestWith(gm.id)}</p><p><b>Starting soon. Get ready!</b></p>`))buzz(100,()=>G.tone(520,.1,'triangle',.05,1.3));return}
+  if(ph!=='challenge')atPlace(gm&&ph!=='lobby'?sceneOf(c.id,c.opts):null);
+  if(ph==='prechallenge'){const tm=c.tm;if(swap('pre'+c.seed,`<p>${c.party?'Mini game, round '+c.r+' of '+c.R:'Up next'}</p><h2>${esc(gm.name)}</h2>${sceneOf(c.id,c.opts)?`<div class="hero"><canvas class="mv"></canvas><span data-k="${esc(P[ME].ch)}" data-s="66"></span><b>${esc(P[ME].name)}</b></div>`:`<img class="cov" src="${pictOf(gm,c.opts)}" alt="" onerror="this.remove()">`}${c.us&&!c.us.includes(ME)?`<p style="font:400 20px 'Lilita One',sans-serif;color:#ffd84d">This one seats ${c.us.length}, and you\u2019re watching this time. You get first pick of the seats next time.</p>`:''}${tm?`<p style="font:400 22px 'Lilita One',sans-serif;color:${tm[ME]?'#ffd84d':'#ff9a4a'}">You\u2019re on Team ${tm[ME]?'Kumquat':'Carrot'}</p><p>Both teams play the same game. The team that places better gets 6 extra Cult Coins each.</p>`:''}<p style="font-size:17px;color:var(--ink)">${esc((m=>m[0]==='='?m.slice(1):gm.rules+m)((gm.more||{})[(c.opts||{}).board]||''))}</p><p class="best">${G.bestWith(gm.id)}</p><p><b>Starting soon. Get ready!</b></p>`))buzz(100,()=>G.tone(520,.1,'triangle',.05,1.3));return}
   if(ph==='challenge'){if(!cs.us)return;if(!cs.us.includes(ME)&&S.LGM)return void swap('lgo','<h2>You\u2019re not in this one</h2><p>Watch it on the stream.</p>',false);if(!cs.us.includes(ME))return lobby(esc(gm.name)+' is being played right now. You\u2019ll be in the next game.');return play(c,gm)}
   if(ph==='results'&&c.party){const R=(st.results||[]).filter(u=>P[u]),i=R.indexOf(ME),L=st.last||{},v=L[ME]||0;if(swap('res'+c.seed,`<p>${esc(gm.name)}</p><div class="place">${i<0?'Results':i?'You placed '+(i+1)+' of '+R.length:'You won!'}</div>${i<0?'':`<p style="font-size:20px;color:#ffb070">\u{1FA99} ${v<0?'\u2212'+-v:'+'+v} Cult Coins</p>`}<ol class="res">${R.map((u,k)=>row(u,k,'\u{1FA99} '+((L[u]||0)<0?'\u2212'+-L[u]:'+'+(L[u]||0)))).join('')}</ol><p>Back to the board in a moment.</p>`)&&i===0)buzz([60,40,60,40,300],G.SFX.win);return}
   if(S.LGM&&ph!=='challenge')return void swap('lgr'+ph,ph==='results'?'<h2>That\u2019s the game!</h2><p>Let\u2019s see who made the cut\u2026</p>':'<h2>Get ready!</h2><p>The game is about to start.</p>',false);
