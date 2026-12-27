@@ -19,7 +19,7 @@ Pick Community Games, Bad Parent Party, Screwvivor or Least Games at the top of 
 
 ### Who's the Mole? with real Cult Coins
 
-- 24 team games. Tap a chip in the dock to switch one off (at least six stay on). Games from last night come up last.
+- 62 team games. Tap a chip in the dock to switch one off (at least six stay on). Games from last night come up last.
 - The money on the line is set in the dock (default 60 million) and split evenly over the night's games. What the team wins goes to the last detective. Everything else goes to the Mole.
 - Players type `!join CODE` in YouTube chat once; the code is on their phone in the lobby.
 - Nothing is paid until the host presses **Send coins**. It uses the Streamer.bot action **Least Games - Pay**, so chat says "LEAST GAMES".

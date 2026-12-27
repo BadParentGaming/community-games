@@ -3,6 +3,8 @@
 // (each player's own secrets go to that player alone, through c.priv).
 import { more, moreBot, CAST, DISH } from './cg-mole-games.js';
 import { tvGames, tvBot, TV10 } from './cg-mole-tv.js';
+import { moreGames, moreBot12, MORE12 } from './cg-mole-more.js';
+import { bigGames, bigBot, BIG } from './cg-mole-big.js';
 export { CAST, DISH };
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const put = (o, k, v) => Object.assign({}, o || {}, { [k]: v }), rnd = Math.random, ri = (n) => Math.floor(rnd() * n), sum = (a) => a.reduce((x, y) => x + y, 0);
@@ -26,6 +28,8 @@ const yes = (q, us, f) => ({ q, o: ['Yes', 'No'], a: Object.fromEntries(us.map((
 const two = (q, o, us, f) => ({ q, o, a: Object.fromEntries(us.map((u) => [u, f(u)])) });
 const named = (c, cl, game) => cl && yes(`Was the Mole one of the three names in the ${game} clue?`.replace('three', { 2: 'two' }[cl.us.length] || 'three'), alive(c.cs), (u) => cl.us.includes(u));
 const digs = (n) => Array.from({ length: n }, () => ri(10)).join('');
+/* one true thing about a player, said both ways: "wears glasses" / "doesn't wear glasses" */
+const traits = (c) => LOOKS.map(([q, s]) => { const [v, ...r] = q.split(' '), rest = r.join(' '), y = v === 'have' ? 'has' : v === 'go' ? 'goes' : v + 's'; return { f: (u) => s.includes(c.ch(u)), yes: `who ${y} ${rest}`, no: `who doesn\u2019t ${q}` }; }).concat({ f: (u) => (c.name(u) || '?').trim().toUpperCase()[0] < 'M', yes: 'whose name starts with A to L', no: 'whose name starts with M to Z' }, { f: (u) => (c.name(u) || '').length > 6, yes: 'whose name is longer than six letters', no: 'whose name is six letters or shorter' });
 /* the blind vote: what it is for only comes out afterward. Any question can come before any game, so nobody can learn which is which */
 const BLIND = ["Who would you trust to hold your wallet?", "Who is best under pressure?", "Who would you call to bail you out of jail?", "Who would last the longest in a haunted house?", "Who would you want on your side in a food fight?", "Who gives the best advice?", "Who would you let pick the movie?", "Who is the most likely to talk their way out of a ticket?", "Who would survive a week in the woods?", "Who would you leave in charge while you nap?", "Who has the best poker face?", "Who would you follow into a dark alley?", "Who would notice if you changed your hair?", "Who is the most likely to read the instructions?", "Who would you let plan your birthday party?", "Who would win a staring contest?", "Who would you share your last slice of pizza with?", "Who is the most likely to stay calm when the internet goes out?", "Who would you want next to you on a long flight?", "Who would you ask to feed your pets?", "Who would you want as your lawyer?", "Who is the first one to volunteer?", "Who would you let order for the whole table?", "Who would be the best babysitter?"];
 /* whoever got the most blind votes goes first. No vote: random */
@@ -125,7 +129,7 @@ export const GAMES = {
     }
   }
 };
-Object.assign(GAMES, more({ shuffle, clue, yes, two, named, LIST, alive, other, order }), tvGames({ shuffle, clue, yes, two, named, LIST, alive, safe, coins, order }));
+Object.assign(GAMES, more({ shuffle, clue, yes, two, named, LIST, alive, other, order }), tvGames({ shuffle, clue, yes, two, named, LIST, alive, safe, coins, order }), moreGames({ shuffle, clue, yes, two, named, LIST, alive, safe, order, looks: traits }), bigGames({ shuffle, clue, yes, two, named, LIST, alive, safe, order, looks: traits }));
 { const K = { vault: 'memory', bridge: 'memory', buckets: 'timing', piano: 'timing', jar: 'mind', dig: 'mind' }; Object.keys(K).forEach((k) => { GAMES[k].kind = K[k]; }); }
 export const ORDER = Object.keys(GAMES);
 /* tonight's games: the ones that are switched on, last time's go to the back, and two of the same kind don't sit next to each other,
@@ -241,6 +245,8 @@ export const bot = (b, c, sendTo, dt, now, live) => {
   else if (cs.gid === 'jar') { if (s.d['w' + g.w] || g.res.length > g.w) return; if (!s.d['t' + g.w]) s.d['t' + g.w] = n + 5000 + rnd() * 8000; if (n < s.d['t' + g.w]) return; s.d['w' + g.w] = 1; put_({ w: g.w, v: Math.max(5, Math.round(h.n[g.w] * (bad ? (rnd() < 0.5 ? 0.45 : 1.8) : 0.72 + rnd() * 0.5))) }); }
   else if (cs.gid === 'bridge') { if (g.i < 0 || g.took.length > g.i || s.d['i' + g.i]) return; if (!s.d['t' + g.i]) s.d['t' + g.i] = n + 1500 + rnd() * 3500 + (g.od[g.i] === u ? 2200 : 0); if (n < s.d['t' + g.i]) return; s.d['i' + g.i] = 1; const t = h.path[g.i], me = g.od[g.i] === u; put_({ i: g.i, k: M ? (me ? (rnd() < 0.25 ? (t + 1) % 4 : t) : bad ? (t + 1 + ri(3)) % 4 : t) : rnd() < s.sk * 0.85 ? t : ri(4) }); }
   else if (cs.gid === 'piano') { if (n < (s.pt || 0)) return; s.pt = n + 500 + rnd() * 500; const e = g.z - g.L; s.p = clamp((s.p == null ? 25 : s.p) + (M && s.evil > 0.6 ? -e * 0.5 : e * (0.25 + rnd() * 0.6)), 0, 100); live({ p: Math.round(s.p), gn: cs.n }); }
+  else if (BIG.includes(cs.gid)) bigBot(b, c, s, put_, n, bad, M, live);
+  else if (MORE12.includes(cs.gid)) moreBot12(b, c, s, put_, n, bad, M, live);
   else if (TV10.includes(cs.gid)) tvBot(b, c, s, put_, n, bad, M);
   else if (!['vault', 'buckets', 'jar', 'bridge', 'piano', 'dig'].includes(cs.gid)) moreBot(b, c, s, put_, n, bad, M, live);
   else if (cs.gid === 'dig') { const id = g.ph + g.w; if (g.ph === 'show' || s.d[id]) return; if (!s.d['t' + id]) s.d['t' + id] = n + 2500 + rnd() * 8000; if (n < s.d['t' + id]) return; s.d[id] = 1; const D = GAMES.dig, x = P.x[u]; if (g.ph === 'tell') return put_({ w: g.w, h: bad ? x.pick.find((q) => !D.fits(q, h.t)) || x.hint : x.hint }); let best = -1, bs = -1; for (let i = 0; i < 16; i++) { const z = sum(cs.al.map((w) => (g.said[w] && D.fits(g.said[w], i) ? 1 : 0))) + rnd() * 1.1; if (z > bs) { bs = z; best = i; } } put_({ w: g.w, v: bad ? (h.t + 1 + ri(15)) % 16 : best }); }
