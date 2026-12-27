@@ -26,6 +26,10 @@ const yes = (q, us, f) => ({ q, o: ['Yes', 'No'], a: Object.fromEntries(us.map((
 const two = (q, o, us, f) => ({ q, o, a: Object.fromEntries(us.map((u) => [u, f(u)])) });
 const named = (c, cl, game) => cl && yes(`Was the Mole one of the three names in the ${game} clue?`.replace('three', { 2: 'two' }[cl.us.length] || 'three'), alive(c.cs), (u) => cl.us.includes(u));
 const digs = (n) => Array.from({ length: n }, () => ri(10)).join('');
+/* the blind vote: what it is for only comes out afterward. Any question can come before any game, so nobody can learn which is which */
+const BLIND = ["Who would you trust to hold your wallet?", "Who is best under pressure?", "Who would you call to bail you out of jail?", "Who would last the longest in a haunted house?", "Who would you want on your side in a food fight?", "Who gives the best advice?", "Who would you let pick the movie?", "Who is the most likely to talk their way out of a ticket?", "Who would survive a week in the woods?", "Who would you leave in charge while you nap?", "Who has the best poker face?", "Who would you follow into a dark alley?", "Who would notice if you changed your hair?", "Who is the most likely to read the instructions?", "Who would you let plan your birthday party?", "Who would win a staring contest?", "Who would you share your last slice of pizza with?", "Who is the most likely to stay calm when the internet goes out?", "Who would you want next to you on a long flight?", "Who would you ask to feed your pets?", "Who would you want as your lawyer?", "Who is the first one to volunteer?", "Who would you let order for the whole table?", "Who would be the best babysitter?"];
+/* whoever got the most blind votes goes first. No vote: random */
+const order = (c) => { const al = alive(c.cs), o = (c.picks.od || []).filter((u) => al.includes(u)); return o.length ? o.concat(shuffle(al.filter((u) => !o.includes(u)))) : shuffle(al); };
 const glitched = (c) => c.picks.g.gl;
 /* safe from this round's quiz: from a temptation, or won in a game */
 const safe = (c, u) => { c.picks.exs = put(c.picks.exs, u, 1); };
@@ -121,7 +125,7 @@ export const GAMES = {
     }
   }
 };
-Object.assign(GAMES, more({ shuffle, clue, yes, two, named, LIST, alive, other }), tvGames({ shuffle, clue, yes, two, named, LIST, alive, safe, coins }));
+Object.assign(GAMES, more({ shuffle, clue, yes, two, named, LIST, alive, other, order }), tvGames({ shuffle, clue, yes, two, named, LIST, alive, safe, coins, order }));
 { const K = { vault: 'memory', bridge: 'memory', buckets: 'timing', piano: 'timing', jar: 'mind', dig: 'mind' }; Object.keys(K).forEach((k) => { GAMES[k].kind = K[k]; }); }
 export const ORDER = Object.keys(GAMES);
 /* tonight's games: the ones that are switched on, last time's go to the back, and two of the same kind don't sit next to each other,
@@ -129,7 +133,7 @@ export const ORDER = Object.keys(GAMES);
 const lineUp = (n, skip, last, per) => { let on = ORDER.filter((k) => !(skip || []).includes(k)); if (!on.length) on = ORDER.slice(); let q = shuffle(on.filter((k) => !(last || []).includes(k))).concat(shuffle(on.filter((k) => (last || []).includes(k)))), out = []; q = q.slice(0, Math.max(n, 0)); while (out.length < n) { if (!q.length) q = shuffle(on); const p = out.length ? GAMES[out[out.length - 1]].kind : '', sf = out.length % per ? GAMES[out[out.length - 1]].safe : 0, ok = (k) => k !== out[out.length - 1] && !(sf && GAMES[k].safe); let i = q.findIndex((k) => GAMES[k].kind !== p && ok(k)); if (i < 0) i = q.findIndex(ok); if (i < 0) { const z = shuffle(on.filter((k) => !out.includes(k) && ok(k)))[0]; if (z) { q.pop(); q.unshift(z); i = 0; } } out.push(q.splice(Math.max(0, i), 1)[0]); } return out; };
 
 /* ------------------------------------------------------------------ the night */
-export const HOWT = 17000, QT = 80, NEXT = { roles: 'Everybody has seen their role: start', round: 'Go to the first game', how: 'Start this game now', game: 'End this game now', res: 'Next', button: 'Time\u2019s up', btnres: 'Next', talk: 'Start the quiz', quiz: 'End the quiz now', cer: 'Hurry up', cerend: 'Next', final: 'Reveal the Mole', reveal: 'Next', end: 'Finish: show the results' };
+export const HOWT = 17000, QT = 80, NEXT = { roles: 'Everybody has seen their role: start', pick: 'Count the votes now', picked: 'Next', round: 'Go to the first game', how: 'Start this game now', game: 'End this game now', res: 'Next', button: 'Time\u2019s up', btnres: 'Next', talk: 'Start the quiz', quiz: 'End the quiz now', cer: 'Hurry up', cerend: 'Next', final: 'Reveal the Mole', reveal: 'Next', end: 'Finish: show the results' };
 export const TEMPT = { button: { name: 'The Red Button', did: 'pressed it' }, envelope: { name: 'The Envelope', did: 'opened it' } };
 const AUTO = { roles: 25000, round: 7000, res: 16000, btnres: 8000, talk: 60000, cerend: 10000, final: 9000 };
 const others = (c) => alive(c.cs).filter((u) => u !== c.picks.mole);
@@ -143,17 +147,21 @@ const send = (c) => { const P = c.picks; c.cs.us.forEach((u) => { const v = { ro
 export const host = {
   init(c) {
     const us = c.us.slice(), real = us.filter((u) => !u.startsWith('bot_')), pool = c.o.who === 'real people first' && real.length ? real : us, per = clamp(Number(c.o.games) || 2, 1, 2), R = roundsFor(us.length); c.sentV = {};
-    c.picks = { mole: pool[ri(pool.length)], x: {}, g: null, gl: clamp(Math.round(Number(c.o.glitches)), 0, 5), facts: [], sab: [], q: null, ans: {}, tm: {}, hist: {}, out: {}, ko: {}, exs: {}, fix: {}, list: lineUp(per * R, c.o.skip, c.o.last, per), kinds: shuffle(['button', 'envelope']) };
+    c.picks = { mole: pool[ri(pool.length)], x: {}, g: null, gl: clamp(Math.round(Number(c.o.glitches)), 0, 5), facts: [], sab: [], q: null, ans: {}, tm: {}, hist: {}, out: {}, ko: {}, exs: {}, fix: {}, od: null, had: {}, qs: shuffle(BLIND.map((_, i) => i)), list: lineUp(per * R, c.o.skip, c.o.last, per), kinds: shuffle(['button', 'envelope']) };
     const prize = Math.round(clamp(Number(c.o.prize) || 60, 1, 2000) * 1e6);
     c.cs = { us, al: us.slice(), out: {}, ph: 'roles', n: 1, r: 0, R, per, gi: 0, prize, ng: per * R, each: Math.round(prize / (per * R)), real: c.o.real === 'no, just for fun' ? 0 : 1, pot: 0, lost: 0, max: 0, log: [], sus: {}, saw: {}, ids: Object.fromEntries(us.map((u) => [u, [c.name(u), c.ch(u) || '']])), at: c.now(), endsAt: null, done: false }; this.wire(c); if (c.o.pace === 'automatic') c.cs.endsAt = c.startAt + AUTO.roles;
   },
   wire(c) { c.sentV = c.sentV || {}; const nm = c.name; if (!c.nm0) { c.nm0 = 1; c.name = (u) => ((c.cs && c.cs.ids && c.cs.ids[u]) || [])[0] || nm(u); } c.story = (t) => { c.picks.sab.push({ g: (GAMES[c.cs.gid] || {}).name || '', t }); }; },
   round(c) { const cs = c.cs; cs.r++; cs.cut = Math.min(cutsNow(others(c).length, cs.r, cs.R), Math.max(0, others(c).length - 1)); c.picks.exs = {}; c.picks.fix = {}; c.picks.rf = []; cs.k = 0; cs.sus = {}; c.picks.sv = {}; go(c, 'round', 6500); },
-  how(c) { const cs = c.cs; cs.gid = c.picks.list[cs.gi]; cs.k++; cs.gg = null; c.picks.g = null; go(c, 'how', HOWT); },
+  how(c) {
+    const cs = c.cs, P = c.picks, id = P.list[cs.gi]; if (GAMES[id].role && !P.od && alive(cs).length > 2) { P.bv = {}; cs.did = {}; cs.pk = { q: BLIND[P.qs[0]] }; P.qs = P.qs.slice(1).concat(P.qs[0]); return go(c, 'pick', 20000); } if (!GAMES[id].role) cs.pk = null;
+    cs.gid = id; cs.k++; cs.gg = null; c.picks.g = null; go(c, 'how', HOWT); },
+  /* most votes first. A tie goes to whoever has had the fewest turns tonight */
+  pickOver(c) { const cs = c.cs, P = c.picks, al = alive(cs), G = GAMES[P.list[cs.gi]], k = {}; Object.values(P.bv).forEach((u) => { k[u] = (k[u] || 0) + 1; }); P.od = shuffle(al).sort((a, b) => (k[b] || 0) - (k[a] || 0) || (P.had[a] || 0) - (P.had[b] || 0)); const us = P.od.slice(0, Math.min(G.role[0], Math.max(1, al.length - 1))); us.forEach((u) => { P.had[u] = (P.had[u] || 0) + 1; }); cs.pk = G.hush ? { q: cs.pk.q, hush: 1 } : { q: cs.pk.q, us, v: us.map((u) => k[u] || 0) }; go(c, 'picked', 6000); },
   play(c) { const cs = c.cs, G = GAMES[cs.gid]; go(c, 'game'); cs.endsAt = null; const g = cs.gg = { st: c.now() + 2600 }, h = c.picks.g = {}; c.picks.x = {}; G.init(c, g, h); },
   over(c) {
     const cs = c.cs, P = c.picks, G = GAMES[cs.gid]; let r; try { r = G.end(c, cs.gg, P.g); } catch (e) { console.error(e); r = { frac: 0.5, line: '', facts: [] }; } const W = cs.gi >= cs.ng - 1 ? cs.prize - cs.max : cs.each, won = Math.round(clamp(r.frac || 0, 0, 1) * W);
-    cs.max += W; cs.pot += won; cs.lost += W - won; cs.gi++; P.x = {}; P.g = null; const F_ = (r.facts || []).filter(Boolean); P.facts.push(...F_); P.rf.push(...F_); cs.log = cs.log.concat({ g: cs.gid, name: G.name, r: cs.r, won, of: W, pct: Math.round(won / W * 100), line: r.line, pat: r.pat || null, clue: r.clue || null }); cs.gg = null; go(c, 'res'); },
+    cs.max += W; cs.pot += won; cs.lost += W - won; cs.gi++; P.x = {}; P.g = null; P.od = null; const F_ = (r.facts || []).filter(Boolean); P.facts.push(...F_); P.rf.push(...F_); cs.log = cs.log.concat({ g: cs.gid, name: G.name, r: cs.r, won, of: W, pct: Math.round(won / W * 100), line: r.line, pat: r.pat || null, clue: r.clue || null }); cs.gg = null; go(c, 'res'); },
   afterGame(c) { const cs = c.cs; if (cs.k === 1 && c.o.button !== 'off' && cs.r < cs.R) { c.picks.hit = null; cs.did = {}; cs.tk = c.picks.kinds[(cs.r - 1) % 2]; { const L = c.picks.list; if (GAMES[L[cs.gi - 1]].safe || (GAMES[L[cs.gi]] || {}).safe) cs.tk = 'envelope'; } cs.cost = Math.min(cs.pot, Math.round(cs.each / 2)); return go(c, 'button', 16000); } if (cs.k < cs.per && cs.gi < c.picks.list.length) return this.how(c); this.talk(c); },
   btnOver(c) {
     const cs = c.cs, P = c.picks, u = P.hit, Z = TEMPT[cs.tk]; cs.btn = { hit: u ? 1 : 0 }; if (!u) { cs.log = cs.log.concat({ g: 'button', name: Z.name, r: cs.r, won: 0, line: 'Nobody touched it.', clue: null }); return go(c, 'btnres'); }
@@ -186,7 +194,7 @@ export const host = {
   revealNext(c) { const cs = c.cs, P = c.picks, e = cs.end; if (e.st === 0) { cs.end = Object.assign({}, e, { st: 1, win: P.fin.win, sc: P.fin.sc, pot: cs.pot, lost: cs.lost }); return go(c, 'reveal', 9000); } const S = P.sab; if (e.st - 2 < S.length - 1) { const st = e.st + 1; cs.end = Object.assign({}, cs.end, { st, sab: S.slice(0, st - 1), of: S.length }); return go(c, 'reveal', 5200); } const det = cs.us.filter((u) => u !== P.mole).map((u) => { const h = P.hist[u] || { ok: 0, n: 0 }; return { u, ok: h.ok, n: h.n }; }).sort((a, b) => b.ok - a.ok); cs.end = Object.assign({}, cs.end, { st: 99, sab: S, det: det.slice(0, 5) }); go(c, 'end', c.o.pace === 'automatic' ? 20000 : 0); },
   /* the host's NEXT button, and what happens when the clock runs out */
   next(c) {
-    const cs = c.cs, p = cs.ph; if (cs.done) return; if (p === 'roles') this.round(c); else if (p === 'round') this.how(c); else if (p === 'how') this.play(c); else if (p === 'game') this.over(c); else if (p === 'res') this.afterGame(c); else if (p === 'button') this.btnOver(c); else if (p === 'btnres') { if (cs.k < cs.per && cs.gi < c.picks.list.length) this.how(c); else this.talk(c); } else if (p === 'talk') this.quiz(c); else if (p === 'quiz') this.quizOver(c); else if (p === 'cer') { cs.cer.at = 0; } else if (p === 'cerend') this.afterCer(c); else if (p === 'final') this.reveal(c); else if (p === 'reveal') this.revealNext(c); else if (p === 'end') cs.done = true;
+    const cs = c.cs, p = cs.ph; if (cs.done) return; if (p === 'roles') this.round(c); else if (p === 'round') this.how(c); else if (p === 'how') this.play(c); else if (p === 'pick') this.pickOver(c); else if (p === 'picked') this.how(c); else if (p === 'game') this.over(c); else if (p === 'res') this.afterGame(c); else if (p === 'button') this.btnOver(c); else if (p === 'btnres') { if (cs.k < cs.per && cs.gi < c.picks.list.length) this.how(c); else this.talk(c); } else if (p === 'talk') this.quiz(c); else if (p === 'quiz') this.quizOver(c); else if (p === 'cer') { cs.cer.at = 0; } else if (p === 'cerend') this.afterCer(c); else if (p === 'final') this.reveal(c); else if (p === 'reveal') this.revealNext(c); else if (p === 'end') cs.done = true;
     send(c); c.pub();
   },
   input(c, u, m) {
@@ -195,6 +203,7 @@ export const host = {
     if (cs.ph === 'quiz') { const i = Number(m.q), v = Number(m.v), f = P.q[i]; if (!f || !(v >= 0 && v < f.o.length) || has(cs.did, u) || (f.who && f.o[v] === u)) return; P.ans[u] = put(P.ans[u], 'q' + i, Math.floor(v)); if (Object.keys(P.ans[u]).length === P.q.length) { P.tm[u] = c.now() - cs.at; cs.did = put(cs.did, u, 1); c.pub(); } return; }
     if (cs.ph === 'talk' && m.sus) { if (m.sus === u || !cs.al.includes(m.sus)) return; P.sv[u] = m.sus; const s = {}; Object.values(P.sv).forEach((w) => { s[w] = (s[w] || 0) + 1; }); cs.sus = s; c.pub(); return; }
     if (!in_) return;
+    if (cs.ph === 'pick') { if (m.v === u || !cs.al.includes(m.v)) return; P.bv[u] = m.v; if (!has(cs.did, u)) { cs.did = put(cs.did, u, 1); c.pub(); } return; }
     if (cs.ph === 'button') { if (has(cs.did, u)) return; cs.did = put(cs.did, u, 1); if (m.hit && !P.hit) P.hit = u; if (P.hit && cs.endsAt > c.now() + 3500) cs.endsAt = c.now() + 1500 + ri(3000); c.pub(); return; }
     if (cs.ph === 'game' && cs.gg) { if (m.gl) { if (u === P.mole && P.gl > 0 && !P.g.gl) { P.gl--; P.g.gl = u; send(c); } return; } if (c.now() < cs.gg.st) return; if (GAMES[cs.gid].input && GAMES[cs.gid].input(c, u, m, cs.gg, P.g)) { send(c); c.pub(); } }
   },
@@ -206,6 +215,7 @@ export const host = {
     if (cs.ph === 'game') { const G = GAMES[cs.gid]; if (n < cs.gg.st) { send(c); return; } let r = null; try { r = G.tick(c, cs.gg, P.g); } catch (e) { console.error('mole', e); } if (r === 'end') this.over(c); if (r) { send(c); c.pub(); } return; }
     if (cs.ph === 'cer') { if (this.cerTick(c)) { send(c); c.pub(); } return; }
     if (cs.ph === 'quiz' && cs.al.every((u) => has(cs.did, u) || (c.off && c.off(u))) && (!cs.endsAt || cs.endsAt > n + 1500)) { cs.endsAt = n + 1500; c.pub(); }
+    if (cs.ph === 'pick' && n > cs.at + 5000 && cs.al.every((u) => has(cs.did, u)) && cs.endsAt > n + 2000) { cs.endsAt = n + 2000; c.pub(); }
     if (cs.ph === 'button' && cs.al.every((u) => has(cs.did, u)) && cs.endsAt > n + 1500) { cs.endsAt = n + 1500; c.pub(); }
     if (cs.endsAt && n >= cs.endsAt) this.next(c); else send(c);
   },
@@ -222,6 +232,7 @@ export const bot = (b, c, sendTo, dt, now, live) => {
   if (!s.sus || !cs.al.includes(s.sus) || s.sus === u || (cs.ph === 'talk' && !s.d.re)) { s.d.re = 1; const w = {}; cs.log.forEach((l) => l.clue && l.clue.us.forEach((q) => { w[q] = (w[q] || 0) + 1; })); const L = cs.al.filter((q) => q !== u); s.sus = L.sort((a, d) => (w[d] || 0) - (w[a] || 0) + (rnd() - 0.5) * 1.6)[0]; }
   if (cs.ph === 'roles') { if (n > s.t && !s.d.x) { s.d.x = 1; put_({ saw: 1 }); } return; }
   if (cs.ph === 'talk') { if (n > s.t && !s.d.x) { s.d.x = 1; put_({ sus: s.sus }); } return; }
+  if (cs.ph === 'pick') { if (in_ && n > s.t && !s.d.x) { s.d.x = 1; const L = cs.al.filter((q) => q !== u); put_({ v: L[ri(L.length)] }); } return; }
   if (cs.ph === 'button') { if (in_ && n > s.t && !s.d.x) { s.d.x = 1; put_(rnd() < (M ? 0.25 : 0.14) ? { hit: 1 } : { no: 1 }); } return; }
   if (cs.ph === 'quiz') { if (n < s.t || s.i >= P.q.length) return; s.t = n + 1300 + rnd() * 3600; const f = P.q[s.i], a = M ? f.a[others(c)[0]] : f.a[s.sus]; let v = a == null || rnd() > s.sk + 0.15 ? ri(f.o.length) : a; if (f.who && f.o[v] === u) v = (v + 1) % f.o.length; put_({ q: s.i++, v }); return; }
   if (cs.ph !== 'game' || !cs.gg || !in_) return; const g = cs.gg, h = P.g, bad = M && rnd() < s.evil; if (n < g.st) return; if (M && P.gl > 0 && !s.d.gl && n > g.st + 9000) { s.d.gl = 1; if (rnd() < 0.5) put_({ gl: 1 }); }

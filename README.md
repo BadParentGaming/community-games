@@ -24,3 +24,4 @@ Pick Community Games, Bad Parent Party, Screwvivor or Least Games at the top of 
 - Players type `!join CODE` in YouTube chat once; the code is on their phone in the lobby.
 - Nothing is paid until the host presses **Send coins**. It uses the Streamer.bot action **Least Games - Pay**, so chat says "LEAST GAMES".
 - Set "real" to "no, just for fun" to play without coins.
+- Games with a big job (guesser, drivers, storytellers, secret agents, runners, detectives, Corolla Cross drivers) start with a blind vote: a vague question, everybody taps a name, then the game says what the job is. Questions are `BLIND` in `cg-mole-rules.js`.
