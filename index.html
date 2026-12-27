@@ -61,7 +61,7 @@ import {SH} from './cg-all.js';
 import {LR} from './cg-paint.js';
 /* the games with no place of their own are played in tonight's scene */
 LR.p=new Image();LR.p.src=(getComputedStyle(document.documentElement).getPropertyValue('--scn').match(/img\/[\w.]+/)||['img/scn_yard_p.webp'])[0];
-import {drawScene,setScene,sceneOf,small} from './cg-scenes.js';
+import {drawScene,setScene,sceneOf,small} from './cg-scenes.js';import {paint,setLedge} from './cg-visitors.js';
 import {dress} from './cg-lg.js';
 import {watchState} from './cg-home.js';
 import {music,musicOf,soundButtons} from './cg-sound.js';
@@ -74,11 +74,11 @@ const nm=u=>P&&P[u]?P[u].name:'Someone',avOf=u=>{const c=CH[((P||{})[u]||{}).ch]
 /* the place we are waiting in: tonight's lobby, or the picked game's own. It moves here too, not only on the stream */
 let place='';const atPlace=n=>{n=n||window.SCN0;if(n===place)return;place=n;const e=document.documentElement.style,s='url(img/scn_'+n;e.setProperty('--scn',s+'_p.webp)');e.setProperty('--scnw',s+'.webp)');setScene(n)};
 const CALM=matchMedia('(prefers-reduced-motion:reduce)').matches,PY={castle:60,cult:60,dookie:40,blvd:40,train:40,farm:50};small(960,540);
-{let bg=null,lt=0;const step=t=>{requestAnimationFrame(step);if(CALM||document.hidden||t-lt<30||S.LGM)return;const h=body.querySelector('.hero .mv'),pc=isPC(),wait=document.body.dataset.ph!=='play'&&joined;
-  if(!pc||!wait){if(bg){bg.remove();bg=null}}else if(!bg){bg=document.createElement('canvas');bg.id='pcBg';document.body.prepend(bg)}
+{let bg=null,fg=null,lt=0;const step=t=>{requestAnimationFrame(step);if(CALM||document.hidden||t-lt<30||S.LGM)return;const h=body.querySelector('.hero .mv'),pc=isPC(),wait=document.body.dataset.ph!=='play'&&joined;
+  if(!pc||!wait){if(bg){bg.remove();fg.remove();bg=null}}else if(!bg){bg=document.createElement('canvas');bg.id='pcBg';document.body.prepend(bg);/* whoever runs past goes along the bottom of the window, in front of the page */fg=document.createElement('canvas');fg.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40';document.body.append(fg)}
   if(!wait||!(h||bg))return;lt=t;const m=bg||h,w=bg?Math.min(1280,innerWidth):720,H=bg?Math.round(w*innerHeight/innerWidth):480;if(m.width!==w||m.height!==H){m.width=w;m.height=H}const g=m.getContext('2d');
   if(bg){const k=Math.max(w/1344,H/756);g.setTransform(k,0,0,k,(w-1344*k)/2,(H-756*k)/2)}else{const k=720/744;g.setTransform(k,0,0,k,-300*k,-(PY[place]||150)*k)}
-  const ok=drawScene(g,1344,756);m.style.opacity=ok?1:0;g.setTransform(1,0,0,1,0,0);
+  const ok=drawScene(g,1344,756,0,null,bg?'ground':true);if(bg){const q=fg.getContext('2d'),k=Math.max(w/1344,H/756)*.7;if(fg.width!==w||fg.height!==H){fg.width=w;fg.height=H}else q.clearRect(0,0,w,H);if(ok){setLedge([[-400,2320,(H-8-(H-1080*k)/2)/k]]);q.setTransform(k,0,0,k,(w-1920*k)/2,(H-1080*k)/2);paint(q,performance.now()/1000%5200,1);q.setTransform(1,0,0,1,0,0)}}else setLedge(null);m.style.opacity=ok?1:0;g.setTransform(1,0,0,1,0,0);
   if(h&&bg&&ok){if(h.width!==960||h.height!==540){h.width=960;h.height=540}h.getContext('2d').drawImage(bg,0,0,960,540);h.style.opacity=1}};requestAnimationFrame(step)}
 const stop=()=>{music(null);if(chal){chal.stop();chal=null}};
 const buzz=(p,s)=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}try{s&&s()}catch(e){}};

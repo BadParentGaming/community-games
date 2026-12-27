@@ -1,6 +1,6 @@
 // The moving backdrops behind the community games stream: a painted picture whose own pixels move (clouds, leaves, water, flames, bulbs),
 // steered by small motion maps made for each picture, with smoke, sparks and fireworks drawn on top.
-import { visitors } from './cg-visitors.js';
+import { visitors, paint } from './cg-visitors.js';
 const X = 1920 / 1344, V = '3';
 // rows: where each of the three rows of players stands, front first: [feet y, height, widest row]
 const SC = {
@@ -168,11 +168,11 @@ function extras(g, n, t, dt) {
   g.globalAlpha = 1;
 }
 /* paint the current place over the whole picture. dim darkens it when something has to be read on top. Returns false until a picture is there */
-export function drawScene(g, w, h, dim = 0, people = null) {
+export function drawScene(g, w, h, dim = 0, people = null, front = true) {
   if (!want && !cur) nextScene(); const now = performance.now(), dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
   if (want && want !== cur) { const o = L[want] || load(want); if (o.ok) { if (!cur) { cur = want; fade = 0; } else { fade -= dt * 2.4; if (fade <= 0) { fade = 0; cur = want; P = []; } } } } else if (fade < 1) fade = Math.min(1, fade + dt * 1.8);
   if (!cur || !L[cur]) return false; const t = now / 1000 % 5200, k = w / 1920;
   g.save(); g.scale(k, h / 1080); const z = 1.022 + .006 * Math.sin(t * .11), sx = Math.sin(t * .09) * 11, sy = Math.sin(t * .13) * 5; g.translate(960 + sx, 540 + sy); g.scale(z, z); g.translate(-960, -540);
-  g.drawImage(pix(L[cur], t), 0, 0, 1920, 1080); extras(g, cur, t, dt); visitors(g, cur, t, dt); if (people) people(g, SC[cur].rows, t); g.restore();
+  g.drawImage(pix(L[cur], t), 0, 0, 1920, 1080); extras(g, cur, t, dt); visitors(g, cur, t, dt, !!dim || front === 'ground'); if (people) people(g, SC[cur].rows, t); g.restore(); if (front === true) { g.save(); g.scale(k, h / 1080); paint(g, t, 1); g.restore(); }
   if (dim || fade < 1) { g.fillStyle = `rgba(10,5,26,${1 - (1 - dim) * fade})`; g.fillRect(0, 0, w, h); } return true;
 }
