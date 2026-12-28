@@ -1,6 +1,7 @@
 // WHO'S THE MOLE? The look: which painted place each team game happens in, and the light on everything that gets drawn.
 import { rrect } from './cg-games.js';
 import { spr } from './cg-sets.js';
+import { warm } from './cg-mole-props.js';
 import { OL } from './cg-bowling-derby.js';
 /* game: [picture, how dark, which part of it to keep in the middle on a phone (0 left, 1 right)] */
 export const SCENE = {
@@ -11,7 +12,7 @@ export const SCENE = {
   chain: ['scw_temple', 0.36], lights: ['scw_street', 0.45], laser: ['set_laser_s', 0.4], rafts: ['scw_pond', 0.12], drive: ['scw_yard', 0.4], mines: ['scn_farm', 0.45], simon: ['set_lobby_s', 0.5], mail: ['scw_factory', 0.48], tower: ['scw_street', 0.36], pipes: ['scw_factory', 0.55]
 };
 /* paints the place, filling w by h. False until the picture has loaded */
-export const place = (g, id, w, h) => { const s = SCENE[id]; if (!s) return false; const i = spr(s[0]); if (!i) return false; /* the stages have a big sign on top. Come in closer, so it doesn't sit behind the game's own words */ const z = s[0].startsWith('scn_') || s[0] === 'set_lobby_s' ? 1.66 : 1, k = Math.max(w / i.naturalWidth, h / i.naturalHeight) * z, W = i.naturalWidth * k, H = i.naturalHeight * k; g.drawImage(i, (w - W) / 2, z > 1 ? h - H : (h - H) / 2, W, H); g.fillStyle = `rgba(14,6,36,${s[1]})`; g.fillRect(0, 0, w, h); const q = g.createLinearGradient(0, 0, 0, h * 0.3); q.addColorStop(0, 'rgba(14,5,34,.82)'); q.addColorStop(0.5, 'rgba(14,5,34,.5)'); q.addColorStop(1, 'rgba(14,5,34,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h * 0.3); return true; };
+export const place = (g, id, w, h) => { warm(id); const s = SCENE[id]; if (!s) return false; const i = spr(s[0]); if (!i) return false; /* the stages have a big sign on top. Come in closer, so it doesn't sit behind the game's own words */ const z = s[0].startsWith('scn_') || s[0] === 'set_lobby_s' ? 1.66 : 1, k = Math.max(w / i.naturalWidth, h / i.naturalHeight) * z, W = i.naturalWidth * k, H = i.naturalHeight * k; g.drawImage(i, (w - W) / 2, z > 1 ? h - H : (h - H) / 2, W, H); g.fillStyle = `rgba(14,6,36,${s[1]})`; g.fillRect(0, 0, w, h); const q = g.createLinearGradient(0, 0, 0, h * 0.3); q.addColorStop(0, 'rgba(14,5,34,.82)'); q.addColorStop(0.5, 'rgba(14,5,34,.5)'); q.addColorStop(1, 'rgba(14,5,34,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h * 0.3); return true; };
 /* everything is lit from above: lighter on top, darker underneath */
 const HX = {}; const rgb = (c) => { if (HX[c]) return HX[c]; if (typeof c !== 'string' || !/^#[0-9a-f]{6}$/i.test(c)) return null; const n = parseInt(c.slice(1), 16); return (HX[c] = [n >> 16, (n >> 8) & 255, n & 255]); };
 export const tint = (c, a) => { const q = rgb(c); if (!q) return c; const t = a > 0 ? 255 : 0, k = Math.abs(a); return `rgb(${q.map((v) => Math.round(v + (t - v) * k)).join()})`; };
