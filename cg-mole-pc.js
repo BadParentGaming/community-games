@@ -18,8 +18,8 @@ export const pcFix = (VW, { card, fit, wrap }) => {
     pc(g, S, b) { const q = S.g, z = b.h - 40, X = z + 60, w = b.w - X - 10, cx = X + w / 2, im = spr('pz_' + q.pic); this.tl = { cx, y: b.h * 0.36, W: w, m: Math.min(150, w / 2.1) }; this.board(g, S, this.box); fit(g, `Picture ${q.w + 1} of 2`, cx, 60, w, 54, GOLD); if (q.ph === 'show') { fit(g, `${q.ok} of 12`, cx, b.h * 0.42, w, 120, q.ok > 7 ? GRN : RED); fit(g, 'pieces right', cx, b.h * 0.54, w, 46, '#fff'); return; } fit(g, `${q.bd.filter((k) => k >= 0).length} of 12 placed`, cx, 130, w, 36, SOFT); fit(g, 'Your pieces', cx, b.h * 0.3, w, 38, TEAL); this.tray(S).forEach((r) => { if (im) this.piece(g, im, r.k, r.x, r.y, r.w, r.h); g.lineWidth = S.Z.p === r.k ? 9 : 4; g.strokeStyle = S.Z.p === r.k ? GOLD : '#fff'; g.strokeRect(r.x, r.y, r.w, r.h); }); }
   });
   set('whisper', {
-    auto(S) { const q = S.g; if (q.ln.some((l) => l[q.i] === S.me) && S.now > q.at + 15300 && !S.Z.sent && (S.Z.seq || []).length) { S.Z.sent = 1; S.send({ i: q.i, p: S.Z.seq.slice() }); S.re(); } },
-    pc(g, S, b) { const q = S.g, x = S.p.x || {}, me = q.ln.some((l) => l[q.i] === S.me), cx = b.w / 2, y = b.h * 0.56, h = b.h * 0.41; this.lines(g, S, { x: 10, y: 10, w: b.w - 20, h: b.h * 0.52 }); card(g, cx - 430, y, 860, h, 24, me ? GOLD : null); if (me && x.see && S.now < q.at + 3800) { fit(g, 'REMEMBER THIS', cx, y + h * 0.18, 760, 58, GOLD); row6(g, x.see, cx, y + h * 0.53, 760); rrect(g, cx - 380, y + h * 0.86, 760 * clamp((q.at + 3800 - S.now) / 3800, 0, 1), 22, 11); g.fillStyle = TEAL; g.fill(); } else if (me && !S.Z.sent) { fit(g, 'Now make it again', cx, y + h * 0.18, 760, 58, '#fff'); row6(g, S.Z.seq || [], cx, y + h * 0.56, 760); } else wrap(g, me ? 'You passed it on. Hope you got it right!' : q.ln.some((l) => l.indexOf(S.me) > q.i) ? 'Get ready. The pattern is coming down the line to you.' : 'It is out of your hands now.', cx, y + h * 0.5, 760, 50, '#fff', { big: 1, mid: 1 }); }
+    auto(S) { this.late(S); },
+    pc(g, S, b) { this.lines(g, S, { x: 10, y: 10, w: b.w - 20, h: b.h * 0.52 }); this.mine(g, S, { x: b.w / 2 - 430, y: b.h * 0.56, w: 860, h: b.h * 0.41 }); }
   });
   void SFX;
 };
