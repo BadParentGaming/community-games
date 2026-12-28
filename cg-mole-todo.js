@@ -1,6 +1,7 @@
 /* One line for every moment of every game: what do I do right now? The same line works on a player's screen and on the stream.
    Each step says who acts, what they do, and what the others are waiting for. Nothing secret goes in here, because the stream shows it too */
-import { GAMES } from './cg-mole-rules.js';
+import { GAMES, coins } from './cg-mole-rules.js';
+const LAG = { shot: 3000, bridge: 1500, vault: 1200, trophy: 2000, jumper: 2000 };
 const cap = (s) => s[0].toUpperCase() + s.slice(1), ALL = null;
 /* who: a list of players, or ALL. act: what they do. see: what it says to everybody else. o.live: keep doing it, so there is no "you're done" */
 const do_ = (who, act, see, o = {}) => Object.assign({ who, act, see }, o), look = (t) => ({ look: t }), live = (act, who = ALL, see = '') => do_(who, act, see, { live: 1 });
@@ -73,6 +74,8 @@ export const STEP = {
 export const todo = (c, g, me, now, name, mine) => {
   const f = STEP[c.gid]; if (!f || !g) return null; if (now < g.st) return { st: 'look', t: 'Get ready!' };
   let q; const nm = (u) => (u && u === me ? 'you' : name(u) || 'somebody'); try { q = f(g, { al: c.al, nm, me }, now); } catch (e) { return null; }
+  /* what that round was worth. It waits a moment, so it never gives away what is about to happen on screen */
+  if (g.pay && now > g.pay.at + (LAG[c.gid] || 1700) && (!q || q.look)) { const m = g.pay; if (m.p != null) return { st: m.p >= 60 ? 'good' : m.p >= 30 ? 'mid' : 'bad', t: `So far, the team keeps ${m.p}% of the money` }; const r = m.w / Math.max(1, m.of), lost = m.of - m.w; return { st: r >= 0.65 ? 'good' : r >= 0.3 ? 'mid' : 'bad', t: r > 0.99 ? `The team earned all ${coins(m.of)}!` : r < 0.01 ? `The team earned nothing. The Mole gets ${coins(m.of)}` : `The team earned ${coins(m.w)}. The Mole gets ${coins(lost)}` }; }
   if (!q) return { st: 'look', t: me == null ? 'Here\u2019s how it went' : 'Watch what happened' }; if (q.look) return { st: 'look', t: q.look }; if (q.stop) return { st: 'stop', t: q.stop };
   const D = g.did || {}, in_ = (u) => D[u] != null, who = q.who || c.al, left = who.filter((u) => !in_(u)).length;
   if (me == null) { if (q.flip) return { st: 'act', who: name(q.flip), t: 'Watch the lamp, then pick the matching code' }; return { st: 'act', t: q.who && q.who.length <= 2 ? `${q.who.map(name).join(' and ')}: ${q.act}` : q.live || q.who ? cap(q.act) : 'Everybody: ' + q.act }; }
@@ -83,4 +86,4 @@ export const todo = (c, g, me, now, name, mine) => {
   if (!q.live && in_(me)) return { st: 'done', t: left > 0 ? `You\u2019re in! Waiting for ${left} more` : 'You\u2019re in!' };
   void mine; return { st: 'act', t: cap(q.act) };
 };
-export const TODO = { act: ['#ffd84d', '#1a0a10', 'DO THIS'], wait: ['#2b3f86', '#ffffff', 'WAIT'], done: ['#1f8a4c', '#ffffff', 'DONE'], look: ['#6a35c9', '#ffffff', 'WATCH'], stop: ['#d8231c', '#ffffff', 'STOP'] };
+export const TODO = { act: ['#ffd84d', '#1a0a10', 'DO THIS'], wait: ['#2b3f86', '#ffffff', 'WAIT'], done: ['#1f8a4c', '#ffffff', 'DONE'], look: ['#6a35c9', '#ffffff', 'WATCH'], good: ['#1f8a4c', '#ffffff', 'NICE'], mid: ['#ffa62b', '#1a0a10', 'OKAY'], bad: ['#b3241c', '#ffffff', 'OUCH'], stop: ['#d8231c', '#ffffff', 'STOP'] };
