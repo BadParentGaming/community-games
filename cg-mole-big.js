@@ -133,7 +133,7 @@ export const bigGames = ({ shuffle, clue, yes, two, named, LIST, alive, safe, or
     }),
     scale: rounds({
       name: 'Balancing Act', kind: 'move', worth: 'The closer the scale is to level, the more money you earn.', S: [['ask', 24000, 0]], SHOW: 6500,
-      how: ['Everybody has a secret weight from 1 to 9. Only you know yours, unless you tell.', 'Get on the LEFT or the RIGHT of the scale. You can switch as often as you like.', 'Keep it level for three seconds and you get all the money. Otherwise it counts where it stops. You do this three times.'],
+      how: ['Everybody has a secret weight from 1 to 9. Only you know yours, unless you tell.', 'Get on the LEFT or the RIGHT of the scale. You can switch as often as you like.', 'Keep it level for a few seconds and you get all the money. Otherwise it counts where it stops. You do this three times.'],
       mole: 'Lie about your weight. Switch sides at the last second.', gl: 'Throws somebody to the other side.',
       deal(c, g, h) { const al = alive(c.cs), t = {}; al.forEach((u) => { t[u] = 1 + ri(9); }); if (sum(Object.values(t)) % 2) { const u = pick(al); t[u] += t[u] > 1 ? -1 : 1; } h.w = t; al.forEach((u) => { c.picks.x[u] = { kg: t[u] }; }); g.side = {}; g.d = 0; g.kg = null; h.lv = 0; }, ok: (v) => int(v, 0, 1),
       diff(c, g, h) { return sum(alive(c.cs).map((u) => (g.side[u] == null ? 0 : g.side[u] ? h.w[u] : -h.w[u]))); }, off(c, g, h) { return Math.abs(this.diff(c, g, h)) + sum(alive(c.cs).filter((u) => g.side[u] == null).map((u) => h.w[u])); },
@@ -151,7 +151,7 @@ export const bigGames = ({ shuffle, clue, yes, two, named, LIST, alive, safe, or
     }),
     fake: rounds({
       name: 'Spot the Fake', kind: 'memory', worth: 'Every right answer from anybody earns money.', N: 6, S: [['look', 4200, 0], ['ask', 8000, 2000]], SHOW: 4200,
-      how: ['A painting is on the wall for four seconds. Look at everything.', 'The lights go out, and it comes back. It could be the real one, or a fake with something changed.', 'Everybody answers REAL or FAKE alone. There are six paintings.'],
+      how: ['A painting is on the wall for a few seconds. Look at everything.', 'The lights go out, and it comes back. It could be the real one, or a fake with something changed.', 'Everybody answers REAL or FAKE alone. There are six paintings.'],
       mole: 'You know if it is a fake. Say the opposite, but not every time.', gl: 'Changes somebody else\u2019s answer.',
       first(c, g, h) { h.p = shuffle(PICS); h.f = shuffle([0, 0, 0, 1, 1, 1]); h.k = shuffle([1, 2, 3]); }, deal(c, g, h) { g.pic = h.p[g.w]; g.fx = 0; g.a = null; h.a = h.f[g.w]; }, mid(c, g, h) { g.fx = h.a ? [h.k[g.w % 3], 1 + ri(3)] : 0; c.picks.x[M_(c)] = { a: h.a }; }, ok: (v) => int(v, 0, 1), glitch(c, g, h, q) { if (q[0]) { h.v[q[0]] = 1 - h.v[q[0]]; c.story(`changed ${c.name(q[0])}\u2019s answer`); } },
       mark(c, g, h, w) { const r = w.filter((u) => h.v[u] === h.a).length; w.forEach((u) => { if (h.v[u] !== h.a) bump(h, u); }); g.a = h.a; g.ok = r; return (r / Math.max(1, w.length) - 0.3) / 0.65; },
@@ -184,7 +184,7 @@ export const bigGames = ({ shuffle, clue, yes, two, named, LIST, alive, safe, or
     }),
     paint: rounds({
       name: 'Paint the Picture', kind: 'draw', worth: 'Every square with the right color earns money.', N: 2, S: [['look', 7000, 0], ['ask', 34000, 0]], SHOW: 6000,
-      how: ['A tiny picture made of 36 squares shows up for seven seconds. Remember it.', 'Then you paint it again from memory. Some of the squares are yours, and only you can paint them.', 'Tap a square to change its color. Everybody sees the picture come together. You do this twice.'],
+      how: ['A tiny picture made of 36 squares shows up for a few seconds. Remember it.', 'Then you paint it again from memory. Some of the squares are yours, and only you can paint them.', 'Tap a square to change its color. Everybody sees the picture come together. You do this twice.'],
       mole: 'You can always see the picture. Get a few of yours wrong.', gl: 'Ruins three squares that are already painted.',
       first(c, g, h) { h.p = shuffle(PIX); }, deal(c, g, h) { const us = shuffle(alive(c.cs)); h.pic = h.p[g.w]; g.pic = h.pic; g.us = us; g.own = shuffle(range(36)).reduce((o, k, i) => { o[k] = i % us.length; return o; }, Array(36).fill(0)); g.bd = '9'.repeat(36); }, mid(c, g, h) { g.pic = null; c.picks.x[M_(c)] = { pic: h.pic }; },
       input(c, u, m, g, h) { const i = int(m.v, 0, 35), col = int(m.c, 0, 5); if (m.w !== g.w || g.ph !== 'ask' || i == null || col == null || g.us[g.own[i]] !== u) return; g.bd = g.bd.slice(0, i) + col + g.bd.slice(i + 1); void h; return true; },
