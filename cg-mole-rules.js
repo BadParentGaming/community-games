@@ -143,6 +143,8 @@ const AUTO = { roles: 25000, round: 7000, res: 16000, btnres: 8000, talk: 60000,
 const others = (c) => alive(c.cs).filter((u) => u !== c.picks.mole);
 export const roundsFor = (n) => clamp(n - 3, 1, 3);
 /* how many go home this round, so that two are left to face the last quiz */
+/* a bigger team is harder to ruin, so the Mole gets more hacks. Never more than two games out of three */
+export const hacksFor = (o, n, games) => (o === 'none' ? 0 : Number(o) > 0 ? clamp(Math.round(Number(o)), 1, 5) : Math.min(n < 7 ? 2 : n < 10 ? 3 : 4, Math.max(1, Math.floor(games * 2 / 3))));
 /* when nobody goes home: how many lose points after each quiz */
 export const redsNow = (n) => (n > 8 ? 3 : n > 5 ? 2 : 1), LOSE = 2;
 export const cutsNow = (left, r, R) => Math.max(0, Math.ceil((left - 2) / (R - r + 1)));
@@ -153,7 +155,7 @@ const send = (c) => { const P = c.picks; c.cs.us.forEach((u) => { const v = { ro
 export const host = {
   init(c) {
     const us = c.us.slice(), real = us.filter((u) => !u.startsWith('bot_')), pool = c.o.who === 'real people first' && real.length ? real : us, per = clamp(Number(c.o.games) || 2, 1, 2), stay = c.o.out !== 'lowest scores go home', R = stay ? 3 : roundsFor(us.length); c.sentV = {};
-    c.picks = { mole: pool[ri(pool.length)], x: {}, g: null, gl: clamp(Math.round(Number(c.o.glitches)), 0, 5), facts: [], sab: [], q: null, ans: {}, tm: {}, hist: {}, pts: {}, out: {}, ko: {}, exs: {}, fix: {}, od: null, had: {}, qs: shuffle(BLIND.map((_, i) => i)), list: lineUp(per * R, c.o.skip, c.o.last, per), kinds: shuffle(['button', 'envelope']) };
+    c.picks = { mole: pool[ri(pool.length)], x: {}, g: null, gl: hacksFor(c.o.hacks, us.length, per * R), facts: [], sab: [], q: null, ans: {}, tm: {}, hist: {}, pts: {}, out: {}, ko: {}, exs: {}, fix: {}, od: null, had: {}, qs: shuffle(BLIND.map((_, i) => i)), list: lineUp(per * R, c.o.skip, c.o.last, per), kinds: shuffle(['button', 'envelope']) };
     const prize = Math.round(clamp(Number(c.o.prize) || 60, 1, 2000) * 1e6);
     c.cs = { stay: stay ? 1 : 0, us, al: us.slice(), out: {}, ph: 'roles', n: 1, r: 0, R, per, gi: 0, prize, ng: per * R, each: Math.round(prize / (per * R)), real: c.o.real === 'no, just for fun' ? 0 : 1, pot: 0, lost: 0, max: 0, log: [], sus: {}, saw: {}, ids: Object.fromEntries(us.map((u) => [u, [c.name(u), c.ch(u) || '']])), at: c.now(), endsAt: null, done: false }; this.wire(c); if (c.o.pace === 'automatic') c.cs.endsAt = c.startAt + AUTO.roles;
   },
