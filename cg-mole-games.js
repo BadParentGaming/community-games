@@ -5,14 +5,43 @@ export const CAST = 'overalls jeans king monster tuxedo mushroom vamp racer gobl
 export const DISH = ['Baby carrots', 'Pizza', 'Hot sauce', 'Cookies'];
 /* Same Brain: four answers, and no obvious right one */
 const BRAIN = [['Pick a snack for the road', 'Beef jerky', 'Baby carrots', 'Cheese puffs', 'Gummy worms'], ['Pick a number', '3', '7', '11', '42'], ['Where do we hide from a bear?', 'Up a tree', 'In the car', 'Behind Shad', 'We don\u2019t'], ['Pick a color', 'Red', 'Blue', 'Green', 'Purple'], ['Best pizza topping?', 'Pepperoni', 'Pineapple', 'Mushrooms', 'Just cheese'], ['Who drives?', 'Ferb', 'Chickie', 'Duke', 'Sparkles'], ['Pick a superpower', 'Flying', 'Invisible', 'Super strength', 'Never lag'], ['Worst thing to step on?', 'A LEGO', 'Dookie', 'Gum', 'A wet sock'], ['Pick an animal', 'Dog', 'Cat', 'Unicorn', 'Opossum'], ['We have one wish. What is it?', 'Money', 'A nap', 'More Cult Coins', 'Better internet'], ['Pick a dessert', 'Cake', 'Ice cream', 'Donut', 'Cookie'], ['How do we fix the computer?', 'Restart it', 'Hit it', 'Blame Ferb', 'Buy a new one'], ['Pick a direction', 'Up', 'Down', 'Left', 'Right'], ['Best time to go to bed?', '9 o\u2019clock', 'Midnight', '3 in the morning', 'Never'], ['Pick a hat', 'Visor', 'Crown', 'Cowboy hat', 'Viking helmet'], ['Pick a weapon for a food fight', 'Pie', 'Spaghetti', 'Tomato', 'Mashed potatoes'], ['What did the Mole have for lunch?', 'Worms', 'Our money', 'Soup', 'Tacos'], ['Pick a shape', 'Circle', 'Square', 'Triangle', 'Star'], ['Best party game?', 'Bowling', 'Karaoke', 'Charades', 'Hide and seek'], ['Pick a day', 'Monday', 'Friday', 'Saturday', 'Sunday']];
-const SKETCH = [['Carrot', 'Rocket', 'Ice cream cone', 'Pencil', 'Christmas tree', 'Tooth'], ['Unicorn', 'Dog', 'Dinosaur', 'Giraffe', 'Cat', 'Opossum'], ['Toilet', 'Bathtub', 'Bucket', 'Coffee mug', 'Couch', 'Throne'], ['Car', 'Boat', 'Roller skate', 'Train', 'Toaster', 'Shoe'], ['Pizza', 'Clock', 'Bowling ball', 'Sun', 'Donut', 'Wheel of Doom'], ['Crown', 'Castle', 'Birthday cake', 'Jack-o\u2019-lantern', 'Comb', 'Volcano'], ['Spider', 'Crab', 'Octopus', 'Hand', 'Ghost', 'Mop'], ['Guitar', 'Frying pan', 'Sword', 'Shovel', 'Tennis racket', 'Lollipop'], ['House', 'Mailbox', 'Birdhouse', 'Tent', 'Barn', 'Church']];
+/* six things that look alike when they are drawn badly. Any of the six can be the answer */
+const SKETCH = `Pizza|Wagon wheel|Bike tire|Clock|Dartboard|Wheel of Doom
+Basketball|Pumpkin|Beach ball|Orange|Globe|Balloon
+Donut|Tire|Bagel|Toilet seat|Wreath|Life preserver
+Carrot|Ice cream cone|Party hat|Traffic cone|Tornado|Christmas tree
+Pencil|Rocket|Crayon|Candle|Lipstick|Lighthouse
+Lollipop|Magnifying glass|Tennis racket|Frying pan|Hand mirror|Stop sign
+Octopus|Jellyfish|Spider|Crab|Squid|Ant
+Ghost|Tooth|Bell|Lampshade|Skirt|Gumdrop
+Dog|Horse|Cow|Unicorn|Donkey|Goat
+Cat|Fox|Opossum|Mouse|Raccoon|Bunny
+Bucket|Coffee mug|Flower pot|Trash can|Drum|Top hat
+Toilet|Throne|Recliner|Rocking chair|High chair|Car seat
+House|Barn|Church|Birdhouse|Dog house|Outhouse
+Tent|Mountain|Volcano|Pyramid|Witch’s hat|Slice of pizza
+Crown|Castle|Picket fence|Comb|Shark teeth|Birthday cake
+School bus|Train|Fire truck|Camper|Toaster|Loaf of bread
+Car|Roller skate|Skateboard|Shopping cart|Wagon|Tank
+Boat|Taco|Watermelon slice|Bowl|Hammock|Bathtub
+Banana|Moon|Smile|Boomerang|Rainbow|Croissant
+Snake|Worm|Garden hose|River|Spaghetti|Shoelace
+Butterfly|Bow tie|Wrapped candy|Bat|Fish|Airplane
+Hammer|Axe|Golf club|Hockey stick|Cane|Toothbrush
+Mushroom|Umbrella|Tree|Broccoli|Cupcake|Parachute
+Glasses|Bicycle|Handcuffs|Binoculars|Headphones|Mask
+Dookie|Snail|Cinnamon roll|Soft serve|Beehive|Wedding cake
+TV|Microwave|Suitcase|Present|Window|Picture frame
+Clown|Skull|Baby|Robot|Monkey|Teddy bear
+Guitar|Shovel|Broom|Banjo|Canoe paddle|Wooden spoon
+Flower|Fan|Windmill|Pinwheel|Sun|Snowflake`.split('\n').map((l) => l.split('|'));
 
 export const more = ({ shuffle, clue, yes, two, named, LIST, alive, other, order }) => {
   const near = (n, k) => n + ' ' + k + (n === 1 ? '' : 's');
   return {
     sketch: {
       name: 'Bad Sketch', kind: 'draw', role: [2, 'the guessers', 'the guesser'], worth: 'Two drawings. Every one that gets guessed right earns half the money.',
-      how: ['One player is the guesser. Everybody else sees the secret word, and up to six of them get to draw.', 'You take turns adding one single line to the same drawing. You get 9 seconds each.', 'When the lines are done, the guesser picks from six words. Then you do it again with a new guesser.'],
+      how: ['One player is the guesser. Everybody else sees the secret word, and up to six of them get to draw.', 'You take turns adding one single line to the same drawing. You get 9 seconds each.', 'When the lines are done, the guesser picks from six words that would all look a lot alike. Then you do it again with a new guesser.'],
       mole: 'Draw a line that makes it look like something else. If you are the guesser, guess wrong.', gl: 'Adds a scribble right after the next line, and nobody can tell where it came from.',
       LINE: 9000, GUESS: 16000, SHOW: 7000,
       init(c, g, h) { const us = order(c), q = shuffle(SKETCH).slice(0, 2); h.gs = us.slice(0, 2); h.set = q.map((s) => { const o = shuffle(s); return { o, w: ri(o.length) }; }); const pool = [us.slice(1), us.filter((u) => u !== us[1])]; h.dr = [shuffle(pool[0]).slice(0, 6), []]; const rest = pool[1].filter((u) => !h.dr[0].includes(u)); h.dr[1] = shuffle(rest.concat(shuffle(pool[1].filter((u) => h.dr[0].includes(u))).slice(0, Math.max(0, 6 - rest.length)))).slice(0, 6); g.w = 0; g.res = []; g.old = []; this.start(c, g, h); },
