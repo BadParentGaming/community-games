@@ -30,7 +30,7 @@ export const sfxFor = (V, cs, me, now, name, sec, bad) => {
     }
   }
   if (cs.ph === 'cer' && z && z.i >= 0) {
-    const u = z.o[z.i], r = z.res[u], q = z.i * 2 + (r != null ? 1 : 0); if (V.ci !== q) { V.ci = q; V.ty = 0; V.hb = now + 500; if (r != null) { snd(r ? 'red' : 'safe', 1); if (r && u === me) bad(); } }
+    const u = z.o[z.i], r = z.res[u], q = z.i * 2 + (r != null ? 1 : 0); if (V.ci !== q) { V.ci = q; V.ty = 0; V.hb = now + 500; if (r != null) { if (r) { snd('whistle', 0.8); snd('red', 1, { wait: 0.12 }); } else snd('safe', 1); if (r && u === me) bad(); } }
     if (r == null) { const nm = name(u), n = typedN(z.at, now, nm.length); if (n > (V.ty || 0)) { V.ty = n; if (nm[n - 1] !== ' ') snd('key' + (1 + Math.floor(Math.random() * 3)), 0.9, { gap: 0.03 }); if (n === nm.length) { snd('return', 0.7, { wait: 0.25 }); V.hb = now + 750; } } else if (n === nm.length && now > V.hb) { V.hb = now + 780; snd('heart', 1); } }
   }
   /* somebody locked in an answer */
