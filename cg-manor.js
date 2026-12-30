@@ -17,8 +17,10 @@ const inRoom = (x, y) => { for (let p = 0; p < 9; p++) { const [a, b, w, h] = re
 const hall = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS && inRoom(x, y) < 0;
 export const STARTS = [[0, 5], [20, 12], [20, 5], [0, 12], [6, 0], [14, 17], [14, 0], [6, 17], [7, 0], [13, 17], [13, 0], [7, 17], [0, 6], [20, 11], [20, 6], [0, 11]].map(([a, b]) => sq(a, b));
 const next = (s) => { if (isRoom(s)) return DOOR[s].map(([x, y]) => sq(x, y)); const [x, y] = xy(s), o = []; [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => { if (hall(x + a, y + b)) o.push(sq(x + a, y + b)); }); DOOR.forEach((D, p) => D.forEach(([a, b]) => { if (a === x && b === y) o.push(p); })); return o; };
+/* the hallway squares somebody else is standing on: nobody can walk through or stop there, and standing outside a door blocks it */
+export const taken = (pos, me) => new Set(Object.keys(pos || {}).filter((u) => u !== me && pos[u] > 99).map((u) => pos[u]));
 /* everywhere you can get to in n steps. Walking into a room stops you. Gives back place -> the way there */
-export const reach = (from, n) => { const M = { [from]: [from] }; let q = [from]; for (let i = 0; i < n; i++) { const z = []; q.forEach((s) => { if (isRoom(s) && s !== from) return; next(s).forEach((k) => { if (M[k]) return; M[k] = M[s].concat(k); z.push(k); }); }); q = z; } delete M[from]; return M; };
+export const reach = (from, n, no) => { const M = { [from]: [from] }; let q = [from]; for (let i = 0; i < n; i++) { const z = []; q.forEach((s) => { if (isRoom(s) && s !== from) return; next(s).forEach((k) => { if (M[k] || (no && no.has(k))) return; M[k] = M[s].concat(k); z.push(k); }); }); q = z; } delete M[from]; return M; };
 export const steps = (from, to) => { const M = reach(from, 60); return M[to] ? M[to].length - 1 : 99; };
 
 /* ================= painting ================= */
