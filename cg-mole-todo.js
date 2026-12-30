@@ -48,7 +48,7 @@ export const STEP = {
   lift: (g) => (g.ph === 'ask' ? do_(ALL, `pick how many boxes to load. The limit is ${g.L}`) : null),
   pens: (g) => (g.ph === 'ask' ? do_(ALL, `pick the pen you think is yours. Try ${(g.w || 0) + 1} of 5`) : null),
   jumper: (g) => (g.ph === 'say' ? do_(ALL, 'pick one word about what you saw') : g.ph === 'vote' ? do_(ALL, 'vote for who DIDN\u2019T jump') : null),
-  cases: (g) => (g.ph === 'tell' ? do_(ALL, 'tell the team what\u2019s in your suitcase. Truth or lie') : g.ph === 'take' ? do_(ALL, 'take a suitcase') : null),
+  cases: (g) => (g.ph === 'tell' ? do_(ALL, 'tell the team what the X-ray showed you. Truth or lie') : g.ph === 'take' ? do_(ALL, 'take a suitcase') : look('Talk! What did you get? Only you know what was in yours')),
   sink: (g) => (g.ph === 'ask' ? do_(ALL, 'answer the question') : null),
   likely: (g) => (g.ph === 'ask' ? do_(ALL, 'tap who you think most people will pick') : null),
   scale: (g) => (g.ph === 'ask' ? live('get on LEFT or RIGHT until the scale is level') : null),
