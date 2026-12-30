@@ -1,6 +1,6 @@
 // WHO'S THE MOLE? Twenty-six more team games, after Wie is de Mol? (Netherlands), De Mol (Belgium), The Mole (US) and The Traitors.
 // g is what everybody can see, h is what only the referee knows, c.picks.x[u] is what one player alone can see.
-import { PICS } from './cg-mole-more.js';
+import { scene, forge, backs, FOLKS } from './cg-mole-scene.js';
 const rnd = Math.random, ri = (n) => Math.floor(rnd() * n), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sum = (a) => a.reduce((x, y) => x + y, 0), has = (o, u) => !!(o || {})[u], put = (o, k, v) => Object.assign({}, o || {}, { [k]: v }), near = (n, k) => n + ' ' + k + (n === 1 ? '' : 's'), range = (n) => Array.from({ length: n }, (_, i) => i);
 const hash = (seed, u, i) => { let z = seed + i * 7919; for (let k = 0; k < u.length; k++) z = (z * 31 + u.charCodeAt(k)) % 1000003; z = z * 48271 % 2147483647; return z * 48271 % 2147483647; };
 
@@ -150,11 +150,13 @@ export const bigGames = ({ shuffle, clue, yes, two, named, LIST, alive, safe, or
       end(c, g, h) { const al = alive(c.cs), z = h.keep[M_(c)] || 0; c.story(`kept ${z} of 30 coins`); return this.fin(c, g, h, `${Math.round(sum(g.res) / 3 * 100)}% of the coins made it into the hat.` + (g.sv ? ` ${c.name(g.sv)} kept the most and is safe from this quiz.` : ' It was a tie for who kept the most, so nobody is safe.'), null, 0, [two('How many of their 30 coins did the Mole keep in Pass the Hat?', ['10 or fewer', '11 to 20', 'More than 20'], al, (u) => ((h.keep[u] || 0) < 11 ? 0 : (h.keep[u] || 0) < 21 ? 1 : 2)), g.sv ? yes('Did the Mole keep the most in Pass the Hat?', al, (u) => u === g.sv) : null]); }
     }),
     fake: rounds({
-      name: 'Spot the Fake', kind: 'memory', worth: 'Every right answer from anybody earns money.', N: 6, S: [['look', 4200, 0], ['ask', 8000, 2000]], SHOW: 4200,
-      how: ['A painting is on the wall for a few seconds. Look at everything.', 'The lights go out, and it comes back. It could be the real one, or a fake with something changed.', 'Everybody answers REAL or FAKE alone. There are six paintings.'],
-      mole: 'You know if it is a fake. Say the opposite, but not every time.', gl: 'Changes somebody else\u2019s answer.',
-      first(c, g, h) { h.p = shuffle(PICS); h.f = shuffle([0, 0, 0, 1, 1, 1]); h.k = shuffle([1, 2, 3]); }, deal(c, g, h) { g.pic = h.p[g.w]; g.fx = 0; g.a = null; h.a = h.f[g.w]; }, mid(c, g, h) { g.fx = h.a ? [h.k[g.w % 3], 1 + ri(3)] : 0; c.picks.x[M_(c)] = { a: h.a }; }, ok: (v) => int(v, 0, 1), glitch(c, g, h, q) { if (q[0]) { h.v[q[0]] = 1 - h.v[q[0]]; c.story(`changed ${c.name(q[0])}\u2019s answer`); } },
-      mark(c, g, h, w) { const r = w.filter((u) => h.v[u] === h.a).length; w.forEach((u) => { if (h.v[u] !== h.a) bump(h, u); }); g.a = h.a; g.ok = r; return (r / Math.max(1, w.length) - 0.3) / 0.65; },
+      name: 'Spot the Fake', kind: 'memory', worth: 'Every right answer from anybody earns money.', N: 5, S: [['look', (g) => 8000 + g.w * 500, 0], ['ask', 10000, 2500]], SHOW: 7200,
+      how: ['A painting is on the wall for a few seconds. Remember who is in it, where they are, and what they\u2019re wearing.', 'The lights go out, and it comes back. It could be the real one, or a fake with ONE small thing changed, like the color of somebody\u2019s hat.', 'Everybody answers REAL or FAKE alone. There are five paintings, and the fakes get sneakier.'],
+      mole: 'You know if it is a fake, and what is wrong with it. Say the opposite, but not every time.', gl: 'Changes somebody else\u2019s answer.',
+      first(c, g, h) { const K = Object.keys(FOLKS), own = [...new Set(alive(c.cs).map((u) => c.ch(u)))].filter((k) => K.includes(k)); g.pool = own.concat(shuffle(K.filter((k) => !own.includes(k)))).slice(0, Math.max(10, own.length)); h.b = backs(); h.f = shuffle([0, 0, 1, 1, ri(2)]); },
+      deal(c, g, h) { g.pic = scene(5 + g.w, h.b[g.w % h.b.length], g.pool); g.was = g.fx = null; g.a = null; h.a = h.f[g.w]; h.z = null; },
+      mid(c, g, h) { if (h.a) { h.z = forge(g.pic, g.w, g.pool, (k) => FOLKS[k] || k); if (h.z) { h.o = g.pic; g.pic = h.z.s; } else h.a = 0; } c.picks.x[M_(c)] = { a: h.a, t: h.z ? h.z.t : '' }; }, ok: (v) => int(v, 0, 1), glitch(c, g, h, q) { if (q[0]) { h.v[q[0]] = 1 - h.v[q[0]]; c.story(`changed ${c.name(q[0])}\u2019s answer`); } },
+      mark(c, g, h, w) { const r = w.filter((u) => h.v[u] === h.a).length; w.forEach((u) => { if (h.v[u] !== h.a) bump(h, u); }); g.a = h.a; g.ok = r; if (h.z) { g.was = h.o; g.fx = { t: h.z.t, m: h.z.m }; } return (r / Math.max(1, w.length) - 0.3) / 0.55; },
       end(c, g, h) { const z = h.bad[M_(c)] || 0; if (z) c.story(`knew which paintings were fake and got ${z} wrong`); return this.fin(c, g, h, `You were ${Math.round(sum(g.res) / this.N * 100)}% on the money.`, 'At least one of these got a lot of them wrong', 1); }
     }),
     cups: rounds({
