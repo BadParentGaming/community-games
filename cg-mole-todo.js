@@ -17,7 +17,7 @@ export const STEP = {
   whisper: (g, c) => { const u = (g.ln || []).map((l, k) => l[g.ix[k]]).filter(Boolean); return u.length ? live('remember the pattern, then make it again', u, `Wait for the pattern. ${u.map(c.nm).join(' and ')} ${u.length > 1 ? 'have' : 'has'} it now`) : look('Did the pattern make it?'); },
   potluck: (g) => (g.who ? look('Here\u2019s who brought what') : live('pick a dish so every number matches')),
   shhh: (g) => (g.ph === 'look' ? { stop: 'STOP! Don\u2019t touch anything' } : g.ph === 'stir' ? { stop: 'She\u2019s waking up. Stop tapping!' } : live('tap to grab carrots, but keep the noise down')),
-  brain: (g) => (g.cnt ? null : do_(ALL, 'pick the answer everybody else will pick')),
+  brain: (g) => (g.cnt ? null : do_(ALL, g.ph === 'pick' ? 'pick any answer you like' : 'look who picked what, then stay or switch')),
   count: (g, c) => live(`press when it\u2019s time to say ${(g.k || 0) + 1}`, not(c, g.last && g.last.u ? g.last.u : g.last), 'You just went. Let somebody else go'),
   lineup: (g) => (g.ph === 'look' ? look('Remember everybody you see') : g.ph === 'ask' ? do_(ALL, 'pick who is missing') : null),
   wire: (g) => (g.show ? null : do_(ALL, 'cut your wire when you think it hits zero')),
