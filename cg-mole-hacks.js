@@ -8,6 +8,8 @@ export const AGAIN = {
   sketch: 20000, buckets: 11000, piano: 14000, whisper: 15000, shhh: 13000, count: 26000, mission: 15000, maze: 18000, parking: 9000, picture: 14000,
   lights: 10000, rafts: 6000, drive: 4500, mines: 14000, simon: 26000, mail: 12000, tower: 22000, pipes: 17000, paint: 20000
 };
+/* in the games where everybody pulls on the same thing, the Mole secretly pulls harder: about as hard as half of everybody else put together */
+export const pull = (c, u) => (u === c.picks.mole ? Math.max(1.6, (c.cs.al.length - 1) * 0.55) : 1);
 /* how many people one hack reaches: more when the team is bigger, so it is worth about the same to everybody */
 export const hits = (c) => { const n = c.cs.al.length; return n >= 10 ? 3 : n >= 7 ? 2 : 1; };
 const plain = (c, t) => { c.cs.us.map(c.name).sort((a, b) => b.length - a.length).forEach((n) => { t = t.split(n).join('*'); }); return t.replace(/\d+/g, '#'); };

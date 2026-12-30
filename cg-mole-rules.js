@@ -1,7 +1,7 @@
 // WHO'S THE MOLE? The referee: who the Mole is, the team games, the money, the quiz and the eliminations.
 // Nothing here draws anything. cs is what everybody can see. c.picks holds the secrets and never leaves the host page
 // (each player's own secrets go to that player alone, through c.priv).
-import { hits, hacked, AGAIN } from './cg-mole-hacks.js';
+import { hits, hacked, pull, AGAIN } from './cg-mole-hacks.js';
 import { more, moreBot, CAST, DISH } from './cg-mole-games.js';
 import { tvGames, tvBot, TV10 } from './cg-mole-tv.js';
 import { moreGames, moreBot12, MORE12 } from './cg-mole-more.js';
@@ -95,7 +95,7 @@ export const GAMES = {
   piano: {
     name: 'Heavy Lifting', worth: 'Every second the piano spends in the green zone earns money.',
     how: ['The whole team is lifting one piano. Slide your handle up to pull harder and down to ease off.', 'Keep the piano inside the green zone. The zone moves.', 'Some of you are stronger than others, and nobody knows who. If the piano leans, one side is pulling harder.'],
-    mole: 'Pull the wrong way. If it is too low, ease off. If it is too high, pull.', gl: 'Turns two other players\u2019 handles upside down for 8 seconds. It keeps coming back until the game ends.',
+    mole: 'Pull the wrong way. If it is too low, ease off. If it is too high, pull. Nobody knows it, but you are the strongest one here.', gl: 'Turns two other players\u2019 handles upside down for 8 seconds. It keeps coming back until the game ends.',
     SEC: 50,
     init(c, g, h) { const us = shuffle(alive(c.cs)); g.side = Object.fromEntries(us.map((u, i) => [u, i % 2])); h.w = Object.fromEntries(us.map((u) => [u, 0.6 + rnd()])); g.L = 20; g.z = 45; g.tilt = 0; g.in = 0; h.v = 20; h.at = g.st; h.in = 0; h.pubAt = 0; h.bad = {}; h.ph = rnd() * 6; h.a = [20, 20]; us.forEach((u) => { c.picks.x[u] = {}; }); },
     p(c, u) { const q = c.lv()[u], v = q && q.gn === c.cs.n ? Number(q.p) : 20; return clamp(isFinite(v) ? v : 20, 0, 100); },
@@ -103,7 +103,7 @@ export const GAMES = {
     tick(c, g, h) {
       const n = c.now(), t = (n - g.st) / 1000, dt = clamp((n - h.at) / 1000, 0, 0.5), al = alive(c.cs); h.at = n; if (t < 0) return; if (t >= this.SEC) return 'end';
       if (h.gl) { const q = shuffle(al.filter((u) => u !== h.gl)).slice(0, 2); h.flip = { us: q, till: n + 8000 }; c.story(`turned the handles of ${LIST(q.map(c.name))} upside down`); h.gl = null; }
-      const S = [[0, 0], [0, 0]], z = this.zone(h, t); al.forEach((u) => { let p = this.p(c, u); if (h.flip && n < h.flip.till && h.flip.us.includes(u)) p = 100 - p; const s = S[g.side[u]]; s[0] += p * h.w[u]; s[1] += h.w[u]; const e = z - h.v; if (Math.abs(e) > 7 && (p - z) * e < -Math.abs(e) * 8) h.bad[u] = (h.bad[u] || 0) + dt; });
+      const S = [[0, 0], [0, 0]], z = this.zone(h, t); al.forEach((u) => { let p = this.p(c, u); if (h.flip && n < h.flip.till && h.flip.us.includes(u)) p = 100 - p; const s = S[g.side[u]], w = h.w[u] * pull(c, u); s[0] += p * w; s[1] += w; const e = z - h.v; if (Math.abs(e) > 7 && (p - z) * e < -Math.abs(e) * 8) h.bad[u] = (h.bad[u] || 0) + dt; });
       const A = S.map((s) => (s[1] ? s[0] / s[1] : 0)), T_ = al.length ? (S[0][0] + S[1][0]) / (S[0][1] + S[1][1]) : 0; h.v += (T_ - h.v) * Math.min(1, dt / 1.1); h.a = h.a.map((q, i) => q + (A[i] - q) * Math.min(1, dt / 1.1)); if (t > 3 && Math.abs(h.v - z) < 8.5) h.in += dt; if (n - h.pubAt < 190) return; h.pubAt = n; g.L = Math.round(h.v * 10) / 10; g.z = Math.round(z * 10) / 10; g.tilt = Math.round(clamp((h.a[1] - h.a[0]) / 2.4, -14, 14) * 10) / 10; g.in = Math.round(h.in * 10) / 10; return true;
     },
     end(c, g, h) { const al = alive(c.cs), cl = clue(c, Object.fromEntries(al.map((u) => [u, (h.bad[u] || 0) > 3 ? h.bad[u] ** 2 : 0])), 'At least one of these was fighting the team'), z = Math.round(h.bad[c.picks.mole] || 0); if (z > 3) c.story(`pulled the wrong way for ${z} seconds`); return { frac: Math.min(1, h.in / ((this.SEC - 3) * 0.92)), line: `The piano was in the green zone for ${Math.round(h.in)} of ${this.SEC - 3} seconds.`, clue: cl, facts: [two('Which rope was the Mole on in Heavy Lifting?', ['Left', 'Right'], al, (u) => g.side[u]), named(c, cl, 'Heavy Lifting')] }; }

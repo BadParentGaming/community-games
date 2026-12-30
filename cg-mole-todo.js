@@ -44,7 +44,7 @@ export const STEP = {
   move: (g) => (g.ph === 'pass' ? do_(ALL, 'tap a face. If you have the money, it goes to them') : g.ph === 'vote' ? do_(ALL, 'vote for who has the money now') : null),
   trophy: (g, c) => (g.ph === 'look' ? do_([g.kp], 'tell the team a color. Truth or lie', `${c.nm(g.kp)} is looking at the money`) : g.ph === 'vote' ? do_(not(c, g.kp), 'vote for the box to open', 'Keep a straight face. They\u2019re voting') : null),
   peek: (g) => (g.ph === 'ask' ? do_(ALL, 'read the file, or leave it alone') : null),
-  whose: (g) => (g.ph === 'pack' ? do_(ALL, 'pick something to pack') : g.ph === 'ask' ? do_(ALL, 'tap the player you think packed this') : null),
+  whose: (g) => (g.ph === 'pack' ? do_(ALL, 'pick something to pack') : g.ph === 'ask' ? do_(ALL, 'tap a player who fits both clues') : null),
   lift: (g) => (g.ph === 'ask' ? do_(ALL, `pick how many boxes to load. The limit is ${g.L}`) : null),
   pens: (g) => (g.ph === 'ask' ? do_(ALL, `pick the pen you think is yours. Try ${(g.w || 0) + 1} of 5`) : null),
   jumper: (g) => (g.ph === 'say' ? do_(ALL, 'pick one word about what you saw') : g.ph === 'vote' ? do_(ALL, 'vote for who DIDN\u2019T jump') : null),
