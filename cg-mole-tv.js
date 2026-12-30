@@ -1,5 +1,6 @@
 // WHO'S THE MOLE? Ten more team games, borrowed from the TV show and rebuilt so they work with taps alone (nobody needs a microphone).
 // Same shape as cg-mole-games.js: g is what everybody can see, h is what only the referee knows, c.picks.x[u] is what one player alone can see.
+import { hits } from './cg-mole-hacks.js';
 const rnd = Math.random, ri = (n) => Math.floor(rnd() * n), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sum = (a) => a.reduce((x, y) => x + y, 0), has = (o, u) => !!(o || {})[u], put = (o, k, v) => Object.assign({}, o || {}, { [k]: v }), near = (n, k) => n + ' ' + k + (n === 1 ? '' : 's');
 const tally = (v, n) => Array.from({ length: n }, (_, i) => Object.values(v).filter((q) => q === i).length);
 
@@ -86,7 +87,7 @@ export const tvGames = ({ shuffle, clue, yes, two, named, LIST, alive, safe, coi
     mission: {
       name: 'Secret Mission', role: [3, 'the secret agents'], hush: 1, kind: 'guess', worth: 'Three missions. Each one the team finishes earns a third of the money.',
       how: ['One of you is the secret agent. Only the agent knows the move the team has to do, and the agent can\u2019t do it.', 'Everybody tries out moves. The agent can only say YES or NO, but so can anybody else.', 'Get enough players doing the right move at the same time, and the mission is done. Work out whose YES to trust.'],
-      mole: 'You know who the agent is and what the move is. Say YES to the wrong moves.', gl: 'Makes the real agent say YES by mistake.',
+      mole: 'You know who the agent is and what the move is. Say YES to the wrong moves.', gl: 'Makes the real agent say YES by mistake, again and again.',
       T: [26000, 5500],
       init(c, g, h) { h.od = order(c); h.mv = shuffle([0, 1, 2, 3, 4, 5]); g.w = 0; g.res = []; h.old = []; h.bad = {}; h.yes = 0; this.deal(c, g, h); },
       deal(c, g, h) { const al = alive(c.cs), o = h.od.filter((u) => al.includes(u)); h.ag = o[g.w % o.length]; h.tg = h.mv[g.w]; g.mv = {}; g.re = {}; g.need = Math.max(1, Math.ceil((al.length - 1) * 0.7)); g.who = null; g.tg = null; g.ph = 'go'; g.at = Math.max(g.st, c.now()); h.top = 0; al.forEach((u) => { c.picks.x[u] = u === h.ag ? { tg: h.tg } : u === c.picks.mole ? { ag: h.ag, mv: h.tg } : {}; }); },
@@ -97,7 +98,7 @@ export const tvGames = ({ shuffle, clue, yes, two, named, LIST, alive, safe, coi
     auction: {
       name: 'Advantage Auction', kind: 'nerve', safe: 1, worth: 'You start this game with all of the money. Every winning bid comes out of it.',
       how: ['Three things are for sale: a hint, a fixed quiz answer, and safety from this round\u2019s quiz.', 'Everybody bids in secret, with the team\u2019s money. The highest bid wins, and only that bid gets paid.', 'If everybody bids zero, nobody gets it and the team keeps the money. You see all the bids, but only the winner\u2019s name.'],
-      mole: 'Bid high. It looks greedy, not guilty.', gl: 'Doubles somebody else\u2019s bid.',
+      mole: 'Bid high. It looks greedy, not guilty.', gl: 'Doubles somebody else\u2019s bid, on everything from now on.',
       T: [17000, 7500],
       init(c, g, h) { g.w = 0; g.res = []; h.bad = {}; h.win = []; h.sp = 0; g.cap = Math.round(c.cs.each / 3); this.open(c, g, h); },
       open(c, g, h) { h.v = {}; h.t = {}; g.did = {}; g.bids = null; g.win = null; g.ph = 'bid'; g.at = Math.max(g.st, c.now()); blank(c); },
@@ -123,7 +124,7 @@ export const tvGames = ({ shuffle, clue, yes, two, named, LIST, alive, safe, coi
     maze: {
       name: 'Blind Maze', role: [3, 'the runners'], kind: 'move', worth: 'Three runs through a dark maze. Every runner who gets out earns a third of the money.',
       how: ['One player is the runner. The runner can only see a few steps in the dark.', 'Everybody else sees the whole maze, and points the way with arrows. The runner sees how many arrows point each way, but not whose.', 'Something is hunting the runner. If it catches them, that run is over. Then somebody else runs.'],
-      mole: 'Point into dead ends, or straight at the thing in the dark. As the runner, just be slow.', gl: 'Turns everybody\u2019s arrows around for 5 seconds.',
+      mole: 'Point into dead ends, or straight at the thing in the dark. As the runner, just be slow.', gl: 'Turns everybody\u2019s arrows around for 5 seconds. It keeps coming back until the game ends.',
       T: [30000, 5000],
       init(c, g, h) { h.od = order(c); g.w = 0; g.res = []; h.pt = 0; h.bad = {}; this.start(c, g, h); },
       start(c, g, h) { const al = alive(c.cs), o = h.od.filter((u) => al.includes(u)); let m, D; for (let i = 0; i < 40; i++) { m = dig(); D = dists(m, EXIT); if (D[HOME] >= 12 && D[HOME] <= 20) break; } h.m = m; h.d0 = D[HOME]; h.best = h.d0; h.ch = 0; g.run = o[g.w % o.length]; g.p = HOME; g.ph = 'run'; g.ar = [0, 0, 0, 0]; h.ar = {}; h.flip = 0; g.seen = {}; g.ch = null; g.ok = null; g.map = null; g.at = Math.max(g.st, c.now()); h.nx = g.at + 4000; h.mv = 0; this.look(g, h); this.tell(c, g, h); },
@@ -138,12 +139,12 @@ export const tvGames = ({ shuffle, clue, yes, two, named, LIST, alive, safe, coi
     three: {
       name: 'Three Questions', kind: 'mind', worth: 'The better you know each other, the more money you earn.',
       how: ['A question comes up about one of you. That player answers it for real.', 'Everybody else guesses what they said.', 'You see how many got it right, but not who. There are five questions, each about a different player.'],
-      mole: 'Guess wrong. If the question is about you, pick the answer nobody would expect.', gl: 'Makes somebody else\u2019s right guess wrong.',
+      mole: 'Guess wrong. If the question is about you, pick the answer nobody would expect.', gl: 'Makes other people\u2019s right guesses wrong, on every question from now on.',
       T: [13000, 6000],
       init(c, g, h) { h.qs = shuffle(ASK).slice(0, 5); h.od = shuffle(alive(c.cs)); g.w = 0; g.res = []; h.bad = {}; h.old = []; this.ask(c, g, h); },
       ask(c, g, h) { const al = alive(c.cs), o = h.od.filter((u) => al.includes(u)), q = h.qs[g.w]; g.star = o[g.w % o.length]; g.q = q[0].replace('{n}', c.name(g.star)); g.o = q.slice(1); h.in = {}; g.did = {}; g.ans = null; g.ph = 'ask'; g.at = Math.max(g.st, c.now()); blank(c); },
       input(c, u, m, g, h) { if (m.w !== g.w || g.ph !== 'ask' || !(m.v >= 0 && m.v < 4)) return; h.in[u] = Math.floor(m.v); g.did = put(g.did, u, 1); return true; },
-      tick(c, g, h) { const n = c.now(), al = alive(c.cs).filter((u) => u !== g.star); if (g.ph === 'ask') { if (n < g.at + this.T[0] + 400 && !(allDid(c, g) && n > g.at + 3000)) return; const a = h.in[g.star]; if (h.gl && a != null) { const u = shuffle(al.filter((w) => w !== h.gl && h.in[w] === a))[0]; if (u) { h.in[u] = (a + 1) % 4; c.story(`made ${c.name(u)}\u2019s right guess wrong`); } h.gl = null; } const ok = al.filter((u) => a != null && h.in[u] === a); al.forEach((u) => { if (!ok.includes(u)) h.bad[u] = (h.bad[u] || 0) + 1; }); g.ans = a == null ? -1 : a; g.ok = ok.length; g.of = al.length; g.cnt = [0, 1, 2, 3].map((k) => al.filter((u) => h.in[u] === k).length); h.old.push(g.star); g.res = g.res.concat(Math.round(ok.length / Math.max(1, al.length) * 100) / 100); g.ph = 'show'; g.at = n; return true; } if (n < g.at + this.T[1]) return; if (g.w >= 4) return 'end'; g.w++; this.ask(c, g, h); return true; },
+      tick(c, g, h) { const n = c.now(), al = alive(c.cs).filter((u) => u !== g.star); if (g.ph === 'ask') { if (n < g.at + this.T[0] + 400 && !(allDid(c, g) && n > g.at + 3000)) return; const a = h.in[g.star]; if (h.gl && a != null) { shuffle(al.filter((w) => w !== h.gl && h.in[w] === a)).slice(0, 1).forEach((u) => { h.in[u] = (a + 1) % 4; c.story(`made ${c.name(u)}\u2019s right guess wrong`); }); h.gl = null; } const ok = al.filter((u) => a != null && h.in[u] === a); al.forEach((u) => { if (!ok.includes(u)) h.bad[u] = (h.bad[u] || 0) + 1; }); g.ans = a == null ? -1 : a; g.ok = ok.length; g.of = al.length; g.cnt = [0, 1, 2, 3].map((k) => al.filter((u) => h.in[u] === k).length); h.old.push(g.star); g.res = g.res.concat(Math.round(ok.length / Math.max(1, al.length) * 100) / 100); g.ph = 'show'; g.at = n; return true; } if (n < g.at + this.T[1]) return; if (g.w >= 4) return 'end'; g.w++; this.ask(c, g, h); return true; },
       end(c, g, h) { const al = alive(c.cs), p = sum(g.res) / Math.max(1, g.res.length), z = h.bad[c.picks.mole] || 0, cl = clue(c, Object.fromEntries(al.map((u) => [u, (h.bad[u] || 0) > 1 ? h.bad[u] ** 2 : 0])), 'At least one of these guessed wrong a lot'); if (z > 1) c.story(`guessed wrong ${near(z, 'time')}`); return { frac: clamp((p - 0.12) / 0.6, 0, 1), line: `On average, ${Math.round(p * 100)}% of you guessed right.`, clue: cl, facts: [yes('Was one of the Three Questions about the Mole?', al, (u) => h.old.includes(u)), named(c, cl, 'Three Questions')] }; }
     },
     robbery: {
@@ -161,7 +162,7 @@ export const tvGames = ({ shuffle, clue, yes, two, named, LIST, alive, safe, coi
     parking: {
       name: 'Parking Lot', role: [2, 'the Corolla Cross drivers'], kind: 'move', worth: 'Two parking lots. Get the Corolla Cross out of each one to earn half the money.',
       how: ['The Corolla Cross is stuck. The cars around it have to move out of the way.', 'Each of you can only move your own cars. Tap one of yours, then use the arrows.', 'Cars only go forward and back. Everybody can see who drives what, so tell each other when to move.'],
-      mole: 'Be slow, or roll back into the way right after somebody gets out of it.', gl: 'Locks up somebody else\u2019s car for 8 seconds.',
+      mole: 'Be slow, or roll back into the way right after somebody gets out of it.', gl: 'Locks up somebody else\u2019s car for 8 seconds, then does it to another one, until the game ends.',
       T: [70000, 5000],
       init(c, g, h) { g.w = 0; g.res = []; h.bad = {}; h.old = []; h.pt = 0; h.od = order(c); const a = ri(LOTN / 2); h.lv = [a, LOTN / 2 + ri(LOTN / 2)]; this.start(c, g, h); },
       start(c, g, h) { const al = alive(c.cs), o = h.od.filter((u) => al.includes(u)), lead = o[g.w % o.length], us = [lead].concat(shuffle(al.filter((u) => u !== lead))), L = lot(h.lv[g.w]); g.lv = h.lv[g.w]; g.p = L.map(([x, y, , d]) => (d ? y : x)); const own = L.map(() => []); for (let i = 0; i < Math.max(L.length, us.length); i++) own[i % L.length].push(us[i % us.length]); if (us.length > 1 && own[0].length < 2) own[0].push(us[1 + ri(us.length - 1)]); g.own = own.map((o) => o.join(',')); h.d0 = farFrom(g.lv, g.p); h.best = h.d0; g.lk = null; g.ph = 'go'; g.at = Math.max(g.st, c.now()); blank(c); h.old.push(own[0]); },

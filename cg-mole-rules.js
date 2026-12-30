@@ -1,6 +1,7 @@
 // WHO'S THE MOLE? The referee: who the Mole is, the team games, the money, the quiz and the eliminations.
 // Nothing here draws anything. cs is what everybody can see. c.picks holds the secrets and never leaves the host page
 // (each player's own secrets go to that player alone, through c.priv).
+import { hits, hacked, AGAIN } from './cg-mole-hacks.js';
 import { more, moreBot, CAST, DISH } from './cg-mole-games.js';
 import { tvGames, tvBot, TV10 } from './cg-mole-tv.js';
 import { moreGames, moreBot12, MORE12 } from './cg-mole-more.js';
@@ -43,7 +44,7 @@ export const GAMES = {
   vault: {
     name: 'The Vault', worth: 'Every piece of the code that is right earns money.',
     how: ['Your phone shows you your own piece of the code for a few seconds.', 'Remember it, then type it in. The third one goes in backwards.', 'Everybody is on the left lock or the right lock. You only find out how many pieces were wrong on each side.'],
-    mole: 'Type yours wrong. A swapped digit looks like an honest mistake.', gl: 'Mixes up two digits in somebody else\u2019s next piece.',
+    mole: 'Type yours wrong. A swapped digit looks like an honest mistake.', gl: 'Mixes up two digits in somebody else\u2019s piece, on every code from now on.',
     W: [[5, 0], [7, 0], [6, 1]], T: [3500, 3000, 13000, 3800],
     init(c, g, h) { const us = shuffle(alive(c.cs)); g.side = Object.fromEntries(us.map((u, i) => [u, i % 2])); g.w = 0; g.at = g.st; g.ok = []; h.code = {}; h.in = {}; h.wrong = {}; h.miss = {}; us.forEach((u) => { h.code[u] = this.W.map(([n]) => digs(n)); c.picks.x[u] = { code: h.code[u] }; }); g.did = {}; g.total = sum(this.T); },
     part(g, n) { const e = n - g.at; let a = 0; for (let i = 0; i < 4; i++) { a += this.T[i]; if (e < a) return [i, a - e]; } return [4, 0]; },
@@ -55,7 +56,7 @@ export const GAMES = {
   buckets: {
     name: 'Bucket Brigade', worth: 'The more water that reaches the fire, the more money you earn.',
     how: ['You are all in one long line. Five buckets of water go down it, hand to hand.', 'When a bucket gets to you, press PASS while the marker is in the green. Miss it and water spills.', 'You can see how full the bucket was when you got it. Nobody else can.'],
-    mole: 'Press late. A little spill every time is hard to spot.', gl: 'Puts a leak in the next bucket somebody else is holding.',
+    mole: 'Press late. A little spill every time is hard to spot.', gl: 'Makes other people\u2019s buckets leak, over and over, until the game ends.',
     B: 5, S: 3400,
     init(c, g, h) { g.od = shuffle(alive(c.cs)); g.n = 0; g.slots = g.od.length + 2 * (this.B - 1); h.lv = Array(this.B).fill(1); h.e = {}; h.lost = {}; g.got = []; g.gr = Array.from({ length: g.slots }, () => 25 + ri(51)); g.od.forEach((u) => { c.picks.x[u] = { in: {} }; }); this.tell(c, g, h); },
     /* who holds which bucket in time slot s */
@@ -68,11 +69,11 @@ export const GAMES = {
   jar: {
     name: 'Jellybean Jar', worth: 'The closer the team\u2019s average guess is, the more money you earn.',
     how: ['A jar of jellybeans is on the screen. How many are in it?', 'Everybody guesses. The team\u2019s answer is the average of all the guesses.', 'You see every guess afterward, but not who made it.'],
-    mole: 'You can see the real number. Guess wrong, but not wildly wrong.', gl: 'Doubles somebody else\u2019s guess on this jar.',
+    mole: 'You can see the real number. Guess wrong, but not wildly wrong.', gl: 'Doubles other people\u2019s guesses, on every jar from now on.',
     T: [18000, 7500],
     init(c, g, h) { g.w = 0; g.at = g.st; g.did = {}; g.res = []; g.n = [90, 150, 220].map((a) => a + ri(60)); g.seed = ri(1e6); h.in = {}; h.off = {}; alive(c.cs).forEach((u) => { c.picks.x[u] = {}; }); c.picks.x[c.picks.mole] = { n: g.n.slice() }; h.n = g.n; delete g.n; g.show = h.n[0] * 7 + 13; },
     input(c, u, m, g, h) { const v = Math.round(Number(m.v)); if (m.w !== g.w || g.res.length > g.w || !(v > 0) || v > 999) return; h.in[u] = v; g.did = put(g.did, u, 1); return true; },
-    tick(c, g, h) { const n = c.now(), al = alive(c.cs); if (g.res.length === g.w) { const all = al.every((u) => has(g.did, u)); if (all && n < g.at + this.T[0] - 2500) { g.at = n - this.T[0] + 2500; return true; } if (n < g.at + this.T[0] + 500) return; if (h.gl) { const q = al.filter((u) => u !== h.gl && h.in[u]), u = q[ri(q.length)]; if (u) { h.in[u] = Math.min(999, h.in[u] * 2); c.story(`used a hack to double ${c.name(u)}\u2019s guess`); } h.gl = null; } const N = h.n[g.w], v = al.map((u) => h.in[u]).filter(Boolean), avg = v.length ? sum(v) / v.length : 0; al.forEach((u) => { const e = h.in[u] ? Math.abs(h.in[u] - N) / N : 0.6; h.off[u] = (h.off[u] || 0) + (e > 0.3 ? e : 0); if (u === c.picks.mole && h.in[u]) h.m = (h.m || []).concat(h.in[u]); }); const e = Math.abs(avg - N) / N; g.res = g.res.concat({ N, avg: Math.round(avg), v: v.sort((a, b) => a - b), p: v.length ? clamp(1 - (e - 0.03) / 0.22, 0, 1) : 0 }); return true; } if (n < g.at + this.T[0] + this.T[1]) return; if (g.w >= 2) return 'end'; g.w++; g.at = n; g.did = {}; h.in = {}; g.show = h.n[g.w] * 7 + 13; return true; },
+    tick(c, g, h) { const n = c.now(), al = alive(c.cs); if (g.res.length === g.w) { const all = al.every((u) => has(g.did, u)); if (all && n < g.at + this.T[0] - 2500) { g.at = n - this.T[0] + 2500; return true; } if (n < g.at + this.T[0] + 500) return; if (h.gl) { shuffle(al.filter((u) => u !== h.gl && h.in[u])).slice(0, 1).forEach((u) => { h.in[u] = Math.min(999, h.in[u] * 2); c.story(`used a hack to double ${c.name(u)}\u2019s guess`); }); h.gl = null; } const N = h.n[g.w], v = al.map((u) => h.in[u]).filter(Boolean), avg = v.length ? sum(v) / v.length : 0; al.forEach((u) => { const e = h.in[u] ? Math.abs(h.in[u] - N) / N : 0.6; h.off[u] = (h.off[u] || 0) + (e > 0.3 ? e : 0); if (u === c.picks.mole && h.in[u]) h.m = (h.m || []).concat(h.in[u]); }); const e = Math.abs(avg - N) / N; g.res = g.res.concat({ N, avg: Math.round(avg), v: v.sort((a, b) => a - b), p: v.length ? clamp(1 - (e - 0.03) / 0.22, 0, 1) : 0 }); return true; } if (n < g.at + this.T[0] + this.T[1]) return; if (g.w >= 2) return 'end'; g.w++; g.at = n; g.did = {}; h.in = {}; g.show = h.n[g.w] * 7 + 13; return true; },
     end(c, g, h) { const cl = clue(c, h.off, 'At least one of these was way off'); if (h.m) c.story(`guessed ${LIST(h.m)} when the real numbers were ${LIST(h.n.slice(0, h.m.length))}`); return { frac: sum(g.res.map((r) => r.p)) / 3, line: 'Your averages were ' + LIST(g.res.map((r) => r.avg)) + '. The jars held ' + LIST(g.res.map((r) => r.N)) + '.', clue: cl, facts: [named(c, cl, 'Jellybean Jar')] }; }
   },
   bridge: {
@@ -94,7 +95,7 @@ export const GAMES = {
   piano: {
     name: 'Heavy Lifting', worth: 'Every second the piano spends in the green zone earns money.',
     how: ['The whole team is lifting one piano. Slide your handle up to pull harder and down to ease off.', 'Keep the piano inside the green zone. The zone moves.', 'Some of you are stronger than others, and nobody knows who. If the piano leans, one side is pulling harder.'],
-    mole: 'Pull the wrong way. If it is too low, ease off. If it is too high, pull.', gl: 'Turns two other players\u2019 handles upside down for 8 seconds.',
+    mole: 'Pull the wrong way. If it is too low, ease off. If it is too high, pull.', gl: 'Turns two other players\u2019 handles upside down for 8 seconds. It keeps coming back until the game ends.',
     SEC: 50,
     init(c, g, h) { const us = shuffle(alive(c.cs)); g.side = Object.fromEntries(us.map((u, i) => [u, i % 2])); h.w = Object.fromEntries(us.map((u) => [u, 0.6 + rnd()])); g.L = 20; g.z = 45; g.tilt = 0; g.in = 0; h.v = 20; h.at = g.st; h.in = 0; h.pubAt = 0; h.bad = {}; h.ph = rnd() * 6; h.a = [20, 20]; us.forEach((u) => { c.picks.x[u] = {}; }); },
     p(c, u) { const q = c.lv()[u], v = q && q.gn === c.cs.n ? Number(q.p) : 20; return clamp(isFinite(v) ? v : 20, 0, 100); },
@@ -164,7 +165,7 @@ export const redsNow = (n) => (n > 8 ? 3 : n > 5 ? 2 : 1), LOSE = 2;
 export const cutsNow = (left, r, R) => Math.max(0, Math.ceil((left - 2) / (R - r + 1)));
 
 const go = (c, ph, ms) => { const cs = c.cs, pc = 1 + ((SPEED[c.o.speed] || SPEED.relaxed) - 1) * 0.7; if (ms) ms = Math.round(ms * pc); cs.ph = ph; cs.n++; cs.at = c.now(); const auto = c.o.pace === 'automatic'; cs.endsAt = ms ? c.now() + ms : AUTO[ph] && auto ? c.now() + AUTO[ph] * pc : null; };
-const send = (c) => { const P = c.picks; c.cs.us.forEach((u) => { const v = { role: P.mole === u ? 'mole' : 'det', x: has(P.out, u) ? null : P.x[u] || null, ex: has(P.exs, u) ? 1 : 0, fix: has(P.fix, u) ? 1 : 0, tip: (P.tip || {})[u] || null, ko: (P.ko || {})[u] || null, pts: (P.pts || {})[u] || 0, n: c.cs.n }; if (P.mole === u) { v.gl = P.gl; v.glOn = P.arm || (P.g && P.g.gl) ? 1 : 0; } const j = JSON.stringify(v); if (c.sentV[u] !== j) { c.sentV[u] = j; c.priv(u, JSON.parse(j)); } }); };
+const send = (c) => { const P = c.picks; c.cs.us.forEach((u) => { const v = { role: P.mole === u ? 'mole' : 'det', x: has(P.out, u) ? null : P.x[u] || null, ex: has(P.exs, u) ? 1 : 0, fix: has(P.fix, u) ? 1 : 0, tip: (P.tip || {})[u] || null, ko: (P.ko || {})[u] || null, pts: (P.pts || {})[u] || 0, n: c.cs.n }; if (P.mole === u) { v.gl = P.gl; v.glOn = P.arm || (P.g && (P.g.gl || P.g.hk || (P.g.fx_ && c.cs.gid in AGAIN))) ? 1 : 0; } const j = JSON.stringify(v); if (c.sentV[u] !== j) { c.sentV[u] = j; c.priv(u, JSON.parse(j)); } }); };
 
 /* what one round of a game was worth, said right away. Some games pay for each round; the others only have a total so far */
 const PAYS = { vault: 3, jar: 3, bridge: 0, dig: 2, sketch: 2, potluck: 3, brain: 7, lineup: 5, wire: 3, story: 2, mission: 3, maze: 3, robbery: 2, parking: 2, deal: 3, half: 4, many: 4, picture: 2, lamp: 4, move: 4, trophy: 3, peek: 3, whose: 5, lift: 4, jumper: 2, cases: 2, likely: 5, scale: 3, hat: 3, fake: 5, cups: 3, stamp: 3, dial: 4, paint: 2, shot: 4, chain: 0, pipes: 2 }, SOFAR = ['auction', 'three', 'herd', 'hot', 'chests', 'sink', 'cave'];
@@ -244,14 +245,14 @@ export const host = {
     if (cs.ph === 'how') { if (m.gl && u === P.mole) { P.arm = P.arm ? 0 : P.gl > 0 ? 1 : 0; send(c); return; } if (m.rdy && !has(cs.did, u)) { cs.did = put(cs.did, u, 1); c.pub(); } return; }
     if (cs.ph === 'pick') { if (m.v === u || !cs.al.includes(m.v)) return; P.bv[u] = m.v; if (!has(cs.did, u)) { cs.did = put(cs.did, u, 1); c.pub(); } return; }
     if (cs.ph === 'button') { if (has(cs.did, u)) return; cs.did = put(cs.did, u, 1); if (m.hit && !P.hit) P.hit = u; if (P.hit && cs.endsAt > c.now() + 3500) cs.endsAt = c.now() + 1500 + ri(3000); c.pub(); return; }
-    if (cs.ph === 'game' && cs.gg) { if (m.gl) { if (u === P.mole && P.gl > 0 && !P.g.gl) { P.gl--; P.g.gl = u; send(c); } return; } if (c.now() < cs.gg.st) return; if (GAMES[cs.gid].input && GAMES[cs.gid].input(slow(c), u, m, cs.gg, P.g)) { mark(c); send(c); c.pub(); } }
+    if (cs.ph === 'game' && cs.gg) { if (m.gl) { if (u === P.mole && P.gl > 0 && !P.g.gl && !P.g.hk && !(P.g.fx_ && cs.gid in AGAIN)) { P.gl--; P.g.gl = u; send(c); } return; } if (c.now() < cs.gg.st) return; const x = slow(c); if (GAMES[cs.gid].input && hacked(x, cs.gid, cs.gg, P.g, x.now(), () => GAMES[cs.gid].input(x, u, m, cs.gg, P.g))) { mark(c); send(c); c.pub(); } }
   },
   tick(c) {
     const cs = c.cs, P = c.picks; if (!c.story) this.wire(c); if (cs.done || c.t() < 0) { if (c.t() < 0 && !c.sent0) { c.sent0 = 1; } send(c); return; } const n = c.now();
     /* somebody was taken out of the game by the host */
     cs.al.filter((u) => !c.ch(u)).forEach((u) => { this.leave(c, u, 'left'); c.pub(); if (u === P.mole && !['final', 'reveal', 'end'].includes(cs.ph)) { P.q = null; const L = others(c).sort((a, b) => cs.stay ? (P.pts[a] || 0) - (P.pts[b] || 0) : ((P.hist[a] || {}).ok || 0) - ((P.hist[b] || {}).ok || 0)); P.fin = { mole: u, win: L[L.length - 1] || null, sc: {} }; P.sab.push({ g: 'The end', t: 'left before the night was over' }); cs.gg = null; go(c, 'final'); } });
     if (!cs.al.length) { cs.done = true; c.pub(); return; }
-    if (cs.ph === 'game') { const G = GAMES[cs.gid]; if (n < cs.gg.st) { send(c); return; } let r = null; try { r = G.tick(slow(c), cs.gg, P.g); } catch (e) { console.error('mole', e); } if (r === 'end') this.over(c); if (r) { mark(c); send(c); c.pub(); } return; }
+    if (cs.ph === 'game') { const G = GAMES[cs.gid]; if (n < cs.gg.st) { send(c); return; } let r = null; try { const x = slow(c); r = hacked(x, cs.gid, cs.gg, P.g, x.now(), () => G.tick(x, cs.gg, P.g)); } catch (e) { console.error('mole', e); } if (r === 'end') this.over(c); if (r) { mark(c); send(c); c.pub(); } return; }
     if (cs.ph === 'cer') { if (this.cerTick(c)) { send(c); c.pub(); } return; }
     if (cs.ph === 'quiz' && cs.al.every((u) => has(cs.did, u) || (c.off && c.off(u))) && (!cs.endsAt || cs.endsAt > n + 1500)) { cs.endsAt = n + 1500; c.pub(); }
     if (cs.ph === 'pick' && n > cs.at + 5000 && cs.al.every((u) => has(cs.did, u)) && cs.endsAt > n + 2000) { cs.endsAt = n + 2000; c.pub(); }
