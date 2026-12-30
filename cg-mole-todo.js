@@ -24,7 +24,7 @@ export const STEP = {
   trucks: (g) => (g.ph === 'load' ? do_(ALL, 'put your 3 boxes on the trucks') : g.ph === 'vote' ? do_(ALL, 'vote for the driver who looks like the Mole') : null),
   lastout: (g, c) => (g.ph === 'burn' ? live('walk out, or stay and be the last one', g.in, 'You\u2019re out. Watch who stays') : null),
   story: (g, c) => (g.ph === 'pick' ? g.tl.includes(c.me) ? live('get your story straight. The team votes next') : look(`${c.nm(g.tl[0])} and ${c.nm(g.tl[1])} are getting their stories`) : g.ph === 'vote' ? do_(not(c, ...g.tl), 'vote for the story you think is TRUE', 'Make them believe your story') : null),
-  mission: (g) => (g.ph === 'show' ? null : live('try a move, and watch who says YES')),
+  mission: (g) => (g.ph === 'tell' ? do_(ALL, 'tell the team which move it is NOT') : g.ph === 'go' ? live('do the move you think is left') : look('Red means they ruled out the right one. A lie, or a bad tip?')),
   auction: (g) => (g.ph === 'bid' ? do_(ALL, 'make a secret bid, or bid nothing') : null),
   agree: (g) => (g.ph === 'talk' ? live('agree on one player to keep safe') : null),
   maze: (g, c) => (g.ph === 'run' ? do_([g.run], 'move through the maze. Follow the arrows, if you trust them', `Point the way for ${c.nm(g.run)}`, { live: 1, help: 1 }) : null),
