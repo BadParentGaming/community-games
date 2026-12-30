@@ -63,8 +63,8 @@ export const views = ({ card, fit, wrap, short, N, row, B, esc }) => {
       tv(g, S, b) { const q = S.g; fit(g, q.who ? 'The doors are closed! Who brought what?' : `Dinner ${q.w + 1} of 3: the doors close any second`, b.x + b.w / 2, b.y + 44, b.w * 0.92, 50, q.who ? RED : GOLD); this.table(g, S, { x: b.x, y: b.y + 90, w: b.w, h: b.h - 100 }); }
     },
     shhh: {
-      left: (q, n) => secs(q.st + 50000, n), k: () => '',
-      html: () => `<div style="display:flex"><button class="big" data-tap="1" style="flex:1;min-height:104px;font-size:32px;touch-action:none;user-select:none;-webkit-user-select:none">GRAB!</button></div>`,
+      left: (q, n) => secs(q.st + 50000, n), k: (q) => (q.ph === 'look' || q.ph === 'up' ? 1 : 0),
+      html: (S) => `<div style="display:flex"><button class="big" data-tap="1" style="flex:1;min-height:104px;font-size:32px;touch-action:none;user-select:none;-webkit-user-select:none${S.g.ph === 'look' || S.g.ph === 'up' ? ';background:#b81f2c;color:#fff;border-color:#ff8a7a' : ''}">${S.g.ph === 'look' || S.g.ph === 'up' ? 'DON\u2019T TOUCH!' : 'GRAB!'}</button></div>`,
       tap(S) { if (S.g.ph === 'up') return; S.Z2.tp = (S.Z2.n === S.c.n ? S.Z2.tp : 0) + 1; S.Z2.n = S.c.n; snd('step', 0.5, { gap: 0.03 }); },
       down(S) { this.tap(S); }, key(S, k) { if (k === ' ' || k === 'Enter') this.tap(S); },
       phone(g, S, t) { S.live({ tp: S.Z2.n === S.c.n ? S.Z2.tp : 0, gn: S.c.n }); barn(g, S.g, { x: 8, y: 92, w: 344, h: 440 }, t); },
