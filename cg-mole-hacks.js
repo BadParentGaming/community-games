@@ -1,11 +1,12 @@
 // WHO'S THE MOLE: how long a hack lasts. Once the Mole uses one, most of them keep going for the rest of that game.
-// 0 = again every round (or every answer). 'w' = once in every round. A number = again after that many milliseconds.
+// 0 = again every round (or every answer). [0, 0.5] = the same, but only half of the time. 'w' = once in every round. A number = again after that many milliseconds.
 export const AGAIN = {
   jar: 0, half: 0, many: 0, potluck: 0, brain: 0, lineup: 0, wire: 0, three: 0, chests: 0, cave: 0, auction: 0, move: 0,
   whose: 0, pens: 0, cases: 0, sink: 0, likely: 0, hat: 0, fake: 0, cups: 0, stamp: 0, dial: 0, shot: 0, peek: 0, jumper: 0,
+  dig: 0, trucks: 0, story: 0, robbery: 0, trophy: 0, lift: 0, deal: [0, 0.5], agree: 11000, bus: 17000, laser: 15000, lastout: 0, chain: 0,
   vault: 'w', herd: 'w', hot: 'w', lamp: 'w', scale: 8000,
   sketch: 20000, buckets: 11000, piano: 14000, whisper: 15000, shhh: 13000, count: 26000, mission: 15000, maze: 18000, parking: 9000, picture: 14000,
-  lights: 10000, rafts: 6000, drive: 4500, mines: 14000, simon: 26000, mail: 12000, tower: 22000, pipes: 6000, paint: 20000
+  lights: 10000, rafts: 6000, drive: 4500, mines: 14000, simon: 26000, mail: 12000, tower: 22000, pipes: 17000, paint: 20000
 };
 /* how many people one hack reaches: more when the team is bigger, so it is worth about the same to everybody */
 export const hits = (c) => { const n = c.cs.al.length; return n >= 10 ? 3 : n >= 7 ? 2 : 1; };
@@ -17,6 +18,7 @@ export const hacked = (c, id, g, h, n, step) => {
     const F = h.fx_ = h.fx_ || { n: 0, seen: {} }; F.n++; F.at = n; F.w = g.w;
     const a = S.slice(n0); if (a.length) { const k = plain(c, a[0].t); let kept = F.seen[k]; S.length = n0; a.forEach((x) => { if (plain(c, x.t) !== k) S.push(x); else if (!kept) { kept = F.seen[k] = x; S.push(x); } }); if (F.n === 2 && F.seen[k]) F.seen[k].t += ', and kept it going'; }
   }
-  const F = h.fx_, A = AGAIN[id]; if (F && !h.gl && A != null && (A === 'w' ? g.w !== F.w : n >= F.at + A)) h.gl = M;
+  const F = h.fx_, Z = AGAIN[id], A = Array.isArray(Z) ? Z[0] : Z, luck = Array.isArray(Z) ? Z[1] : 1; if (F && luck < 1 && !h.gl) { const k = String(g.w); if (k !== F.k) { F.k = k; F.go = k === String(F.w) ? 0 : Math.random() < luck; } if (!F.go) return r; }
+  if (F && !h.gl && A != null && (A === 'w' ? g.w !== F.w : n >= F.at + A)) h.gl = M;
   return r;
 };

@@ -48,7 +48,7 @@ export const tvGames = ({ shuffle, clue, yes, two, named, LIST, alive, safe, coi
     trucks: {
       name: 'Three Trucks', role: [3, 'the drivers'], kind: 'trust', safe: 1, worth: 'Only the money on one truck counts: the one whose driver looks the most like the Mole.',
       how: ['Three of you are drivers. Everybody secretly loads three boxes of money onto the trucks, any way they like.', 'Then you all vote for the driver who looks the most like the Mole. Only the truck with the most votes counts.', 'So load the truck you think will win the vote. The driver with the fewest votes is safe from this round\u2019s quiz.'],
-      mole: 'Load the truck you think will lose, or talk the vote onto an empty one.', gl: 'Moves three boxes off the truck that counts, after everybody has voted.',
+      mole: 'Load the truck you think will lose, or talk the vote onto an empty one.', gl: 'Moves three boxes off the truck that counts after everybody has voted, every time.',
       T: [24000, 20000, 10000],
       init(c, g, h) { const us = order(c); g.dr = us.slice(0, 3); g.ph = 'load'; g.at = g.st; g.did = {}; h.ld = {}; h.v = {}; g.n = us.length * 3; blank(c); },
       input(c, u, m, g, h) { if (g.ph === 'load' && Array.isArray(m.b)) { const b = g.dr.map((_, i) => clamp(Math.floor(Number(m.b[i])) || 0, 0, 3)); if (sum(b) !== 3) return; h.ld[u] = b; g.did = put(g.did, u, 1); return true; } if (g.ph === 'vote' && m.v >= 0 && m.v < g.dr.length && g.dr[Math.floor(m.v)] !== u) { h.v[u] = Math.floor(m.v); g.did = put(g.did, u, 1); return true; } },
@@ -62,17 +62,17 @@ export const tvGames = ({ shuffle, clue, yes, two, named, LIST, alive, safe, coi
     lastout: {
       name: 'Last One Out', kind: 'nerve', safe: 1, worth: 'The money burns until only one of you is left in the room. The team keeps whatever is left.',
       how: ['You are all in a room with the money. After a few seconds, it starts to burn.', 'Press WALK OUT to leave. The fire goes out when one player is left.', 'That last player is safe from this round\u2019s quiz. If everything burns, nobody is safe.'],
-      mole: 'Stay. Everybody will think you just want to be safe.', gl: 'Makes the money burn three times as fast for 6 seconds.',
+      mole: 'Stay. Everybody will think you just want to be safe.', gl: 'Makes the money burn almost twice as fast for the rest of the game.',
       GRACE: 6000, LEN: 42000,
       init(c, g, h) { g.in = shuffle(alive(c.cs)); g.outs = []; g.m = 1; g.ph = 'burn'; g.at = g.st; h.at = g.st; h.fast = 0; h.pub = 0; blank(c); },
       input(c, u, m, g) { if (!m.go || g.ph !== 'burn' || g.in.length < 2 || !g.in.includes(u) || c.now() < g.st + 1500) return; g.in = g.in.filter((w) => w !== u); g.outs = g.outs.concat({ u, p: Math.round(g.m * 100) }); return true; },
-      tick(c, g, h) { const n = c.now(), dt = clamp(n - h.at, 0, 500); h.at = n; if (g.ph === 'show') return n > g.at + 7000 ? 'end' : undefined; g.in = g.in.filter((u) => c.cs.al.includes(u)); if (h.gl) { h.fast = n + 6000; h.gl = null; c.story('used a hack to make the money burn faster'); } if (n > g.st + this.GRACE) g.m = Math.max(0, g.m - dt * (n < h.fast ? 3 : 1) / this.LEN); g.fast = n < h.fast ? 1 : 0; if (g.in.length < 2 || g.m <= 0) { g.win = g.m > 0 ? g.in[0] || null : null; if (g.win) safe(c, g.win); g.ph = 'show'; g.at = n; return true; } if (n - h.pub > 350) { h.pub = n; return true; } },
+      tick(c, g, h) { const n = c.now(), dt = clamp(n - h.at, 0, 500); h.at = n; if (g.ph === 'show') return n > g.at + 7000 ? 'end' : undefined; g.in = g.in.filter((u) => c.cs.al.includes(u)); if (h.gl) { h.fast = 1e15; h.gl = null; c.story('used a hack to make the money burn faster'); } if (n > g.st + this.GRACE) g.m = Math.max(0, g.m - dt * (n < h.fast ? 1.7 : 1) / this.LEN); g.fast = n < h.fast ? 1 : 0; if (g.in.length < 2 || g.m <= 0) { g.win = g.m > 0 ? g.in[0] || null : null; if (g.win) safe(c, g.win); g.ph = 'show'; g.at = n; return true; } if (n - h.pub > 350) { h.pub = n; return true; } },
       end(c, g) { const al = alive(c.cs), od = g.outs.map((o) => o.u).concat(shuffle(g.in)), half = Math.floor(od.length / 2), M = c.picks.mole, i = od.indexOf(M); if (i >= od.length - 2 && g.m < 0.7) c.story(g.in.includes(M) ? 'stayed in the room while the money burned' : 'was almost the last one out of the room'); return { frac: g.m, line: g.win ? `${c.name(g.win)} was the last one out and is safe from this quiz. ${Math.round(g.m * 100)}% of the money was left.` : 'Nobody would leave, and all of the money burned.', clue: null, facts: [two('When did the Mole walk out in Last One Out?', ['In the first half', 'In the second half, or never'], al, (u) => (od.indexOf(u) < half ? 0 : 1)), yes('Was the Mole one of the last three in the room in Last One Out?', al, (u) => od.indexOf(u) >= od.length - 3)] }; }
     },
     story: {
       name: 'Fact or Fiction', role: [4, 'the storytellers'], kind: 'trust', safe: 1, worth: 'Each time the team votes for the true story, you earn half the money.',
       how: ['Two of you each get a story. One of them is true. The other one is made up, and that player knows it.', 'Everybody else votes for the story they believe. Argue about it!', 'If the team gets fooled, or it\u2019s a tie, the liar is safe from this round\u2019s quiz. You do this twice.'],
-      mole: 'You know which one is true. Vote for the other one, and get people to follow you.', gl: 'Flips somebody else\u2019s vote.',
+      mole: 'You know which one is true. Vote for the other one, and get people to follow you.', gl: 'Flips somebody else\u2019s vote, on every pair of stories.',
       T: [13000, 25000, 8500],
       init(c, g, h) { h.od = order(c); { const S = seen(), f = (t) => Math.min(...t.y.map((y) => S.indexOf(y))); h.tp = shuffle(TALES).sort((a, b) => f(a) - f(b)); } g.w = 0; g.res = []; h.old = []; this.deal(c, g, h); },
       deal(c, g, h) { const al = alive(c.cs), o = h.od.filter((u) => al.includes(u)), q = [o[(g.w * 2) % o.length], o[(g.w * 2 + 1) % o.length]], t = h.tp[g.w], s = ri(2); g.tl = q; g.topic = t.t; h.ok = s; const S = seen(); h.fake = freshest(shuffle(t.n), S).slice(0, 3); h.s = ['', '']; h.s[s] = freshest(shuffle(t.y), S)[0]; h.v = {}; g.v = null; g.s = null; g.ok = null; g.did = {}; g.ph = 'pick'; g.at = Math.max(g.st, c.now()); al.forEach((u) => { c.picks.x[u] = u === q[s] ? { mine: h.s[s] } : u === q[1 - s] ? { lies: h.fake } : u === c.picks.mole ? { ok: s } : {}; }); },
@@ -112,7 +112,7 @@ export const tvGames = ({ shuffle, clue, yes, two, named, LIST, alive, safe, coi
     agree: {
       name: 'Everybody Agrees', kind: 'nerve', safe: 1, worth: 'The faster you agree on one name, the more money you keep.',
       how: ['One of you gets to be safe from this round\u2019s quiz. You have to agree on who.', 'Tap a name. You can switch as often as you like, and you see how many votes everybody has.', 'All but one of you have to be on the same name. The money runs out while you argue.'],
-      mole: 'Keep changing your mind. One more holdout besides you is enough to block it.', gl: 'Moves two other votes to somebody else.',
+      mole: 'Keep changing your mind. One more holdout besides you is enough to block it.', gl: 'Moves two other votes to somebody else, again and again.',
       GRACE: 6000, LEN: 44000,
       init(c, g, h) { g.m = 1; g.cnt = {}; g.ph = 'talk'; g.at = g.st; g.did = {}; h.v = {}; h.t = {}; h.sw = {}; h.at = g.st; h.pub = 0; blank(c); },
       need: (n) => Math.max(1, n - 1),
@@ -150,7 +150,7 @@ export const tvGames = ({ shuffle, clue, yes, two, named, LIST, alive, safe, coi
     robbery: {
       name: 'The Robbery', role: [2, 'the detectives'], kind: 'trust', safe: 1, worth: 'Two robberies. Each time the detective arrests the right thief, you earn half the money.',
       how: ['The lights go out and somebody steals the Golden Carrot. One of you is the thief, and one is the detective.', 'Some of you saw somebody who can\u2019t have done it. Vouch for them. You can also say you saw nothing, or lie.', 'The detective has a list of suspects and makes the arrest. If the thief gets away, the thief is safe from this round\u2019s quiz.'],
-      mole: 'You know who did it. Vouch for the thief. If you are the detective, arrest somebody else.', gl: 'Makes somebody else vouch for the thief.',
+      mole: 'You know who did it. Vouch for the thief. If you are the detective, arrest somebody else.', gl: 'Makes somebody else vouch for the thief, in every robbery.',
       T: [22000, 20000, 9500],
       init(c, g, h) { h.od = order(c); g.w = 0; g.res = []; h.old = []; this.deal(c, g, h); },
       deal(c, g, h) { const al = alive(c.cs), o = h.od.filter((u) => al.includes(u)), M = c.picks.mole; g.det = o[g.w % o.length]; const sus = shuffle(al.filter((u) => u !== g.det)); h.th = sus[0] || g.det; const W = sus.slice(1), blind = Math.max(W.length > 1 ? 1 : 0, Math.round(W.length * 0.2)); h.ev = shuffle([h.th, ...shuffle(W).slice(0, 2)]); h.v = {}; g.said = null; g.did = {}; g.pick = null; g.th = null; g.ph = 'tell'; g.at = Math.max(g.st, c.now()); al.forEach((u) => { c.picks.x[u] = u === g.det ? { ev: h.ev } : u === h.th ? { thief: 1 } : {}; if (u === M && u !== h.th) c.picks.x[u].t = h.th; }); W.forEach((u, i) => { if (i >= blind && W.length > 1) c.picks.x[u].saw = W[(i + 1) % W.length]; }); },
@@ -162,7 +162,7 @@ export const tvGames = ({ shuffle, clue, yes, two, named, LIST, alive, safe, coi
     parking: {
       name: 'Parking Lot', role: [2, 'the Corolla Cross drivers'], kind: 'move', worth: 'Two parking lots. Get the Corolla Cross out of each one to earn half the money.',
       how: ['The Corolla Cross is stuck. The cars around it have to move out of the way.', 'Each of you can only move your own cars. Tap one of yours, then use the arrows.', 'Cars only go forward and back. Everybody can see who drives what, so tell each other when to move.'],
-      mole: 'Be slow, or roll back into the way right after somebody gets out of it.', gl: 'Locks up somebody else\u2019s car for 8 seconds, then does it to another one, until the game ends.',
+      mole: 'Be slow, or roll back into the way right after somebody gets out of it.', gl: 'Locks up somebody else\u2019s car for 8 seconds, then another one, until the game ends. Everybody else just sees a slow driver.',
       T: [70000, 5000],
       init(c, g, h) { g.w = 0; g.res = []; h.bad = {}; h.old = []; h.pt = 0; h.od = order(c); const a = ri(LOTN / 2); h.lv = [a, LOTN / 2 + ri(LOTN / 2)]; this.start(c, g, h); },
       start(c, g, h) { const al = alive(c.cs), o = h.od.filter((u) => al.includes(u)), lead = o[g.w % o.length], us = [lead].concat(shuffle(al.filter((u) => u !== lead))), L = lot(h.lv[g.w]); g.lv = h.lv[g.w]; g.p = L.map(([x, y, , d]) => (d ? y : x)); const own = L.map(() => []); for (let i = 0; i < Math.max(L.length, us.length); i++) own[i % L.length].push(us[i % us.length]); if (us.length > 1 && own[0].length < 2) own[0].push(us[1 + ri(us.length - 1)]); g.own = own.map((o) => o.join(',')); h.d0 = farFrom(g.lv, g.p); h.best = h.d0; g.lk = null; g.ph = 'go'; g.at = Math.max(g.st, c.now()); blank(c); h.old.push(own[0]); },
