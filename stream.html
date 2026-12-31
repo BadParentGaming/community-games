@@ -52,7 +52,7 @@ import {spr,beams,vignette} from './cg-sets.js';
 import {man} from './cg-bowling-derby.js';
 import {dress} from './cg-lg.js';
 import {watchState} from './cg-home.js';
-import {music,musicOf} from './cg-sound.js';
+import {music,musicOf,scenery,PLACE} from './cg-sound.js';
 import {streamNoise} from './cg-noise.js';
 import {paysAll} from './cg-minis.js';
 const {esc,fmt}=S,$=id=>document.getElementById(id);await S.init('stream');
@@ -67,6 +67,7 @@ const p=u=>`<span data-k="${esc((P[u]||{}).ch)}"></span>`,txt=(id,s)=>{const e=$
 // the webcam windows: cut clean through the picture, then framed
 const CAMS=new URLSearchParams(location.search).get('cams')==='0'?[]:[[26,846,380,212],[1514,846,380,212]];if(!CAMS.length)document.querySelectorAll('.tag').forEach(e=>e.remove());
 /* whoever runs past in the waiting screens goes along the tops of these boxes, never behind them */
+const BDK=(cs,c)=>{const b=String(cs&&cs.bd&&(cs.bd.id||cs.bd)||c.opts&&c.opts.board||'');return /farm/i.test(b)?'farm':/blvd|boul/i.test(b)?'blvd':/train|streak/i.test(b)?'train':''};
 const critters=(g,w,h)=>{const e=$('panel'),r=e.classList.contains('low')&&e.style.display!=='none'?e.getBoundingClientRect():null,mid=r&&r.height?r.top*1080/innerHeight+2:1056;setLedge(CAMS.length?[[-200,158,822],[158,410,842],[410,1510,mid],[1510,1728,842],[1728,2120,822]]:[[-200,2120,mid]]);g.save();g.setTransform(w/1920,0,0,h/1080,0,0);g.globalAlpha=1;paint(g,performance.now()/1000%5200,1);g.restore()};
 const cams=(g,w,h)=>{g.setTransform(w/1920,0,0,h/1080,0,0);g.globalAlpha=1;CAMS.forEach(([x,y,W,H])=>{const r=k=>{g.beginPath();g.roundRect(x-k,y-k,W+k*2,H+k*2,12+k)};g.globalCompositeOperation='destination-out';g.fillStyle='#000';r(0);g.fill();g.globalCompositeOperation='source-over';
   g.lineWidth=10;g.strokeStyle='#0a0416';r(3);g.stroke();const e=g.createLinearGradient(x,y,x+W,y+H);e.addColorStop(0,'#4ff0dc');e.addColorStop(.45,'#5bb8ff');e.addColorStop(1,'#d3b2ff');g.lineWidth=5;g.strokeStyle=e;r(3);g.stroke()});g.setTransform(1,0,0,1,0,0)};
@@ -78,9 +79,10 @@ const crowd=(g,rows,t,us)=>{const n=us.length,cap=[9,9,9],per=n<=8?[n,0,0]:n<=17
 const stage=(g,w,h,us)=>{if(!drawScene(g,w,h,0,(q,rows,t)=>crowd(q,rows,t,us),false)){g.fillStyle='#120925';g.fillRect(0,0,w,h)}};let ids0=false;
 let own=null,NB=null,NBk='';const nextBg=(g,w,h,src)=>{if(NBk!==src){NBk=src;NB=null;const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=480;c.height=270;const x=c.getContext('2d');x.filter='blur(7px) saturate(1.15)';x.drawImage(i,-14,-8,508,286);if(NBk===src)NB=c};i.src=src}if(!NB)return false;const t=performance.now()/1000,z=1.06+.03*Math.sin(t*.25);g.drawImage(NB,w/2-w*z/2+Math.sin(t*.2)*w*.012,h/2-h*z/2,w*z,h*z);g.fillStyle='rgba(18,8,44,.52)';g.fillRect(0,0,w,h);beams(g,w,h,t,6,.13);const dt=Math.min(.05,t-(nextBg.t||t));nextBg.t=t;g.save();g.scale(w/1920,h/1080);visitors(g,'any',t,dt,true);g.restore();return true};
 const frame=now=>{const dt=Math.min(.1,(now-last)/1000);last=now;const c=st.challenge||{},gm=G.gameById(c.id),ph=gm?st.phase:'lobby',cv=$('cv'),w=Math.min(1920,innerWidth),h=Math.round(w*innerHeight/innerWidth);
-  {const z=ph!=='lobby'&&!!globalThis.__PZ;$('pz').hidden=!z;if(z&&frame.k===c.seed+ph){music(null);requestAnimationFrame(frame);return}frame.k=z?c.seed+ph:''}
+  {const z=ph!=='lobby'&&!!globalThis.__PZ;$('pz').hidden=!z;if(z&&frame.k===c.seed+ph){music(null);scenery(null);requestAnimationFrame(frame);return}frame.k=z?c.seed+ph:''}
   if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}const g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);
   const on=ph==='challenge'&&c.startAt&&cs.us;{own=gm&&ph!=='lobby'?sceneOf(c.id,c.opts):null;const k=ph==='lobby'?'lobby':own||'g'+c.seed;if(k!==scK){scK=k;own?setScene(own):nextScene()}}
+  scenery(gm&&(ph==='challenge'||ph==='prechallenge')&&!musicOf(gm.id)?PLACE[gm.id==='bad-parent-party'?BDK(cs,c):gm.id]||null:null);
   music(!S.LGM&&gm&&ph==='challenge'?musicOf(c.id):null);if(on){if(!wat||wat.seed!==c.seed)wat={seed:c.seed,draw:SH[c.id].watch()};const o=Object.assign(G.defaults(gm),c.opts||{}),lv={};Object.keys(live).forEach(u=>{if(live[u]&&live[u].seed===c.seed)lv[u]=live[u]});
     try{g.save();wat.draw(g,w,h,{me:null,seed:c.seed,opts:o,limit:c.limit||G.limitOf(gm,o),cs:()=>cs,lv:()=>lv,tape:tapeOf,av,name:nm,now:S.now},(S.now()-c.startAt)/1000,dt);g.restore()}catch(e){console.error('stream view',e)}}
   else{wat=null;g.clearRect(0,0,w,h);if(S.LGM){}else if(ph==='lobby'){ids0=Object.keys(st.board||{}).some(u=>P[u]);stage(g,w,h,Object.keys(P).slice(0,27))}else if(ph==='prechallenge'){if(own)stage(g,w,h,(c.us||Object.keys(P)).filter(u=>P[u]).slice(0,27));else if(!nextBg(g,w,h,pictOf(gm,c.opts))&&!drawScene(g,w,h,.34,null,false))cover(g,'room',w,h)}else{if(!own&&nextBg(g,w,h,pictOf(gm,c.opts)));else if(!drawScene(g,w,h,.3,null,false)){g.fillStyle='#120925';g.fillRect(0,0,w,h)}}}if(!S.LGM||on)cams(g,w,h);if(!S.LGM&&!on)critters(g,w,h);document.body.classList.toggle('idle',S.LGM&&!on);
