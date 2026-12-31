@@ -48,6 +48,7 @@ body[data-ph=play]{overflow:hidden}body[data-ph=play] #in{padding:max(4px,env(sa
 </style>
 </head>
 <body>
+<div id="pz" hidden style="position:fixed;inset:0;z-index:9999;background:rgba(10,4,24,.78);display:grid;place-content:center;text-align:center;touch-action:none"><b style="font:400 58px 'Lilita One',sans-serif;color:#ffe14a;text-shadow:0 4px 0 #0008">PAUSED</b><span style="font:600 19px Fredoka,sans-serif;color:#fff">The host will start it again.</span></div><style>#pz[hidden]{display:none!important}</style>
 <div id="in"><div class="brand" id="brand"><img src="img/logo.webp" alt="Bad Parent Gaming"><div><b>COMMUNITY GAMES</b><small id="sub">Play on your phone, watch on stream</small></div></div><div class="card" id="body"><p>Connecting…</p></div></div>
 <div id="conn" hidden>Reconnecting…</div>
 <script>{const s='url(img/scn_'+['yard','pier','castle','ship','base'][Math.floor(Math.random()*5)],e=document.documentElement.style;e.setProperty('--scn',s+'_p.webp)');e.setProperty('--scnw',s+'.webp)');window.SCN0=s.match(/scn_(\w+)/)[1]}
@@ -149,7 +150,7 @@ function play(c,gm){
     pub:x=>{const n=performance.now(),j=JSON.stringify(x);if(j===pubL||n-pubT<100)return;pubT=n;pubL=j;S.set('live/'+ME,Object.assign({seed:c.seed},x))}};
   chal=G.runChallenge({canvas:$('chalCv'),ctrlEl:$('chalCtrl'),msgEl:$('chalMsg'),statEl:$('chalStat'),clockEl:$('chalClk'),gameId:c.id,opts:c.opts,seed:c.seed,t0:performance.now()+(c.startAt-S.now()),mount:sh.mount,extra,avatar:avOf(ME),wide:wideW,full,...(sh.solo?{tape,onReport:rep,onEnd:s=>rep(Object.assign({},s,{ended:1}))}:sh.own?{tape}:{})});
 }
-S.on('players',v=>{P=S.LGM?dress(v||{},CH):v||{};render()});watchState(v=>{st=v;render()});S.on('cs',v=>{cs=S.dec(v||{});render()});S.on('live',v=>{live=v||{}});S.on('private/'+ME,v=>{priv=v||{};const a=JSON.stringify(priv.yt||0);if(a!==ytSeen){ytSeen=a;render()}});
+S.on('players',v=>{P=S.LGM?dress(v||{},CH):v||{};render()});watchState(v=>{st=v;$('pz').hidden=!(v.phase!=='lobby'&&v.pz&&v.pz.at);render()});['keydown','keyup'].forEach(k=>addEventListener(k,e=>{if(globalThis.__PZ){e.stopImmediatePropagation();e.preventDefault()}},true));S.on('cs',v=>{cs=S.dec(v||{});render()});S.on('live',v=>{live=v||{}});S.on('private/'+ME,v=>{priv=v||{};const a=JSON.stringify(priv.yt||0);if(a!==ytSeen){ytSeen=a;render()}});
 </script>
 </body>
 </html>

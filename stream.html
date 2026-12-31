@@ -34,6 +34,7 @@ body.ru #panel{left:1.2vw;top:11.4vh;transform:none;width:24.4vw;max-height:63.4
 </style>
 </head>
 <body>
+<div id="pz" hidden style="position:fixed;left:50%;top:44vh;transform:translate(-50%,-50%);z-index:50;background:#0f0820ee;border:.5vh solid #ffe14a;border-radius:3vh;padding:2vh 6vh;font:400 11vh 'Lilita One',sans-serif;color:#ffe14a">PAUSED</div>
 <canvas id="cv"></canvas>
 <div class="f top"><img src="img/logo.webp" alt=""><span id="ph">Community Games</span><span id="clk"></span></div>
 <div class="tag" id="tL">FERB</div><div class="tag" id="tR">CHICKIE</div>
@@ -77,6 +78,7 @@ const crowd=(g,rows,t,us)=>{const n=us.length,cap=[9,9,9],per=n<=8?[n,0,0]:n<=17
 const stage=(g,w,h,us)=>{if(!drawScene(g,w,h,0,(q,rows,t)=>crowd(q,rows,t,us),false)){g.fillStyle='#120925';g.fillRect(0,0,w,h)}};let ids0=false;
 let own=null,NB=null,NBk='';const nextBg=(g,w,h,src)=>{if(NBk!==src){NBk=src;NB=null;const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=480;c.height=270;const x=c.getContext('2d');x.filter='blur(7px) saturate(1.15)';x.drawImage(i,-14,-8,508,286);if(NBk===src)NB=c};i.src=src}if(!NB)return false;const t=performance.now()/1000,z=1.06+.03*Math.sin(t*.25);g.drawImage(NB,w/2-w*z/2+Math.sin(t*.2)*w*.012,h/2-h*z/2,w*z,h*z);g.fillStyle='rgba(18,8,44,.52)';g.fillRect(0,0,w,h);beams(g,w,h,t,6,.13);const dt=Math.min(.05,t-(nextBg.t||t));nextBg.t=t;g.save();g.scale(w/1920,h/1080);visitors(g,'any',t,dt,true);g.restore();return true};
 const frame=now=>{const dt=Math.min(.1,(now-last)/1000);last=now;const c=st.challenge||{},gm=G.gameById(c.id),ph=gm?st.phase:'lobby',cv=$('cv'),w=Math.min(1920,innerWidth),h=Math.round(w*innerHeight/innerWidth);
+  {const z=ph!=='lobby'&&!!globalThis.__PZ;$('pz').hidden=!z;if(z&&frame.k===c.seed+ph){music(null);requestAnimationFrame(frame);return}frame.k=z?c.seed+ph:''}
   if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}const g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);
   const on=ph==='challenge'&&c.startAt&&cs.us;{own=gm&&ph!=='lobby'?sceneOf(c.id,c.opts):null;const k=ph==='lobby'?'lobby':own||'g'+c.seed;if(k!==scK){scK=k;own?setScene(own):nextScene()}}
   music(!S.LGM&&gm&&ph==='challenge'?musicOf(c.id):null);if(on){if(!wat||wat.seed!==c.seed)wat={seed:c.seed,draw:SH[c.id].watch()};const o=Object.assign(G.defaults(gm),c.opts||{}),lv={};Object.keys(live).forEach(u=>{if(live[u]&&live[u].seed===c.seed)lv[u]=live[u]});

@@ -12,7 +12,7 @@ export function createEngine(ui) {
   const now = () => S.now(), alive = () => Object.keys(players).filter((u) => players[u] && players[u].status === 'alive'), name = (u) => players[u]?.name || '?';
   const fresh = () => ({ settings: { rules: 15 }, phase: 'lobby', endsAt: null, challenge: null, next: null, results: null, board: {}, lastPts: null, played: 0, priv: {} });
   const save = () => { if (saveT) return; saveT = setTimeout(() => { saveT = null; S.set('hostonly/eng', eng); }, 400); };
-  const publish = () => { clearTimeout(pubT); pubT = setTimeout(() => { S.set('state', { phase: eng.phase, endsAt: eng.endsAt, challenge: eng.challenge, results: eng.results, board: eng.board, last: eng.lastPts, played: eng.played, at: now() }); save(); ui.refresh(); }, 60); };
+  const publish = () => { clearTimeout(pubT); pubT = setTimeout(() => { S.set('state', { phase: eng.phase, endsAt: eng.endsAt, challenge: eng.challenge, results: eng.results, board: eng.board, last: eng.lastPts, played: eng.played, at: now(), pz: eng.pz || null }); save(); ui.refresh(); }, 60); };
   const HOME = 60000; let homeAt = 0; // the results stay up for a minute, then it is back to the home screen
   const setPhase = (p, endsAt = null) => { homeAt = p === 'results' && !endsAt && !S.LGM ? now() + HOME : 0; eng.phase = p; eng.endsAt = endsAt; eng.allEndAt = null; publish(); };
   const privSet = (u, k, v) => { (eng.priv[u] = eng.priv[u] || {})[k] = v; S.set('private/' + u + '/' + k, v); save(); };
@@ -46,7 +46,10 @@ export function createEngine(ui) {
     rk.forEach((r, i) => { const p = n - i + (i === 0 && n > 1 ? 1 : 0), b = eng.board[r.u] || (eng.board[r.u] = { pts: 0, wins: 0, games: 0 }); b.pts += p; b.games++; if (!i) b.wins++; eng.lastPts[r.u] = p; });
     setPhase('results');
   }
-  function toLobby() { eng.party = null; eng.challenge = null; eng.results = null; sx = null; eng.sxSave = null; S.remove('cs'); setPhase('lobby'); }
+  /* pause: the clock stops for everybody, and nothing anybody presses counts until it goes on */
+  const paused = () => !!(eng && eng.pz && eng.pz.at);
+  function pause(on) { if (S.LGM || !eng || on === paused() || (on && eng.phase === 'lobby')) return; const z = eng.pz || { at: 0, off: 0 }, n = S.realNow(); eng.pz = on ? { at: n, off: z.off || 0 } : { at: 0, off: (z.off || 0) + n - z.at }; S.setPause(eng.pz); publish(); }
+  function toLobby() { eng.pz = null; S.setPause(null); eng.party = null; eng.challenge = null; eng.results = null; sx = null; eng.sxSave = null; S.remove('cs'); setPhase('lobby'); }
   /* ---- Bad Parent Party: the board, then a mini game, then the Carrots, then the board again ---- */
   const inParty = () => !!(eng.party && eng.challenge && (eng.challenge.party || eng.challenge.id === PARTY));
   /* the settings a mini game starts out with: its own, then whatever the host saved for it, then a secret word if it needs one */
@@ -64,11 +67,11 @@ export function createEngine(ui) {
   /* Who's the Mole? runs a whole night inside one game: the big button moves it along */
   const mole = () => (eng.phase === 'challenge' && sx && sx.id === 'whos-the-mole' && !sx.cs.done && now() > sx.startAt ? sx : null);
   const next = () => (mole() && eng.endsAt > now() ? SH[sx.id].host.next(sx) : eng.phase === 'results' && inParty() && eng.challenge.party ? toBoard() : eng.phase === 'challenge' && inParty() && eng.challenge.party ? endMini() : eng.phase === 'prechallenge' ? startGame() : eng.phase === 'challenge' ? endGame() : startRules());
-  function onInput(u, key, m) { S.remove('inputs/' + u + '/' + key); if (m && players[u] && m.k === 'cg' && sx && eng.phase === 'challenge' && m.seed === sx.seed) SH[sx.id].host.input(sx, u, m); }
+  function onInput(u, key, m) { S.remove('inputs/' + u + '/' + key); if (m && players[u] && m.k === 'cg' && !paused() && sx && eng.phase === 'challenge' && m.seed === sx.seed) SH[sx.id].host.input(sx, u, m); }
 
   async function boot() {
     const sv = await S.get('hostonly/eng'), f = fresh(); eng = Object.assign(f, sv || {}); eng.settings = Object.assign({ rules: 15 }, eng.settings); ['board', 'priv'].forEach((k) => { eng[k] = eng[k] || {}; }); if (eng.challenge) eng.challenge.opts = eng.challenge.opts || {};
-    players = (await S.get('players')) || {};
+    if (!S.LGM && eng.pz) S.setPause(eng.pz); players = (await S.get('players')) || {};
     if (!S.LGM) {
       /* a game left over from an earlier time is over. A quick refresh of the dock carries on, and a party waits ten minutes for you */
       const old = (await S.get('state')) || {}, away = old.off ? now() - old.off : 0, pt = inParty();
@@ -81,21 +84,21 @@ export function createEngine(ui) {
     S.on('players', (v) => { players = v || {}; ui.refresh(); }); let posT = 0; S.on('pos', (v) => { pos = v || {}; const n = Date.now(); if (n - posT > 700) { posT = n; ui.refresh(); } });
     S.on('live', (v) => { live = v || {}; const n = Date.now(); if (n - rankT > 500) { rankT = n; ui.refresh(); } });
     S.on('inputs', (v) => Object.keys(v || {}).forEach((u) => Object.keys(v[u] || {}).forEach((k) => onInput(u, k, v[u][k]))));
-    S.every(40, () => { if (!sx || eng.phase !== 'challenge') return; const sh = SH[sx.id], n = now(); if (n - (sx.lastTk || 0) < (sh.tickMs || 150) - 8) return; sx.lastTk = n; sh.host.tick(sx); if (sx.id === PARTY && sx.cs.go) return toMini(); if (sx.cs.done === true && !eng.allEndAt) eng.allEndAt = now() + 2500; });
-    S.every(250, () => { const n = now(); if (homeAt && n >= homeAt && eng.phase === 'results') return toLobby(); if (eng.phase === 'challenge' && eng.allEndAt && n >= eng.allEndAt) return next(); if (eng.endsAt && n >= eng.endsAt) next(); });
+    S.every(40, () => { if (!sx || paused() || eng.phase !== 'challenge') return; const sh = SH[sx.id], n = now(); if (n - (sx.lastTk || 0) < (sh.tickMs || 150) - 8) return; sx.lastTk = n; sh.host.tick(sx); if (sx.id === PARTY && sx.cs.go) return toMini(); if (sx.cs.done === true && !eng.allEndAt) eng.allEndAt = now() + 2500; });
+    S.every(250, () => { if (paused()) return; const n = now(); if (homeAt && n >= homeAt && eng.phase === 'results') return toLobby(); if (eng.phase === 'challenge' && eng.allEndAt && n >= eng.allEndAt) return next(); if (eng.endsAt && n >= eng.endsAt) next(); });
     publish();
   }
   /* Least Games: play this one game now, with everybody who is still in */
   function direct(q) { const gm = G.gameById(q.id), us = alive(); if (!gm || !us.length) return; const o = Object.assign(G.defaults(gm), q.opts || {}); eng.party = null; eng.board = {}; eng.results = null; eng.lastPts = null; eng.sxSave = null; eng.priv = {}; sx = null; S.remove('cs'); S.remove('live'); eng.challenge = { id: q.id, opts: o, seed: q.seed, limit: G.limitOf(gm, o), startAt: q.startAt, lgk: q.key }; makeSx(eng.challenge, us); SH[q.id].host.init(sx); setTimeout(() => sx && sx.pub(), 120); setPhase('challenge', q.startAt + eng.challenge.limit * 1000 + 2500); }
   return {
     set saved(f) { api0.saved = f; }, get saved() { return api0.saved; },
-    boot, direct, next, toLobby, inParty, canTune, hold, tune, repick, mole, alive, name, rank, problem, input: (u, m) => onInput(u, 'bot', m),
+    boot, direct, pause, get paused() { return paused(); }, /* change how long players get on the board while a party is going on */ tuneParty(k, v) { if (!inParty()) return; [eng.party && eng.party.opts, eng.challenge && eng.challenge.id === PARTY && eng.challenge.opts, sx && sx.id === PARTY && sx.o].forEach((o) => { if (o) o[k] = v; }); save(); }, next, toLobby, inParty, canTune, hold, tune, repick, mole, alive, name, rank, problem, input: (u, m) => onInput(u, 'bot', m),
     get eng() { return eng; }, get players() { return players; }, get pos() { return pos; }, get live() { return live; }, get sx() { return sx; }, moleGames(L) { eng.moleSkip = L.slice(); save(); },
     /* which mini games the party leaves out. Works in the middle of a party too */
     skipGames(L) { [eng.next && eng.next.id === PARTY && eng.next.opts, eng.party && eng.party.opts, eng.challenge && eng.challenge.id === PARTY && eng.challenge.opts, sx && sx.id === PARTY && sx.o].forEach((o) => { if (o) o.skip = L.slice(); }); if (inParty() && !eng.challenge.party) publish(); save(); },
     setRules(n) { eng.settings.rules = n; save(); }, pick(g) { eng.next = g; save(); ui.refresh(); }, addTime(s) { const m = mole(); if (m) { if (m.cs.endsAt) { m.cs.endsAt += s * 1000; m.pub(); } return; } if (eng.endsAt) { eng.endsAt += s * 1000; publish(); } },
     kick(u) { ['players', 'pos', 'live', 'private', 'joinkeys'].forEach((p) => S.remove(p + '/' + u)); }, resetBoard() { eng.board = {}; eng.lastPts = null; eng.played = 0; publish(); },
-    async reset() { const s = eng.settings, n = eng.next, mu = eng.moleUsed; eng = fresh(); eng.settings = s; eng.next = n; eng.moleUsed = mu; sx = null; await Promise.all(['players', 'pos', 'live', 'inputs', 'private', 'joinkeys', 'cs'].map((p) => S.remove(p))); publish(); }
+    async reset() { const s = eng.settings, n = eng.next, mu = eng.moleUsed; S.setPause(null); eng = fresh(); eng.settings = s; eng.next = n; eng.moleUsed = mu; sx = null; await Promise.all(['players', 'pos', 'live', 'inputs', 'private', 'joinkeys', 'cs'].map((p) => S.remove(p))); publish(); }
   };
 }
 
@@ -110,7 +113,7 @@ export function createBots(E, CH) {
     const a = b.ap; if (a.g.over) return; a.g.step(sx.t() * 1000); const n = performance.now(); if (n - a.at < 380) return; const t = a.g.take(); if (!t) return; a.at = n; const k = 'c' + String(a.n).padStart(4, '0');
     if (!a.n++) S.set('pos/' + u + '/tp', { seed: c.seed, id: a.id, c: { [k]: t } }); else S.set('pos/' + u + '/tp/c/' + k, t);
   }
-  S.every(100, () => { const n = performance.now(), dt = Math.min(0.5, (n - last) / 1000); last = n; const c = E.eng && E.eng.challenge, sx = E.sx; if (!c || E.eng.phase !== 'challenge' || !sx || !sx.cs || sx.t() < ((SH[c.id].solo || SH[c.id].own) ? -3 : 0)) return;
+  S.every(100, () => { const n = performance.now(), dt = Math.min(0.5, (n - last) / 1000); last = n; const c = E.eng && E.eng.challenge, sx = E.sx; if (!c || E.paused || E.eng.phase !== 'challenge' || !sx || !sx.cs || sx.t() < ((SH[c.id].solo || SH[c.id].own) ? -3 : 0)) return;
     sx.us.filter(isBot).forEach((u) => { const b = B[u] = B[u] || { u }; if (SH[c.id].solo || SH[c.id].own) return auto(b, c, sx); if (!b.sh || b.sh.seed !== c.seed) b.sh = { seed: c.seed, next: 0, x: 40 + Math.random() * 280 }; SH[c.id].bot && SH[c.id].bot(b, sx, (m) => E.input(u, Object.assign({ seed: c.seed }, m, { k: 'cg' })), dt, S.now, (x) => S.set('live/' + u, Object.assign({ seed: c.seed }, x))); }); });
   /* bots left over from before get their proper names too */
   if (!S.LGM) Object.keys(E.players).filter(isBot).forEach((u) => { const p = E.players[u], c = CH[p.ch]; if (c && /^Bot /.test(p.name) && c.name !== p.name) S.set('players/' + u + '/name', c.name); });

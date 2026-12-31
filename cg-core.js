@@ -33,7 +33,12 @@ export const newKey = (p) => impl.key(mp(p));
 export const onDisconnectSet = (p, v) => impl.onDisconnectSet(mp(p), v);
 export const onConnected = (cb) => impl.connected(cb);
 export const TS = () => impl.TS;
-export const now = () => Date.now() + (SV.offset || 0);
+/* the game clock. A pause stops it for everybody at the same moment, and it goes on from there afterward, so no game ever notices.
+   PZ.at: when the pause began (0 when playing), PZ.off: how long all pauses so far took */
+let PZ = {}, PA = null, PO = 0; const rp = typeof performance !== 'undefined' ? performance.now.bind(performance) : () => Date.now();
+export const realNow = () => Date.now() + (SV.offset || 0);
+export const now = () => (PZ.at || realNow()) - (PZ.off || 0);
+export const setPause = (p) => { PZ = p || {}; const on = !!PZ.at; if (!setPause.p) { setPause.p = 1; try { performance.now = () => (PA == null ? rp() : PA) - PO; } catch (e) { } } if (on && PA == null) PA = rp(); else if (!on && PA != null) { PO += rp() - PA; PA = null; } globalThis.__PZ = on; };
 export async function hostLogin(email, pw) { SV.uid = await impl.hostLogin(email, pw); return SV.uid; }
 export async function hostLogout() { await impl.logout(); SV.uid = null; }
 /* Firebase turns objects with number keys into arrays. These keep such maps as maps. */

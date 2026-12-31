@@ -10,7 +10,7 @@ export function staleIn(v, now) {
 }
 export function watchState(cb) {
   let t = null; S.on('state', (v) => {
-    clearTimeout(t); v = v || {}; if (S.LGM) return cb(v);
+    clearTimeout(t); v = v || {}; if (S.LGM) return cb(v); S.setPause(v.phase && v.phase !== 'lobby' ? v.pz : null);
     const go = () => { const ms = staleIn(v, S.now()); if (!ms) return cb({ phase: 'lobby', board: v.board, played: v.played }); if (ms < 2e9) t = setTimeout(go, ms + 50); };
     if (staleIn(v, S.now())) cb(v); go();
   });
