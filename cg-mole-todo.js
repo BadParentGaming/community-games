@@ -53,7 +53,7 @@ export const STEP = {
   cases: (g) => (g.ph === 'tell' ? do_(ALL, 'tell the team what the X-ray showed you. Truth or lie') : g.ph === 'take' ? do_(ALL, 'take a suitcase') : look('Talk! What did you get? Only you know what was in yours')),
   sink: (g) => (g.ph === 'ask' ? do_(ALL, 'answer the question') : null),
   likely: (g) => (g.ph === 'ask' ? do_(ALL, 'tap who you think most people will pick') : null),
-  scale: (g) => (g.ph === 'ask' ? live('get on LEFT or RIGHT until the scale is level') : null),
+  scale: (g) => (g.ph === 'ask' ? live('put your bag on LEFT or RIGHT until the scale is level') : null),
   hat: (g) => (g.ph === 'ask' ? do_(ALL, 'put in some of your 10 coins, or keep them') : null),
   fake: (g) => (g.ph === 'look' ? look('Look at everything in the painting') : g.ph === 'ask' ? do_(ALL, 'is this one REAL or FAKE?') : null),
   cups: (g) => (g.ph === 'look' ? look('Keep your eyes on the carrot') : g.ph === 'ask' ? do_(ALL, 'tap the cup with the carrot') : null),
