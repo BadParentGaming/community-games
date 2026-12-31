@@ -15,13 +15,18 @@ const Q = {
 };
 const play = (a, wait = 0, gap = 0.17) => a && snd(a[0], a[1], { rate: (a[2] || 1) * (0.94 + Math.random() * 0.12), wait, gap });
 const num = (s) => { const m = /-?\d[\d,]*(\.\d+)?/.exec(String(s || '')); return m ? Number(m[0].replace(/,/g, '')) : null; };
+/* games with a clock for each turn or question. The rest only have the big clock. Quick Draw and Don't Blink are left out on purpose: a tick would give the signal away */
+const TURNS = new Set(['which-cult-member', 'cornered', 'who-dookied', 'cult-domination', 'corrupt-sparkles', 'bad-parent-party', 'plinko', 'rps-tourney', 'pick-side', 'pixel-painter', 'face-off', 'busy-streets']);
+const TICKER = {}; /* one little sound for each number, a bit higher every time */
+const count = (key, left, from = 5) => { const l = Math.ceil(left); if (TICKER.k !== key) { TICKER.k = key; TICKER.l = null; } if (l === TICKER.l) return; const had = TICKER.l; TICKER.l = l; if (had != null && l > 0 && l <= from && l < had) snd('beep', l > 3 ? 0.45 : 0.65, { rate: 1 + (from - l) * 0.05, same: 1, gap: 0.3 }); };
 let V = {};
 /* called for every frame on the stream. phase: what the site is doing, t: seconds into the game, limit: how long it lasts */
-export const streamNoise = (id, seed, phase, cs, t, limit) => {
+export const streamNoise = (id, seed, phase, cs, t, limit, left = 0, now = 0) => {
   const k = seed + phase; if (V.k !== k) { const first = V.k === undefined; V = { k, p: phase }; if (first) return; if (phase === 'prechallenge') snd('whoosh', 0.9); if (phase === 'results' && !V.r) { snd('drum', 0.7); snd('cheer', 0.8, { wait: 0.9 }); } }
-  if (phase !== 'challenge') return; const own = Q[id];
-  const c = Math.floor(t); if (t < 0 && c >= -3 && V.c !== c) { V.c = c; if (own) snd('beep', 0.7); } if (t >= 0 && V.c !== 'go') { V.c = 'go'; if (own && t < 1.5) snd('go', 0.9); }
-  if (!own || !cs || t < 0) return; const l = Math.ceil(limit - t); if (!cs.done && l !== V.l && l > 0 && l <= 5) { V.l = l; snd('tock', 1); } if (cs.done && !V.d) { V.d = 1; if (t > 3) snd('buzzer', 0.45); }
+  if (phase === 'prechallenge' && left > 0) count(k + 'p', left);
+  if (phase !== 'challenge' || id === 'whos-the-mole') return; const own = Q[id];
+  if (t < 0) count(k + 's', -t); else { const a = cs && cs.act, d = !cs || cs.done || !TURNS.has(id) ? 0 : id === 'bad-parent-party' ? (cs.ph === 'go' && a && a.length === 1 && ((cs.st || {})[a[0]] || {}).s === 'roll' ? cs.st[a[0]].dl : 0) : cs.endsAt || 0; if (d > now) count(k + 't' + (cs.tn || cs.round || cs.rd || 0) + (cs.phase || cs.ph || ''), (d - now) / 1000); else if (left > 0 && !(cs && cs.done)) count(k + 'e', left); } if (t >= 0 && V.c !== 'go') { V.c = 'go'; if (own && t < 1.5) snd('go', 0.9); }
+  if (!own || !cs || t < 0) return; if (cs.done && !V.d) { V.d = 1; if (t > 3) snd('buzzer', 0.45); }
   const R = cs.rank || [], n = {}; if (!R.length) return; R.forEach((r) => { n[r.u] = [num(r.lab), r.p || 0, r.fail ? 1 : 0, r.done ? 1 : 0, r.lab]; }); const w = V.n; V.n = n; if (!w || cs.done && V.e) return; if (cs.done) V.e = 1;
   let i = 0; R.forEach((r) => { const a = w[r.u], b = n[r.u]; if (!a) return; if (b[2] && !a[2]) play(own.f || ['aww', 0.7], i++ * 0.09, 0.08); else if (b[3] && !a[3]) play(own.d || ['safe', 0.6], i++ * 0.09, 0.3); else if ((b[0] != null && a[0] != null && b[0] > a[0]) || b[1] > a[1] + 0.012 || (b[0] == null && b[4] !== a[4])) play(own.s, Math.min(0.4, i++ * 0.1), own.gap || 0.17); else if (own.n && b[0] != null && a[0] != null && b[0] < a[0]) play(own.n, 0, 0.5); });
   const top = R[0].u; if (V.top && V.top !== top && t > 4 && t - (V.tt || 0) > 6) { V.tt = t; snd('reveal', 0.45); } V.top = top;
