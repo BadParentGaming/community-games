@@ -92,7 +92,7 @@ const noise = (V, cs, now, me) => {
   if (cs.ph === 'place' && Z.pool < w.pool) snd('step', cs.lu === me ? 1 : 0.7);
   if (go && w.ph === 'go' && Z.tn === w.tn && Z.left < w.left) [0, 1, 2].slice(0, w.left - Z.left).forEach((i) => snd('step', 1, { wait: i * 0.11, gap: 0 }));
   if (go && Z.tn !== w.tn) snd(cs.act === me ? 'go' : 'drum', cs.act === me ? 0.8 : 0.45);
-  if (Z.at && Z.at !== w.at) { if (cs.bt.mv) { snd('whoosh', 0.8); [0, 1, 2].forEach((i) => snd('step', 0.8, { wait: 0.15 + i * 0.13, gap: 0 })); } else snd('clatter', 0.9); }
+  if (Z.at && Z.at !== w.at) { if (cs.bt.mv) { snd('whoosh', 0.8); [0, 1, 2].forEach((i) => snd('step', 0.8, { wait: 0.15 + i * 0.13, gap: 0 })); } else snd('dice', 1); }
   /* the dice have landed */
   if (cs.bt && !cs.bt.mv && V.hit !== cs.bt.at && now - cs.bt.at > 1050) { V.hit = cs.bt.at; const b = cs.bt; if (now - b.at < 4000) { if (b.win) { snd('boom', 0.75); if (b.u === me) snd('cheer', 0.55, { wait: 0.2 }); else if (b.v === me) snd('aww', 0.6, { wait: 0.2 }); } else snd('mitt', 1); } }
   if (Z.st > w.st) snd('coins', 0.9); if (Z.nc > w.nc) snd('flip', 1);
