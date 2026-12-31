@@ -5,6 +5,8 @@ const LAG = { shot: 3000, bridge: 1500, vault: 1200, trophy: 2000, jumper: 2000 
 const cap = (s) => s[0].toUpperCase() + s.slice(1), ALL = null;
 /* who: a list of players, or ALL. act: what they do. see: what it says to everybody else. o.live: keep doing it, so there is no "you're done" */
 const do_ = (who, act, see, o = {}) => Object.assign({ who, act, see }, o), look = (t) => ({ look: t }), live = (act, who = ALL, see = '') => do_(who, act, see, { live: 1 });
+/* only the player doing it knows it is them. The stream just says somebody */
+const anon = (o) => Object.assign(o, { anon: 1 });
 const not = (c, ...u) => c.al.filter((x) => !u.includes(x));
 export const STEP = {
   vault: (g, c, now) => { const [p] = GAMES.vault.part(g, now), bk = GAMES.vault.W[g.w] && GAMES.vault.W[g.w][1]; return p === 0 ? look('Remember your piece of the code') : p === 1 ? look('Keep it in your head') : p === 2 ? do_(ALL, bk ? 'type your piece BACKWARDS, then press OK' : 'type your piece, then press OK') : look('The locks are checking the code'); },
@@ -13,7 +15,7 @@ export const STEP = {
   bridge: (g, c, now) => { const u = g.od[g.i]; if (g.took.length > g.i) return look('Is the plank safe?'); if (now < g.at + GAMES.bridge.LOOK) return look(!c.me ? 'Players: watch YOUR screen for a green plank' : c.me === u ? 'Some of them are getting a look at your row' : 'Watch for a GREEN plank! You might not get one'); return do_([u], 'decide who to believe, then tap a plank', 'Point at the plank ' + c.nm(u) + ' should step on. Bluff if you want', { help: 1 }); },
   piano: () => live('slide your handle to keep the piano in the green'),
   dig: (g) => (g.ph === 'tell' ? do_(ALL, 'tell the team your hint') : g.ph === 'vote' ? do_(ALL, 'tap the mound you want to dig up') : null),
-  sketch: (g, c) => (g.ph === 'draw' ? live('draw ONE line of the secret word', [g.od[g.i]], `${c.nm(g.od[g.i])} is adding a line`) : g.ph === 'guess' ? do_([g.guesser], 'pick what the drawing is', `${c.nm(g.guesser)} is guessing. Don\u2019t say it!`) : null),
+  sketch: (g, c) => (g.ph === 'draw' ? anon(live('draw ONE line of the secret word', [g.od[g.i]], 'Somebody is adding a line')) : g.ph === 'guess' ? do_([g.guesser], 'pick what the drawing is', `${c.nm(g.guesser)} is guessing. Don\u2019t say it!`) : null),
   whisper: (g, c) => { const u = (g.ln || []).map((l, k) => l[g.ix[k]]).filter(Boolean); return u.length ? live('remember the pattern, then make it again', u, `Wait for the pattern. ${u.map(c.nm).join(' and ')} ${u.length > 1 ? 'have' : 'has'} it now`) : look('Did the pattern make it?'); },
   potluck: (g) => (g.who ? look('Here\u2019s who brought what') : live('pick a dish so every number matches')),
   shhh: (g) => (g.ph === 'look' ? { stop: 'STOP! Don\u2019t touch anything' } : g.ph === 'stir' ? { stop: 'She\u2019s waking up. Stop tapping!' } : live('tap to grab carrots, but keep the noise down')),
@@ -35,7 +37,7 @@ export const STEP = {
   herd: (g, c) => (g.ph === 'go' ? do_(ALL, 'press GO when you think your elephant is the lightest one left', '', { gone: g.row.map((r) => r.u) }) : null),
   half: (g) => (g.ph === 'cut' ? do_(ALL, 'drag the knife so both sides are the same size, then cut') : null),
   bus: (g) => (g.ph === 'go' ? live('press the button that matches your arrow') : null),
-  hot: (g, c) => (g.ph === 'go' ? live('tap somebody to throw it to them. Hurry!', [g.has], `${c.nm(g.has)} has the hot dookie. Get ready to catch it`) : null),
+  hot: (g, c) => (g.ph === 'go' ? anon(live('tap somebody to throw it to them. Hurry!', [g.has], 'Somebody has the hot dookie. You could be next')) : null),
   cave: (g) => (g.ph === 'vote' ? do_(ALL, 'vote: DIG for more coins, or LEAVE with what you have') : null),
   chests: (g) => (g.ph === 'pick' ? do_(ALL, 'pick a chest nobody else will pick') : null),
   many: (g) => (g.ph === 'ask' ? do_(ALL, 'answer YES or NO in secret. Be honest') : g.ph === 'guess' ? do_(ALL, 'guess how many of you said yes') : null),
@@ -65,9 +67,9 @@ export const STEP = {
   rafts: (g) => (g.ph === 'go' ? live('paddle, drift or back up so both boats finish together') : null),
   drive: (g) => (g.ph === 'go' ? live('hold LEFT or RIGHT to dodge everything') : null),
   mines: (g) => (g.ph === 'go' ? live('tap a square that\u2019s safe to step on') : null),
-  simon: (g, c) => { if (g.ph === 'look') return look('Remember the pattern'); if (g.ph !== 'play') return null; const n = g.od.length, u = g.od[g.p % n]; return live(`press button ${g.i + 1} of ${g.len}`, [u], `${c.nm(u)} is pressing. Remember what comes next`); },
+  simon: (g, c) => { if (g.ph === 'look') return look('Remember the pattern'); if (g.ph !== 'play') return null; const n = g.od.length, u = g.od[g.p % n]; return anon(live(`press button ${g.i + 1} of ${g.len}`, [u], 'Somebody is pressing. Remember what comes next')); },
   mail: (g) => (g.ph === 'go' ? live('read the sign, then send each box LEFT or RIGHT') : null),
-  tower: (g, c) => (g.ph === 'drop' ? live('press DROP when the crate is over the tower', [g.od[g.i % g.od.length]], `${c.nm(g.od[g.i % g.od.length])} is dropping a crate`) : null),
+  tower: (g, c) => (g.ph === 'drop' ? anon(live('press DROP when the crate is over the tower', [g.od[g.i % g.od.length]], 'Somebody is dropping a crate')) : null),
   pipes: (g) => (g.ph === 'ask' ? live('tap your pipes so the water gets across') : null)
 };
 /* st: act (do it now), wait, done, look (just watch), stop. t: the words. me: null on the stream. mine: this player already has something picked */
@@ -78,7 +80,7 @@ export const todo = (c, g, me, now, name, mine) => {
   if (g.pay && now > g.pay.at + (LAG[c.gid] || 1700) && (!q || q.look)) { const m = g.pay; if (m.p != null) return { st: m.p >= 60 ? 'good' : m.p >= 30 ? 'mid' : 'bad', t: `So far, the team keeps ${m.p}% of the money` }; const r = m.w / Math.max(1, m.of), lost = m.of - m.w; return { st: r >= 0.65 ? 'good' : r >= 0.3 ? 'mid' : 'bad', t: r > 0.99 ? `The team earned all ${coins(m.of)}!` : r < 0.01 ? `The team earned nothing. The Mole gets ${coins(m.of)}` : `The team earned ${coins(m.w)}. The Mole gets ${coins(lost)}` }; }
   if (!q) return { st: 'look', t: me == null ? 'Here\u2019s how it went' : 'Watch what happened' }; if (q.look) return { st: 'look', t: q.look }; if (q.stop) return { st: 'stop', t: q.stop };
   const D = g.did || {}, in_ = (u) => D[u] != null, who = q.who || c.al, left = who.filter((u) => !in_(u)).length;
-  if (me == null) { if (q.flip) return { st: 'act', who: name(q.flip), t: 'Watch the lamp, then pick the matching code' }; return { st: 'act', t: q.who && q.who.length <= 2 ? `${q.who.map(name).join(' and ')}: ${q.act}` : q.live || q.who ? cap(q.act) : 'Everybody: ' + q.act }; }
+  if (me == null) { if (q.flip) return { st: 'act', who: name(q.flip), t: 'Watch the lamp, then pick the matching code' }; if (q.anon) return { st: 'look', t: cap(q.see) }; return { st: 'act', t: q.who && q.who.length <= 2 ? `${q.who.map(name).join(' and ')}: ${q.act}` : q.live || q.who ? cap(q.act) : 'Everybody: ' + q.act }; }
   if (!c.al.includes(me)) return { st: 'wait', t: 'You\u2019re out of this one. Watch closely' };
   if (q.gone && q.gone.includes(me)) return { st: 'done', t: 'Your elephant is out. Wait for the others' };
   if (q.flip === me) return { st: 'act', t: cap(q.see) }; if (q.mine === me && !in_(me)) return { st: 'act', t: cap(q.own) };
