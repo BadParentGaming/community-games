@@ -3425,6 +3425,16 @@ var drumSong = (o, L, r) => {
   });
   return { notes, mx };
 };
+var DRK = "";
+var DRN = [];
+var drumNotes = (o, L, seed) => {
+  const k = seed + "|" + L;
+  if (k !== DRK) {
+    DRK = k;
+    DRN = drumSong(Object.assign(defaults(DRUMS), o || {}), L, mkRng(seed)).notes;
+  }
+  return DRN;
+};
 var DRUMS = {
   id: "tiki-drums",
   name: "Bongo Drums",
@@ -8085,6 +8095,7 @@ export {
   defaults,
   drawAv,
   drawAvFor,
+  drumNotes,
   esc,
   fmt,
   gameById,
