@@ -44,7 +44,7 @@ export const STEP = {
   picture: (g) => (g.ph === 'go' ? live('tap one of your pieces, then tap where it goes') : null),
   lamp: (g, c) => (g.ph === 'send' ? do_(not(c, g.sg), g.fl.length >= 6 ? 'pick the code you just saw' : 'watch the lamp, then pick the matching code', 'send your code, one flash at a time', { flip: g.sg }) : null),
   move: (g) => (g.ph === 'pass' ? do_(ALL, 'tap a face. If you have the money, it goes to them') : g.ph === 'vote' ? do_(ALL, 'vote for who has the money now') : null),
-  trophy: (g, c) => (g.ph === 'look' ? do_([g.kp], 'tell the team a color. Truth or lie', `${c.nm(g.kp)} is looking at the money`) : g.ph === 'vote' ? do_(not(c, g.kp), 'vote for the box to open', 'Keep a straight face. They\u2019re voting') : null),
+  trophy: (g, c) => (g.ph === 'look' ? do_([g.kp], 'say which box has the money. Truth or lie', `${c.nm(g.kp)} is looking in the boxes`) : g.ph === 'vote' ? do_(not(c, g.kp), 'vote for the box to open', 'Keep a straight face. They\u2019re voting') : null),
   peek: (g) => (g.ph === 'ask' ? do_(ALL, 'read the file, or leave it alone') : null),
   whose: (g) => (g.ph === 'pack' ? do_(ALL, 'pick something to pack') : g.ph === 'ask' ? do_(ALL, 'tap a player who fits both clues') : null),
   lift: (g) => (g.ph === 'ask' ? do_(ALL, `pick how many boxes to load. The limit is ${g.L}`) : null),

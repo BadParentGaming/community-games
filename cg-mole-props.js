@@ -1,6 +1,6 @@
 // WHO'S THE MOLE? The painted props. Each one is a picture in img/mole_p_<name>.webp. Until it has loaded, put() says false and the game draws its own simple version.
 import { spr } from './cg-sets.js';
-const USE = { herd: 'elephant', chests: 'chest chest_open shield', trophy: 'chest chest_open', chain: 'chest chest_open shield', bus: 'bus', rafts: 'boat', sink: 'boat', cave: 'cave', half: 'sub', shot: 'catapult outhouse', hot: 'dookie', mines: 'dookie', cases: 'case shield bomb', whose: 'case case_open', drive: 'cross cow hay', parking: 'cross sedan pickup limo', mail: 'truck', fake: 'case', scale: 'stand', tower: 'crate', lift: 'lift', lamp: 'lamp lamp_on', hat: 'hat', cups: 'cup', peek: 'file' };
+const USE = { herd: 'elephant', chests: 'chest chest_open shield', trophy: 'chest chest_open shield', chain: 'chest chest_open shield', bus: 'bus', rafts: 'boat', sink: 'boat', cave: 'cave', half: 'sub', shot: 'catapult outhouse', hot: 'dookie', mines: 'dookie', cases: 'case shield bomb', whose: 'case case_open', drive: 'cross cow hay', parking: 'cross sedan pickup limo', mail: 'truck', fake: 'case', scale: 'stand', tower: 'crate', lift: 'lift', lamp: 'lamp lamp_on', hat: 'hat', cups: 'cup', peek: 'file' };
 export const pic_ = (n) => spr('mole_p_' + n);
 export const warm = (id) => { (USE[id] || '').split(' ').forEach((n) => n && pic_(n)); };
 // paint a gray thing (or the wood of a chest) another color. Done once for each color
