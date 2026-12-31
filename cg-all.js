@@ -34,8 +34,9 @@ import { install as i15 } from './cg-party.js'; i15(SH);
 import { install as i16 } from './cg-hoops.js'; i16(SH);
 import { install as i17 } from './cg-four.js'; i17(SH);
 import { install as i18 } from './cg-pixel-laser.js'; i18(SH);
+import { install as i20 } from './cg-snack.js'; i20(SH);
 import { install as iMole } from './cg-mole.js'; iMole(SH);
 import { wall, board } from './cg-wall.js';
 /* own: everybody has a board of their own, so the stream shows a wall of them. The others share one board, so the stream shows that */
 ['conveyor-chaos', 'tower-trouble', 'defend-junk'].forEach((id) => { const h = SH[id]; if (!h) return; h.own = 1; h.wall = 1; h.watch = () => wall(id, h.mount); });
-['plinko', 'cookies', 'snack-attack', 'dont-blink', 'bombs-away', 'fishy-business'].forEach((id) => { const h = SH[id]; if (!h) return; h.board = 1; h.watch = () => board(id, h.mount); });
+['plinko', 'cookies', 'dont-blink', 'bombs-away', 'fishy-business'].forEach((id) => { const h = SH[id]; if (!h) return; h.board = 1; h.watch = () => board(id, h.mount); });

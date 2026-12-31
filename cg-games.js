@@ -55,7 +55,7 @@ var tone = (f, d = 0.08, type = "square", vol = 0.05, slide = 1, delay = 0) => {
 var SFX = { tap: () => tone(620, 0.05), drop: () => tone(240, 0.12, "triangle", 0.07, 0.6), land: () => tone(150, 0.1, "triangle", 0.08), good: () => tone(880, 0.1, "triangle", 0.06, 1.3), bad: () => tone(160, 0.3, "sawtooth", 0.05, 0.45), win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.16, "triangle", 0.06, 1, i * 0.11)), tick: () => tone(980, 0.04, "square", 0.03) };
 var cv = null;
 var VW = W;
-var FULLW = globalThis.__FULLW = /* @__PURE__ */ new Set(["great-escape", "jump-conclusions", "jump-hoops", "laser-dodge", "parent-ball", "busy-streets", "pick-side", "corrupt-sparkles"]);
+var FULLW = globalThis.__FULLW = /* @__PURE__ */ new Set(["snack-attack", "great-escape", "jump-conclusions", "jump-hoops", "laser-dodge", "parent-ball", "busy-streets", "pick-side", "corrupt-sparkles"]);
 var FS = 0;
 var EX = 0;
 var setEX = (v) => {
@@ -2973,13 +2973,14 @@ var botLive = (b) => LIVE[b.n] || { p: 0 };
 var SNACK = {
   id: "snack-attack",
   name: "Snack Attack",
-  rules: "Everyone shares one beach and food falls from the sky. Hold the left or right button (or the arrow keys) to slide your basket and catch it. Other baskets block your way, so press HOP (or Up or Space) to jump over them the way you are going. You can catch things in mid-air too. Coconuts and bananas are 1 point, fish 2, golden coconuts 5. Catch a boulder and you are stunned for a few seconds. Most points when time runs out wins.",
+  rules: "Snacks fall into the jungle and land on ledges. Climb up, because the best ones land at the top. Touch a snack to grab it before it disappears. Coconuts and bananas are 1 point, fish 2, and the golden coconut 5. Press SHOVE to knock somebody off your ledge. If a boulder hits you, it knocks you all the way down to the ground. Most points when time runs out wins.",
   settings: [
     { id: "time", label: "Round length (seconds)", type: "number", def: 60, min: 30, max: 300 },
     { id: "speed", label: "Drop speed", type: "select", def: "normal", opts: ["slow", "normal", "fast"] },
     { id: "bots", label: "Bot skill", type: "select", def: "normal", opts: ["easy", "normal", "hard"] },
     { id: "adv", label: "Advantage: shield from the first boulder", type: "check", def: false }
   ],
+  noSide: true,
   noTime: true,
   score: (s) => s.pts || 0,
   label: (p, s) => (s.pts || 0) + " pts",
