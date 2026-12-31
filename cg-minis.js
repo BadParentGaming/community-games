@@ -8,4 +8,8 @@ export const MINIS = [
   { id: 'letter-stack', k: 'solo', o: { time: 110, wob: 'gentle', adv: true, word: 'SPARKLES' }, words: ['UNICORNS', 'SPARKLES', 'KUMQUATS', 'PENALIZE', 'CORRUPTS'] }, { id: 'fire-rope', k: 'solo', o: { time: 60, diff: 'easy' } }, { id: 'simmotion', k: 'solo', o: { time: 60, every: 9 } }, { id: 'dig-puzzle', k: 'solo', o: { time: 90, depth: 'shallow' } }, { id: 'pole-balance', k: 'solo', o: { time: 60, diff: 'calm' } }, { id: 'ball-maze', k: 'solo', o: { time: 75 } }, { id: 'tiki-drums', k: 'solo', o: { time: 40 }, name: 'Bongo Drums' }, { id: 'glass-bridge', k: 'solo', o: { time: 60, steps: 12 } },
   { id: 'tower-stack', k: 'solo', o: { time: 50 } }, { id: 'clock-out', k: 'solo', o: { n: 3 } }, { id: 'snack-attack', o: { time: 45 } }, { id: 'plinko', o: { aim: 5, time: 120 } }, { id: 'cookies', o: { time: 45, count: 44 } },
 ];
+/* how a mini game pays. Knockouts and last one standing: the winner takes 10 and that's it. Everything else pays by place, so most people get some */
+const WINNER = new Set(['quick-draw', 'rps-tourney', 'dont-blink', 'island-push', 'bombs-away', 'snake-grass', 'falling-apart', 'pick-side', 'laser-dodge', 'parent-ball', 'fire-rope', 'pole-balance', 'red-light', 'glass-bridge', 'steady-hand', 'dalgona']);
+/* first gets 10. After that 5 down to 1, until three out of four players have something */
+export const paysAll = (id) => !WINNER.has(id), payAt = (i, n) => { const m = Math.max(2, Math.ceil(n * 0.75)); return !i ? 10 : i >= m ? 0 : m < 3 ? 3 : Math.round(5 - 4 * (i - 1) / (m - 2)); };
 export const miniById = (id) => MINIS.find((m) => m.id === id);

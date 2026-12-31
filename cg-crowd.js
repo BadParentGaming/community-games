@@ -3,6 +3,7 @@
 // and a phone half (draws the board and sends this player's moves).
 import { scene, tileScene, spr, panel, bar as pbar, txt, ball, block as pblock, rope, flame, puffs, glow as pglow, cached, mprop, frame as pframe } from './cg-paint.js';
 import { PLK, W, H, clamp, SFX, tone, mkRng, rrect, sky, local, esc, FACEQ, drawAv, drawAvFor, $ } from './cg-games.js';
+import { snd } from './cg-sound.js';
 import { beachBG, basket, snack as snackArt, cookie as cookieArt, cookieTable } from './cg-art.js';
 
 const SH = {};
@@ -181,7 +182,7 @@ SH.plinko = {
         /* rebuild balls when drops change; then run them all at the same fixed step */
         Object.keys(cs.drops || {}).forEach((u) => { const d = cs.drops[u], id = cs.round + ':' + d.k + ':' + d.x; if (!st.balls[u] || st.balls[u].id !== id) { st.balls[u] = pkBall(api.seed, cs.round, u, d.k, d.x); st.balls[u].id = id; st.balls[u].go = cs.phase !== 'aim'; } });
         Object.keys(st.balls).forEach((u) => { if (!(cs.drops || {})[u]) delete st.balls[u]; });
-        if (cs.phase === 'drop' || cs.phase === 'choice' || cs.phase === 'reveal') Object.values(st.balls).forEach((b) => { let n = Math.round(dt / PK_DT); while (n-- > 0 && !b.done) pkStep(b, false); });
+        if (cs.phase === 'drop' || cs.phase === 'choice' || cs.phase === 'reveal') Object.values(st.balls).forEach((b) => { let n = Math.round(dt / PK_DT); const loud = api.tv || b === st.balls[me]; while (n-- > 0 && !b.done) { const vx = b.vx, vy = b.vy; pkStep(b, false); /* the ball hit a rod: it changed direction all at once */ const hit = Math.hypot(b.vx - vx, b.vy - vy); if (loud && hit > 45) snd('clink', clamp(hit / 260, 0.25, 0.9), { rate: 0.85 + Math.random() * 0.45, gap: 0.028 }); if (loud && b.done) snd('lock', 0.8, { gap: 0.06 }); } });
         const reBtn = $('pkRe'); if (reBtn) reBtn.style.display = cs.phase === 'choice' && (cs.choice || []).includes(me) ? '' : 'none';
         const db = $('pkDrop'); if (db) db.disabled = !(cs.phase === 'aim' && inGame && !(cs.drops || {})[me] && st.sentRound !== cs.round);
         PLK.board(g, { PX0: PK.PX0, PX1: PK.PX1, TOP: PK.TOP, SLOTY: PK.SLOTY, BOTY: PK.BOTY, NS: PK.NS, SW: PK.SW, PR: PK.PR, pegs: PK.pegs, slots: cs.slots });
