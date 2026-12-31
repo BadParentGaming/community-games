@@ -90,7 +90,7 @@ const noise = (V, cs, now, me) => {
   const sum = (o) => Object.values(o || {}).reduce((a, x) => a + (Number(x) || 0), 0), Z = { ph: cs.ph, pi: cs.pi, pool: sum(cs.pool), tn: cs.tn, left: cs.left, st: cs.st || 0, nc: sum(cs.nc), out: Object.keys(cs.out || {}).length, ct: CONT.map((_, k) => { const m = LAND.map((q, i) => i).filter((i) => LAND[i][3] === k), o = (cs.own || [])[m[0]]; return o && m.every((i) => cs.own[i] === o) ? o : ''; }), at: cs.bt ? cs.bt.at : 0, done: !!cs.done }, w = V.n; V.n = Z; if (!w) { V.hit = Z.at; return; }
   const go = cs.ph === 'go';
   if (cs.ph === 'pick' && Z.pi > w.pi) snd('pop', cs.lu === me ? 1 : 0.7);
-  if (cs.ph === 'place' && Z.pool < w.pool) snd('step', cs.lu === me ? 1 : 0.7);
+  if (cs.ph === 'place' && Z.pool < w.pool) snd('step', cs.lu === me ? 0.8 : 0.3, { gap: 0.4 });
   if (go && w.ph === 'go' && Z.tn === w.tn && Z.left < w.left) [0, 1, 2].slice(0, w.left - Z.left).forEach((i) => snd('step', 1, { wait: i * 0.11, gap: 0 }));
   if (go && Z.tn !== w.tn) snd(cs.act === me ? 'go' : 'drum', cs.act === me ? 0.8 : 0.45);
   if (Z.at && Z.at !== w.at) { if (cs.bt.mv) { snd('whoosh', 0.8); [0, 1, 2].forEach((i) => snd('step', 0.8, { wait: 0.15 + i * 0.13, gap: 0 })); } else snd('dice', 1); }
