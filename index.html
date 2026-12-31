@@ -65,6 +65,7 @@ LR.p=new Image();LR.p.src=(getComputedStyle(document.documentElement).getPropert
 import {drawScene,setScene,sceneOf,small} from './cg-scenes.js';import {paint,setLedge} from './cg-visitors.js';
 import {dress} from './cg-lg.js';
 import {watchState} from './cg-home.js';
+import {nyePhone} from './cg-nye.js';
 import {music,musicOf,soundButtons} from './cg-sound.js';
 import {paysAll} from './cg-minis.js';
 const {esc}=S,$=id=>document.getElementById(id),body=$('body');
@@ -108,6 +109,7 @@ function join(){
     try{if(S.SV.mode==='demo'){const real=await S.get('hostonly/joinPass');if(real&&real!==pass)throw new Error('PERMISSION_DENIED')}await S.set('joinkeys/'+ME,pass);await S.set('players/'+ME,{name,ch:sel,status:'alive',joinedAt:S.TS()})}
     catch(e){err(/permission/i.test(String((e&&e.code||'')+' '+(e&&e.message)))?'That code didn\u2019t work. Check the Discord for the right one.':'Could not connect. Try again.','jPass')}};
 }
+if(!S.LGM)nyePhone({phase:()=>st.phase||'lobby',joined:()=>!!(P&&P[ME]),send:()=>S.set('pos/'+ME+'/fw',S.TS())});
 const online=()=>{S.set('pos/'+ME,{on:1});S.onDisconnectSet('pos/'+ME+'/off',1)};
 if(S.GHOST){let act=0;const mark=()=>{const c=st.challenge;if(P&&P[ME]&&st.phase==='challenge'&&c&&act!==c.seed&&S.now()>=c.startAt-3000){act=c.seed;S.set('pos/'+ME+'/act',c.seed)}};['pointerdown','keydown'].forEach(e=>addEventListener(e,mark,true))}
 let was=true;S.onConnected(c=>{$('conn').hidden=c||!joined;if(c&&!was&&joined)online();was=c});
