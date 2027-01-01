@@ -2,6 +2,7 @@
 import { scene, tileScene, spr, panel, bar, txt, ball, block, rope, flame, puffs, glow, frame as pframe, preload, has as artOK, cached, mprop } from "./cg-paint.js";
 import { SPR } from "./cg-avatars.js";
 import { EIGHT } from "./cg-quick.js";
+import { NINE } from "./cg-quick2.js";
 import { sparkles, sparkReady } from "./cg-sparkles.js";
 import { beachBG, basket, snack as snackArt, cookie as cookieArt, cookieTable, COOKIE_KINDS } from "./cg-art.js";
 var BOTS = ["Chickie", "Duke", "Puppet"];
@@ -7513,7 +7514,7 @@ MOLEG.max = 12;
 MOLEG.min = 5;
 MOLEG.cut = 1;
 var GAMES = [PARTYG, MOLEG, BOWLS, DERBY, HOOPS, FGOAL, TRACKM, MEMBG, CORNER, DOOKG, CULTG, SPARKC, HOOPJ, RPSG, STREETS, SIDES, PBALL, PIXELP, LASERD];
-var MINI_GAMES = [QDRAW, DBLINK, ISLANDP, BOMBS, FISHY, SNAKEG, CONVC, TOWERT, JUNKD, ESCAPE, JUMPC, FALLA, CLAIMF, SPEEDW, PUSHIT, OUNCE, WHACK, BEARS, REDLIGHT, CHOP, STEADY, MEMORY, BRANCH, DALGONA, LETTER, FIRE, SIM, DIG, POLE, MAZE, DRUMS, GLASS, TOWERS, CLOCKO, SNACK, PLINKO, COOKIES, ...EIGHT];
+var MINI_GAMES = [QDRAW, DBLINK, ISLANDP, BOMBS, FISHY, SNAKEG, CONVC, TOWERT, JUNKD, ESCAPE, JUMPC, FALLA, CLAIMF, SPEEDW, PUSHIT, OUNCE, WHACK, BEARS, REDLIGHT, CHOP, STEADY, MEMORY, BRANCH, DALGONA, LETTER, FIRE, SIM, DIG, POLE, MAZE, DRUMS, GLASS, TOWERS, CLOCKO, SNACK, PLINKO, COOKIES, ...EIGHT, ...NINE];
 var gameById = (id) => GAMES.find((g) => g.id === id) || MINI_GAMES.find((g) => g.id === id);
 var defaults = (gm) => {
   const o = {};
@@ -7632,9 +7633,10 @@ function runChallenge({ canvas, ctrlEl, msgEl, statEl, clockEl, gameId, opts, se
     live: () => tNow() >= 0 && !ended,
     over: () => ended,
     report: (x) => {
+      const e = you.ended;
       Object.assign(you, x);
       if (x.done && you.at == null) you.at = tNow() - head;
-      send(false);
+      send(!!you.ended && !e);
     },
     finish: () => {
       if (ended) return;
