@@ -1,6 +1,7 @@
 // BAD PARENT GAMING community games: the game list, sounds, avatar drawing and the runner that plays one game on a phone.
 import { scene, tileScene, spr, panel, bar, txt, ball, block, rope, flame, puffs, glow, frame as pframe, preload, has as artOK, cached, mprop } from "./cg-paint.js";
 import { SPR } from "./cg-avatars.js";
+import { EIGHT } from "./cg-quick.js";
 import { sparkles, sparkReady } from "./cg-sparkles.js";
 import { beachBG, basket, snack as snackArt, cookie as cookieArt, cookieTable, COOKIE_KINDS } from "./cg-art.js";
 var BOTS = ["Chickie", "Duke", "Puppet"];
@@ -120,8 +121,11 @@ import("./cg-avatars2.js").then((m) => {
     x.R = 1;
   });
   POSES = Object.assign({}, POSES, m.POSES2);
+  POSES2IN = 1;
 }).catch(() => {
 });
+var POSES2IN = 0;
+var castKeys = () => POSES && POSES2IN ? Object.keys(SPR).filter((k) => k !== "survivorhost" && POSES[k] && POSES[k].f.face_happy && POSES[k].f.face_scared) : [];
 var poseSet = () => {
   const a = CUR.av, P = a && a.k && POSES && POSES[a.k];
   if (!P) return null;
@@ -7509,7 +7513,7 @@ MOLEG.max = 12;
 MOLEG.min = 5;
 MOLEG.cut = 1;
 var GAMES = [PARTYG, MOLEG, BOWLS, DERBY, HOOPS, FGOAL, TRACKM, MEMBG, CORNER, DOOKG, CULTG, SPARKC, HOOPJ, RPSG, STREETS, SIDES, PBALL, PIXELP, LASERD];
-var MINI_GAMES = [QDRAW, DBLINK, ISLANDP, BOMBS, FISHY, SNAKEG, CONVC, TOWERT, JUNKD, ESCAPE, JUMPC, FALLA, CLAIMF, SPEEDW, PUSHIT, OUNCE, WHACK, BEARS, REDLIGHT, CHOP, STEADY, MEMORY, BRANCH, DALGONA, LETTER, FIRE, SIM, DIG, POLE, MAZE, DRUMS, GLASS, TOWERS, CLOCKO, SNACK, PLINKO, COOKIES];
+var MINI_GAMES = [QDRAW, DBLINK, ISLANDP, BOMBS, FISHY, SNAKEG, CONVC, TOWERT, JUNKD, ESCAPE, JUMPC, FALLA, CLAIMF, SPEEDW, PUSHIT, OUNCE, WHACK, BEARS, REDLIGHT, CHOP, STEADY, MEMORY, BRANCH, DALGONA, LETTER, FIRE, SIM, DIG, POLE, MAZE, DRUMS, GLASS, TOWERS, CLOCKO, SNACK, PLINKO, COOKIES, ...EIGHT];
 var gameById = (id) => GAMES.find((g) => g.id === id) || MINI_GAMES.find((g) => g.id === id);
 var defaults = (gm) => {
   const o = {};
@@ -8091,10 +8095,12 @@ export {
   W,
   autoplay,
   bestWith,
+  castKeys,
   clamp,
   defaults,
   drawAv,
   drawAvFor,
+  drawFace,
   drumNotes,
   esc,
   fmt,
