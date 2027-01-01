@@ -5,7 +5,7 @@
   if(!navigator.getGamepads)return;
   var S=' ',MOVE={m:'k',a:S};
   var MAP={
-    'fire-rope':{a:S,h:'A: stoke the fire'},'simmotion':{l:'ArrowLeft',r:'ArrowRight',x:'ArrowLeft',b:'ArrowRight',a:S,h:'Left or right (stick, or LB and RB): catch on that side. A: send it back in'},'five-ounces':{a:S,b:'Enter',h:'Hold A: pour, B: pour it back'},'pole-balance':{h:'Stick: lean left or right'},'ball-maze':{h:'Stick: tilt the board'},
+    'fire-rope':{a:S,h:'A: stoke the fire'},'simmotion':{l:'ArrowLeft',r:'ArrowRight',x:'ArrowLeft',b:'ArrowRight',a:S,h:'Left or right (stick, or LB and RB): catch on that side. A: send it back in'},'five-ounces':{a:S,b:'Enter',h:'Hold A: pour, B: pour it in'},'pole-balance':{h:'Stick: lean left or right'},'ball-maze':{h:'Stick: tilt the board'},
     'snack-attack':{noUp:1,a:S,x:'x',b:'x',h:'Stick: move, A: jump, X: shove'},'tiki-drums':{dl:'d',dr:'f',x:'j',b:'k',a:'j',l:'d',r:'k',h:'D-pad left and right, X and B: the four drums'},'branch-leap':{h:'Stick or D-pad: jump left or right'},'plinko':{a:S,h:'Stick: aim, A: drop'},
     'coconut-chop':{a:S,b:S,x:S,y:S,h:'Mash any button'},'red-light':{a:S,h:'Hold A: run'},'glass-bridge':{l:'ArrowLeft',r:'ArrowRight',h:'Left or right: pick a pane'},'steady-hand':{h:'Stick: steer'},'tower-stack':{a:S,h:'A: drop'},'clock-out':{a:S,h:'Hold A, let go on time'},
     'quick-draw':{a:S,r:S,h:'A: draw!'},'dont-blink':{a:S,h:'A: react'},'island-push':{a:S,h:'Stick: move, A: shove'},'bombs-away':{four:1,a:S,h:'Stick: move, A: drop a bomb'},'snake-grass':{four:1,h:'Stick: steer'},'conveyor-chaos':{a:S,h:'Stick: move, A: jump'},
@@ -39,7 +39,8 @@
     if(p&&!window.__padGame){var F=document.querySelectorAll('iframe');for(i=0;i<F.length;i++){var fr=F[i].getBoundingClientRect();if(fr.width>200&&fr.height>200&&getComputedStyle(F[i]).visibility!=='hidden')p=null}}
     if(!p||document.hidden){if(on){on=false;free();draw(0)}return}
     if(!on){on=true;ps=/054c|sony|dualsense|dualshock|playstation/i.test(p.id);say('Controller connected. Stick: point, A: press')}
-    var g=window.__padGame||null;if(g!==game){free();game=g;prev=[];if(g)say((MAP[g]||CUR).h);if(g&&((MAP[g]||CUR).m||(MAP[g]?'k':'c'))==='c'){var cv=document.getElementById('chalCv'),r=cv&&cv.getBoundingClientRect();if(r){cx=r.left+r.width/2;cy=r.top+r.height/2}}}
+    window.__padHint=function(id){if(!on)return null;var s=(MAP[id]||CUR).h;return ps?s.replace(/\bA\b/g,'\u2715').replace(/\bB\b/g,'\u25CB').replace(/\bX\b/g,'\u25A1').replace(/\bY\b/g,'\u25B3').replace(/\bLB\b/g,'L1').replace(/\bRB\b/g,'R1'):s};
+    var g=window.__padGame||null;if(g!==game){free();game=g;prev=[];if(g&&!(window.__ctlOwn&&window.__ctlOwn(g)))say((MAP[g]||CUR).h);if(g&&((MAP[g]||CUR).m||(MAP[g]?'k':'c'))==='c'){var cv=document.getElementById('chalCv'),r=cv&&cv.getBoundingClientRect();if(r){cx=r.left+r.width/2;cy=r.top+r.height/2}}}
     var M=g?MAP[g]||CUR:idle(),mode=M.m||(MAP[g]?'k':'c'),B=function(n){var b=p.buttons[n];return !!b&&(b.pressed||b.value>.45)},s=dz(p.axes[0]||0,p.axes[1]||0),r2=dz(p.axes[2]||0,p.axes[3]||0);
     var dx=(B(15)?1:0)-(B(14)?1:0),dy=(B(13)?1:0)-(B(12)?1:0),x=s[0]||(M.dl?0:dx),y=s[1]||dy,px=r2[0],py=r2[1];if(g&&mode==='k'&&Math.hypot(px,py)<.25)px=py=0;
     if(mode==='c'){px=px||x;py=py||y}
