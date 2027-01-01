@@ -59,10 +59,11 @@ table{width:100%;border-collapse:collapse}td,th{padding:4px 6px;border-bottom:1p
 <div class="row"><button class="s" id="copyDisc">Copy Discord message</button><span class="note">Has the link and the code.</span></div>
 <div class="row"><span class="note">Test bots</span><input class="inp" id="botN" type="number" min="1" max="14" value="4" style="width:66px"><button class="s" id="botAdd">Add bots</button><button class="s" id="botDel">Remove bots</button></div>
 <p class="note">People can join any time. They play from the next game on.</p></section>
-<section class="box"><h2>Leaderboard <small id="lbN"></small></h2><table><tbody id="lb"></tbody></table><p class="note">Last place gets 1 point and each place above gets 1 more. The winner gets a bonus point.</p><button class="s" id="lbReset">Reset scores</button></section>
+<section class="box"><h2>Tonight’s leaderboard <small id="lbN"></small></h2><table><tbody id="lb"></tbody></table><p class="note">Last place gets 1 point and each place above gets 1 more. The winner gets a bonus point.</p><button class="s" id="lbReset">Reset scores</button></section>
+<section class="box" id="allB"></section>
 <section class="box"><h2>Setup</h2><div class="form" style="margin:0"><label for="sBuy">Seconds to read the rules</label><input id="sBuy" type="number" min="3" max="90"></div>
 <div class="row"><span class="note">OBS browser source, 1920 × 1080</span><input class="inp" id="strUrl" readonly style="flex:1;width:auto;min-width:200px"><button class="s" id="copyStr">Copy</button></div>
-<div class="row"><button class="s" id="reset" style="border-color:#c2426a">Start a new night</button><span class="note">Removes every player and score.</span></div></section>
+<div class="row"><button class="s" id="reset" style="border-color:#c2426a">Start a new night</button><span class="note">Removes every player and tonight’s scores. The all-time leaderboard stays.</span></div></section>
 </div></div></div></div>
 <script>
 /* one set of controls per show at a time: two of them would both try to run the same game */
@@ -80,6 +81,7 @@ import * as G from './cg-games.js';
 let drawNow=()=>{},drawMole=()=>{};
 import {NEXT,GAMES as MG_,ORDER as MO,coins} from './cg-mole-rules.js';
 import {coinDock} from './cg-coins.js';
+import {allTime,allBox} from './cg-alltime.js';
 import {MINIS,miniById} from './cg-minis.js';
 import {createEngine,createBots} from './cg-engine.js';
 const ico=s=>s.replace(/\u{1F955}/gu,'<img src="img/gold_carrot.webp" alt="Golden Carrots" class="gi">').replace(/\u{1FA99}/gu,'<img src="img/cult_coin.webp" alt="Cult Coins" class="gi">');
@@ -104,7 +106,7 @@ async function start(){
   $('bNext').onclick=()=>{/* a double click must not skip two steps of the Mole's night */if(E.mole()){const n=Date.now();if(n-moleT<900)return;moleT=n;if(E.mole().cs.ph==='game'&&!confirm('End this team game right now? The parts nobody played count as lost.'))return}if(E.eng.phase==='challenge'&&(E.eng.challenge||{}).id==='cult-domination'&&!confirm('End Cult Domination now? Whoever has the most lands wins. Troops break a tie.'))return;if(E.inParty()&&E.eng.phase==='challenge'&&!E.eng.challenge.party&&!confirm('End the whole party now? The standings right now become the final result.'))return;E.next()};$('bAdd').onclick=()=>E.addTime(30);
   $('bPause').onclick=()=>{E.pause(!E.paused);render()};
   $('bLobby').onclick=()=>{if(['prechallenge','challenge'].includes(E.eng.phase)&&!confirm('Stop this game and go back to the lobby? It will not score.'))return;E.toLobby()};
-  $('lbReset').onclick=()=>{if(confirm('Reset everyone\'s points to zero?'))E.resetBoard()};$('reset').onclick=async()=>{if(confirm('Start a new night? Every player and score is removed.')){await E.reset();say('Ready for a new night.')}};
+  $('lbReset').onclick=()=>{if(confirm('Reset everyone\'s points to zero?'))E.resetBoard()};$('reset').onclick=async()=>{if(confirm('Start a new night? Every player and tonight\'s scores are removed. The all-time leaderboard stays.')){await E.reset();say('Ready for a new night.')}};
   $('sBuy').value=E.eng.settings.rules;$('sBuy').onchange=()=>{const v=Math.max(3,Math.min(90,Number($('sBuy').value)||15));$('sBuy').value=v;E.setRules(v)};
   /* game cards: tap one and it is up next. Its settings show underneath and save as you change them. */
   /* the full games sit on the first screen. Everything the party can also pick lives in the Mini Games folder */
@@ -143,6 +145,7 @@ async function start(){
   const MOLE='whos-the-mole';let mSkip=Object.values(E.eng.moleSkip||{}).filter(k=>MO.includes(k));const drawPool=()=>{$('moCnt').textContent=(MO.length-mSkip.length)+' of '+MO.length+' on';$('moList').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',!mSkip.includes(b.dataset.m)))};
   $('moList').innerHTML=MO.slice().sort((a,b)=>MG_[a].name.localeCompare(MG_[b].name)).map(k=>`<button data-m="${k}">${esc(MG_[k].name)}</button>`).join('');$('moList').querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=b.dataset.m;if(mSkip.includes(k))mSkip=mSkip.filter(x=>x!==k);else if(mSkip.length<MO.length-6)mSkip=mSkip.concat(k);else return say('Keep at least six team games on, so a night has no repeats.');E.moleGames(mSkip);drawPool()});drawPool();
   /* real coins: owed when the Mole's night is over, sent only when you press Send */
+  allTime(E).then(A=>{if(S.SV.mode==='demo')window.__A=A;E.hooks.game=A.game;E.hooks.list=()=>A.make();E.republish();const d=allBox(A,$('allB'),say,pic,()=>E.republish());d(true);setInterval(d,1500);const m=A.imported;if(m&&m.n)say('The all-time leaderboard is ready. It starts with '+m.n+' people and the scores that were already here.')}).catch(e=>{console.warn(e);$('allB').innerHTML='<h2>All-time leaderboard</h2><p class="note">It could not load. Refresh this page to try again.</p>'});
   coinDock(E,$('coins'),say).then(cd=>{if(S.SV.mode==='demo')window.__C=cd;const nay='no, just for fun';setInterval(()=>{const nx=E.eng.next,s=E.sx&&E.sx.id===MOLE?E.sx:null,play=s&&E.eng.phase==='challenge',real=play?s.cs.real:nx&&nx.id===MOLE&&(nx.opts||{}).real!==nay;cd.tick(!!real);$('moPool').hidden=inside||party||!(nx&&nx.id===MOLE);
     if(s&&s.cs.real&&s.cs.end&&s.cs.end.st===99){const e=s.cs.end;const b=e.bu&&e.bu.on?e.bu:null,sh=u=>b&&b.w.includes(u)?b.sh:0;if(e.win)cd.owe(s.seed+'-win',e.win,e.pot+sh(e.win),'won Who\u2019s the Mole?'+(sh(e.win)?' and helped catch the Mole':''));if(b)b.w.forEach((u,i)=>{if(u!==e.win)cd.owe(s.seed+'-s'+i,u,b.sh,'share of the Mole\u2019s money')});else cd.owe(s.seed+'-mole',e.mole,e.lost,'was the Mole and got away with it');Object.keys(e.poc||{}).forEach((u,i)=>cd.owe(s.seed+'-p'+i,u,e.poc[u],'money on the side'))}},300)}).catch(e=>console.warn('coins',e));
   let formId='';$('gReset').onclick=()=>{const id=formId;delete MEM[id];S.remove('hostonly/gameOpts/'+id);const m=miniById(id);form(id,m&&!G.GAMES.some(g=>g.id===id)?Object.assign({},m.o):undefined);say('Back to the normal settings.')};

@@ -12,7 +12,8 @@ export function createEngine(ui) {
   const now = () => S.now(), alive = () => Object.keys(players).filter((u) => players[u] && players[u].status === 'alive'), name = (u) => players[u]?.name || '?';
   const fresh = () => ({ settings: { rules: 15 }, phase: 'lobby', endsAt: null, challenge: null, next: null, results: null, board: {}, lastPts: null, played: 0, priv: {} });
   const save = () => { if (saveT) return; saveT = setTimeout(() => { saveT = null; S.set('hostonly/eng', eng); }, 400); };
-  const publish = () => { clearTimeout(pubT); pubT = setTimeout(() => { S.set('state', { phase: eng.phase, endsAt: eng.endsAt, challenge: eng.challenge, results: eng.results, board: eng.board, last: eng.lastPts, played: eng.played, at: now(), pz: eng.pz || null }); save(); ui.refresh(); }, 60); };
+  const hooks = {}; /* the all-time leaderboard: game(ranking) after every finished game, list() for the show */
+  const publish = () => { clearTimeout(pubT); pubT = setTimeout(() => { S.set('state', { phase: eng.phase, endsAt: eng.endsAt, challenge: eng.challenge, results: eng.results, board: eng.board, last: eng.lastPts, played: eng.played, at: now(), pz: eng.pz || null, all: hooks.list ? hooks.list() : null }); save(); ui.refresh(); }, 60); };
   const HOME = 60000; let homeAt = 0; // the results stay up for a minute, then it is back to the home screen
   const setPhase = (p, endsAt = null) => { homeAt = p === 'results' && !endsAt && !S.LGM ? now() + HOME : 0; eng.phase = p; eng.endsAt = endsAt; eng.allEndAt = null; publish(); };
   const privSet = (u, k, v) => { (eng.priv[u] = eng.priv[u] || {})[k] = v; S.set('private/' + u + '/' + k, v); save(); };
@@ -44,6 +45,7 @@ export function createEngine(ui) {
     const rk = rank().filter((r) => players[r.u]), n = rk.length; eng.results = rk.map((r) => r.u); eng.lastPts = {}; eng.played++;
     /* last place gets 1 point, each place above gets one more, and the winner gets a bonus point */
     rk.forEach((r, i) => { const p = n - i + (i === 0 && n > 1 ? 1 : 0), b = eng.board[r.u] || (eng.board[r.u] = { pts: 0, wins: 0, games: 0 }); b.pts += p; b.games++; if (!i) b.wins++; eng.lastPts[r.u] = p; });
+    if (hooks.game) try { hooks.game(rk); } catch (e) { console.warn('all-time', e); }
     setPhase('results');
   }
   /* pause: the clock stops for everybody, and nothing anybody presses counts until it goes on */
@@ -92,7 +94,7 @@ export function createEngine(ui) {
   function direct(q) { const gm = G.gameById(q.id), us = alive(); if (!gm || !us.length) return; const o = Object.assign(G.defaults(gm), q.opts || {}); eng.party = null; eng.board = {}; eng.results = null; eng.lastPts = null; eng.sxSave = null; eng.priv = {}; sx = null; S.remove('cs'); S.remove('live'); eng.challenge = { id: q.id, opts: o, seed: q.seed, limit: G.limitOf(gm, o), startAt: q.startAt, lgk: q.key }; makeSx(eng.challenge, us); SH[q.id].host.init(sx); setTimeout(() => sx && sx.pub(), 120); setPhase('challenge', q.startAt + eng.challenge.limit * 1000 + 2500); }
   return {
     set saved(f) { api0.saved = f; }, get saved() { return api0.saved; },
-    boot, direct, pause, get paused() { return paused(); }, /* change how long players get on the board while a party is going on */ tuneParty(k, v) { if (!inParty()) return; [eng.party && eng.party.opts, eng.challenge && eng.challenge.id === PARTY && eng.challenge.opts, sx && sx.id === PARTY && sx.o].forEach((o) => { if (o) o[k] = v; }); save(); }, next, toLobby, inParty, canTune, hold, tune, repick, mole, alive, name, rank, problem, input: (u, m) => onInput(u, 'bot', m),
+    boot, direct, hooks, republish: () => publish(), pause, get paused() { return paused(); }, /* change how long players get on the board while a party is going on */ tuneParty(k, v) { if (!inParty()) return; [eng.party && eng.party.opts, eng.challenge && eng.challenge.id === PARTY && eng.challenge.opts, sx && sx.id === PARTY && sx.o].forEach((o) => { if (o) o[k] = v; }); save(); }, next, toLobby, inParty, canTune, hold, tune, repick, mole, alive, name, rank, problem, input: (u, m) => onInput(u, 'bot', m),
     get eng() { return eng; }, get players() { return players; }, get pos() { return pos; }, get live() { return live; }, get sx() { return sx; }, moleGames(L) { eng.moleSkip = L.slice(); save(); },
     /* which mini games the party leaves out. Works in the middle of a party too */
     skipGames(L) { [eng.next && eng.next.id === PARTY && eng.next.opts, eng.party && eng.party.opts, eng.challenge && eng.challenge.id === PARTY && eng.challenge.opts, sx && sx.id === PARTY && sx.o].forEach((o) => { if (o) o.skip = L.slice(); }); if (inParty() && !eng.challenge.party) publish(); save(); },
