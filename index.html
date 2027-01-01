@@ -120,7 +120,7 @@ if(S.GHOST){let act=0;const mark=()=>{const c=st.challenge;if(P&&P[ME]&&st.phase
 let was=true;S.onConnected(c=>{$('conn').hidden=c||!joined;if(c&&!was&&joined)online();was=c});
 
 /* ---------- what to show ---------- */
-const BDP={'The Streak Express':'train','Bad Parent Boulevard':'blvd'},pictOf=(gm,o)=>'img/th_'+(gm.id==='bad-parent-party'?'board_'+(BDP[(o||{}).board]||'farm'):gm.id)+'.webp';
+const BDP={'The Streak Express':'train','Bad Parent Boulevard':'blvd','Dukie Boo’s Mansion':'boo'},pictOf=(gm,o)=>'img/th_'+(gm.id==='bad-parent-party'?'board_'+(BDP[(o||{}).board]||'farm'):gm.id)+'.webp';
 const row=(u,i,r)=>`<li class="${u===ME?'y':''}"><i>${i+1}</i><span data-k="${esc((P[u]||{}).ch)}" data-s="30"></span>${esc(nm(u))}<b>${r}</b></li>`;
 const ico=s=>s.replace(/\u{1F955}/gu,'<img src="img/gold_carrot.webp" alt="Golden Carrots" class="gi">').replace(/\u{1FA99}/gu,'<img src="img/cult_coin.webp" alt="Cult Coins" class="gi">');
 const swap=(k,h,brand=true)=>{if(key===k)return false;key=k;stop();document.body.dataset.ph='';document.body.classList.remove('fs','nat','wide');$('brand').hidden=!brand;body.innerHTML=ico(h);fill();scrollTo(0,0);return true};

@@ -17,7 +17,7 @@ const SC = {
 export const NAMES = ['yard', 'pier', 'castle', 'ship', 'base'];
 const GAME = { 'cult-domination': 'cult', 'who-dookied': 'dookie', 'which-cult-member': 'member', cornered: 'corner', 'corrupt-sparkles': 'spark', bowling: 'bowl' };
 /* the place that belongs to a game, or null when it has none of its own */
-export const sceneOf = (id, o) => (id === 'bad-parent-party' ? { 'The Streak Express': 'train', 'Bad Parent Boulevard': 'blvd' }[(o || {}).board] || 'farm' : GAME[id] || null);
+export const sceneOf = (id, o) => (id === 'bad-parent-party' ? { 'The Streak Express': 'train', 'Bad Parent Boulevard': 'blvd', 'Dukie Boo’s Mansion': 'castle' }[(o || {}).board] || 'farm' : GAME[id] || null);
 let SZ = [1920, 1080]; export const small = (w, h) => { SZ = [w, h]; };
 const VS = 'attribute vec2 p;varying vec2 u;void main(){u=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}';
 const FS = `precision highp float;varying vec2 u;uniform sampler2D T,S,A,B,C;uniform float t,n;
