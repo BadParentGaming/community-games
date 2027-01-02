@@ -57,7 +57,7 @@ var tone = (f, d = 0.08, type = "square", vol = 0.05, slide = 1, delay = 0) => {
 var SFX = { tap: () => tone(620, 0.05), drop: () => tone(240, 0.12, "triangle", 0.07, 0.6), land: () => tone(150, 0.1, "triangle", 0.08), good: () => tone(880, 0.1, "triangle", 0.06, 1.3), bad: () => tone(160, 0.3, "sawtooth", 0.05, 0.45), win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.16, "triangle", 0.06, 1, i * 0.11)), tick: () => tone(980, 0.04, "square", 0.03) };
 var cv = null;
 var VW = W;
-var FULLW = globalThis.__FULLW = /* @__PURE__ */ new Set(["snack-attack", "great-escape", "jump-conclusions", "jump-hoops", "laser-dodge", "parent-ball", "busy-streets", "pick-side", "corrupt-sparkles", "scooter-scuffle", "bumper-pop", "sock-toss", "off-you-go", "cart-attack", "run-for-it", "look-out", "my-balloons", "snow-chance", "left-out", "possum-paint", "ball-pit", "carrot-patch", "cut-the-wire", "ghost-gallery", "saucer-swarm", "high-cards", "ice-breaker", "downhill", "water-ski", "wipe-out", "dont-pick", "size-matters", "whats-in-box", "too-close", "split-steak", "opossum-hotel", "hot-dookie", "dont-push", "ferb-goal", "poke-parents"]);
+var FULLW = globalThis.__FULLW = /* @__PURE__ */ new Set(["snack-attack", "great-escape", "jump-conclusions", "jump-hoops", "laser-dodge", "parent-ball", "busy-streets", "pick-side", "corrupt-sparkles", "scooter-scuffle", "bumper-pop", "sock-toss", "off-you-go", "cart-attack", "run-for-it", "look-out", "my-balloons", "snow-chance", "left-out", "possum-paint", "ball-pit", "carrot-patch", "cut-the-wire", "ghost-gallery", "saucer-swarm", "high-cards", "ice-breaker", "downhill", "water-ski", "wipe-out", "row-your-boat", "paper-plane", "pump-it", "dont-pick", "size-matters", "whats-in-box", "too-close", "split-steak", "opossum-hotel", "hot-dookie", "dont-push", "ferb-goal", "poke-parents"]);
 var FS = 0;
 var EX = 0;
 var setEX = (v) => {
@@ -7001,6 +7001,15 @@ PK19.noSide = 1;
 var PK20 = sharedMeta("wipe-out", "Wipe Out!", "Everybody surfs down the same water. Signs with numbers come at you, three at a time. Crash through one and you get that many points. Stay away from the red ZERO signs, because they wipe out your whole total! The highest total wins.", [{ id: "time", label: "Time limit (seconds)", type: "number", def: 45, min: 20, max: 80 }], (o) => (Number(o.time) || 45) + 60);
 PK20.noClock = 1;
 PK20.noSide = 1;
+var PK21 = sharedMeta("row-your-boat", "Row Your Boat", "Two people in every boat, and each of you only has ONE oar. Press ROW to pull yours. If only one of you rows, the boat turns, so take turns to go straight. Steer around the rocks and logs, because they stop you cold. If there’s an odd number of people, somebody gets an opossum for a partner. First boat to the island wins.", [{ id: "time", label: "Time limit (seconds)", type: "number", def: 120, min: 30, max: 300 }], (o) => (Number(o.time) || 120) + 60);
+PK21.noClock = 1;
+PK21.noSide = 1;
+var PK22 = sharedMeta("paper-plane", "Paper Airplane", "Everybody flies through the same floating city. Walls are in the way, and every wall has one slot in it. Tilt your plane with left and right until it fits. A perfect fit gives you a boost. Miss it and you bounce off and lose time. Some slots keep turning, and some don’t open until you get close! First to the finish wins.", [{ id: "time", label: "Time limit (seconds)", type: "number", def: 100, min: 30, max: 300 }], (o) => (Number(o.time) || 100) + 60);
+PK22.noClock = 1;
+PK22.noSide = 1;
+var PK23 = sharedMeta("pump-it", "Pump It!", "Everybody has a rail cart, side by side. Pump the handle: UP, then DOWN, then UP again, as fast as you can. Pressing the same one twice does nothing. First across the line wins.", [{ id: "time", label: "Time limit (seconds)", type: "number", def: 75, min: 30, max: 300 }], (o) => (Number(o.time) || 75) + 60);
+PK23.noClock = 1;
+PK23.noSide = 1;
 var PK14 = sharedMeta("ghost-gallery", "Ghost Gallery", "Two teams in a haunted mansion. Tap the red ghosts to shoot them. Clear out the ones outside and you break into the foyer. Clear the foyer and the floor gives way, and you drop into the basement with one GIANT ghost. Split up and watch different sides. The first team to beat the giant ghost wins.", [{ id: "time", label: "Time limit (seconds)", type: "number", def: 75, min: 15, max: 300 }], (o) => (Number(o.time) || 75) + 60);
 PK14.noClock = 1;
 PK14.noSide = 1;
@@ -7607,7 +7616,7 @@ MOLEG.max = 12;
 MOLEG.min = 5;
 MOLEG.cut = 1;
 var GAMES = [PARTYG, MOLEG, BOWLS, DERBY, HOOPS, FGOAL, TRACKM, MEMBG, CORNER, DOOKG, CULTG, SPARKC, HOOPJ, RPSG, STREETS, SIDES, PBALL, PIXELP, LASERD];
-var MINI_GAMES = [QDRAW, DBLINK, ISLANDP, BOMBS, FISHY, SNAKEG, CONVC, TOWERT, JUNKD, ESCAPE, JUMPC, FALLA, CLAIMF, SPEEDW, PUSHIT, AR1, AR2, AR3, AR4, AR5, AR6, AR7, AR8, AR9, AR10, AR11, PK1, PK2, PK3, PK4, PK5, PK6, PK7, PK8, PK9, PK10, PK11, PK12, PK13, PK14, PK15, PK16, PK17, PK18, PK19, PK20, OUNCE, WHACK, BEARS, REDLIGHT, CHOP, STEADY, MEMORY, BRANCH, DALGONA, LETTER, FIRE, SIM, DIG, POLE, MAZE, DRUMS, GLASS, TOWERS, CLOCKO, SNACK, PLINKO, COOKIES, ...EIGHT, ...NINE];
+var MINI_GAMES = [QDRAW, DBLINK, ISLANDP, BOMBS, FISHY, SNAKEG, CONVC, TOWERT, JUNKD, ESCAPE, JUMPC, FALLA, CLAIMF, SPEEDW, PUSHIT, AR1, AR2, AR3, AR4, AR5, AR6, AR7, AR8, AR9, AR10, AR11, PK1, PK2, PK3, PK4, PK5, PK6, PK7, PK8, PK9, PK10, PK11, PK12, PK13, PK14, PK15, PK16, PK17, PK18, PK19, PK20, PK21, PK22, PK23, OUNCE, WHACK, BEARS, REDLIGHT, CHOP, STEADY, MEMORY, BRANCH, DALGONA, LETTER, FIRE, SIM, DIG, POLE, MAZE, DRUMS, GLASS, TOWERS, CLOCKO, SNACK, PLINKO, COOKIES, ...EIGHT, ...NINE];
 var gameById = (id) => GAMES.find((g) => g.id === id) || MINI_GAMES.find((g) => g.id === id);
 var defaults = (gm) => {
   const o = {};
