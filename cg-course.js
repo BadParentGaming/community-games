@@ -199,4 +199,5 @@ const PUMP = {
   hud(g, cs, P, me, n, L, pl) { HILL.hud(g, cs, { h: 0, bo: 0 }, me, n, L.map(([u, o]) => [u, { d: o.d / PUMP.LEN * HILL.LEN }]), pl); if (cs.ph === 'play' && !P.fin) { const w = P.hd === 1 ? 1 : 0; T(g, w ? 'DOWN!' : 'UP!', 180, 92, 30, w ? '#ff9acb' : '#6ff5e4', 'center', 7); } },
   ai(s, P, E, dt) { s.w = (s.w == null ? Math.random() * 0.3 : s.w) - dt; if (s.w <= 0) { PUMP.press(P, E, P.hd === 1 ? 1 : 0); s.w = (0.27 - s.sk * 0.13) * (0.7 + Math.random() * 0.6); } return [0, 0]; }
 };
+export const R3 = { camera, ground, spr, blob, keyed, pic, puff };
 export function install(SH) { SH['row-your-boat'] = course(ROW, 'row-your-boat'); SH['paper-plane'] = course(PLANE, 'paper-plane'); SH['pump-it'] = course(PUMP, 'pump-it'); SH.downhill = course(HILL, 'downhill'); SH['water-ski'] = course(SKI, 'water-ski'); SH['wipe-out'] = course(SURF, 'wipe-out'); void hyp; void ev; void hasMove; }

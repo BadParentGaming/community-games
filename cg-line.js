@@ -96,4 +96,5 @@ const WAVE = {
   hud(g, cs, n, X) { if (cs.ph !== 'play') return; const f = clamp(X.A.c / this.need, 0, 1), L = cs.us.slice().sort((a, b) => (X.s[b] || 0) - (X.s[a] || 0)), pl = L.indexOf(X.me) + 1; panel(g, 60, 8, 240, 50, 12); T(g, ar.ord ? ar.ord(pl) : 'Your ship', 180, 22, 16, '#fff', 'center', 2); g.fillStyle = '#3a2f6e'; rrect(g, 72, 36, 216, 12, 6); g.fill(); g.fillStyle = '#7dffae'; rrect(g, 72, 36, Math.max(12, 216 * f), 12, 6); g.fill(); },
   ai(s, cs, u, n, dt, send) { if (s.f) return; s.c = Math.min(this.need, s.c + dt * (5.2 + s.q * 1.9) * (0.5 + Math.random())); if (s.c >= this.need) { s.f = 1; send({ f: 1 }); } }
 };
+export const LI = { line, view, scene, puff, crown, lane, col, ease, soft, body };
 export function install(SH) { SH['over-here'] = line(WAVE, 'over-here'); SH['kumquat-fizz'] = line(FIZZ, 'kumquat-fizz'); SH['flag-crank'] = line(CRANK, 'flag-crank'); }
