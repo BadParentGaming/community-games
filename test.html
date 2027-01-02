@@ -37,11 +37,16 @@ const open=k=>{document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('
   if(k==='stream'){fit();if(!F.stream.getAttribute('src'))F.stream.src=SRC.stream}else if(F.stream.getAttribute('src')){const n=F.stream.cloneNode();n.removeAttribute('src');F.stream.replaceWith(n);F.stream=n}
   Object.entries(F).forEach(([n,f])=>f.classList.toggle('on',n===k))};
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>open(b.dataset.v));
-$('over').onclick=()=>{if(!confirm('Start this test over? It only clears the test on this phone.'))return;F.dock.removeAttribute('src');try{Object.keys(localStorage).filter(k=>/^cg-demo-/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
+$('over').onclick=()=>{if(!confirm('Start this test over? It only clears the test on this phone.'))return;F.dock.removeAttribute('src');try{Object.keys(localStorage).filter(k=>/^cg-demo-|^bpg-test-/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
+/* the same player every time the link is opened. Without this each new tab joins as one more person, and the old ones pile up */
+const UK='cg-demo-uid-player',get=k=>{try{return localStorage.getItem(k)}catch(e){return null}},put=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const ME=get('bpg-test-me')||'demo_'+Math.random().toString(36).slice(2,10);put('bpg-test-me',ME);try{sessionStorage.setItem(UK,ME)}catch(e){}
 let was='',bots=false,joined=0;F.dock.src=SRC.dock;open('dock');
 setInterval(()=>{const w=win('dock'),E=w&&w.__E,d=doc('dock');if(!E||!E.eng||!d)return;
   /* the dock is up: add a few bots once, then let the player in */
-  if(!bots&&d.querySelector('#games button')&&d.getElementById('passIn').value){bots=true;if(!Object.values(E.players||{}).some(p=>p.bot)){d.getElementById('botN').value=3;d.getElementById('botAdd').click()}F.play.src=SRC.play}
+  if(!bots&&d.querySelector('#games button')&&d.getElementById('passIn').value){bots=true;const P=E.players||{};Object.keys(P).forEach(u=>{if(!P[u].bot&&u!==ME)E.kick(u)});
+    /* bots come once. After that, the number of them is yours to change in the dock */
+    if(!get('bpg-test-bots')&&!Object.values(P).some(p=>p.bot)){d.getElementById('botN').value=3;d.getElementById('botAdd').click()}put('bpg-test-bots','1');F.play.src=SRC.play}
   const p=doc('play'),go=p&&p.getElementById('jGo');
   if(go&&!go.disabled&&Date.now()-joined>4000){const a=p.querySelector('#picks button:not(:disabled)');if(a){joined=Date.now();p.getElementById('jPass').value=d.getElementById('passIn').value;const n=p.getElementById('jName');if(!n.value)n.value='Tester';if(!p.querySelector('#picks [aria-pressed=true]'))a.click();go.click()}}
   /* press Start in the dock and you land on the player screen */
