@@ -40,6 +40,7 @@ import { install as i22 } from './cg-picks.js'; i22(SH);
 import { install as i23 } from './cg-range.js'; i23(SH);
 import { install as i24 } from './cg-course.js'; i24(SH);
 import { install as i25 } from './cg-sides.js'; i25(SH);
+import { install as i26 } from './cg-line.js'; i26(SH);
 import { install as iMole } from './cg-mole.js'; iMole(SH);
 import { wall, board } from './cg-wall.js';
 /* own: everybody has a board of their own, so the stream shows a wall of them. The others share one board, so the stream shows that */
