@@ -3,6 +3,8 @@ import { scene, tileScene, spr, panel, bar, txt, ball, block, rope, flame, puffs
 import { SPR } from "./cg-avatars.js";
 import { EIGHT } from "./cg-quick.js";
 import { NINE } from "./cg-quick2.js";
+import { TEN } from "./cg-quick3.js";
+import { ELEVEN } from "./cg-quick4.js";
 import { sparkles, sparkReady } from "./cg-sparkles.js";
 import { beachBG, basket, snack as snackArt, cookie as cookieArt, cookieTable, COOKIE_KINDS } from "./cg-art.js";
 var BOTS = ["Chickie", "Duke", "Puppet"];
@@ -163,6 +165,7 @@ var drawFace = (g, key, nm, cx, cy, h, flip) => {
   g.restore();
   return true;
 };
+var curAv = () => CUR.av;
 var drawAv = (g, x, y, h, o = {}) => {
   const a = CUR.av;
   if (!a) return false;
@@ -7667,7 +7670,7 @@ MOLEG.max = 12;
 MOLEG.min = 5;
 MOLEG.cut = 1;
 var GAMES = [PARTYG, MOLEG, BOWLS, DERBY, HOOPS, FGOAL, TRACKM, MEMBG, CORNER, DOOKG, CULTG, SPARKC, HOOPJ, RPSG, STREETS, SIDES, PBALL, PIXELP, LASERD];
-var MINI_GAMES = [QDRAW, DBLINK, ISLANDP, BOMBS, FISHY, SNAKEG, CONVC, TOWERT, JUNKD, ESCAPE, JUMPC, FALLA, CLAIMF, SPEEDW, PUSHIT, AR1, AR2, AR3, AR4, AR5, AR6, AR7, AR8, AR9, AR10, AR11, PK1, PK2, PK3, PK4, PK5, PK6, PK7, PK8, PK9, PK10, PK11, PK12, PK13, PK14, PK15, PK16, PK17, PK18, PK19, PK20, PK21, PK22, PK23, PK24, PK25, PK26, PK27, PK28, PK29, PK30, PK31, PK32, PK33, PK34, PK35, PK36, PK37, PK38, PK39, PK40, OUNCE, WHACK, BEARS, REDLIGHT, CHOP, STEADY, MEMORY, BRANCH, DALGONA, LETTER, FIRE, SIM, DIG, POLE, MAZE, DRUMS, GLASS, TOWERS, CLOCKO, SNACK, PLINKO, COOKIES, ...EIGHT, ...NINE];
+var MINI_GAMES = [QDRAW, DBLINK, ISLANDP, BOMBS, FISHY, SNAKEG, CONVC, TOWERT, JUNKD, ESCAPE, JUMPC, FALLA, CLAIMF, SPEEDW, PUSHIT, AR1, AR2, AR3, AR4, AR5, AR6, AR7, AR8, AR9, AR10, AR11, PK1, PK2, PK3, PK4, PK5, PK6, PK7, PK8, PK9, PK10, PK11, PK12, PK13, PK14, PK15, PK16, PK17, PK18, PK19, PK20, PK21, PK22, PK23, PK24, PK25, PK26, PK27, PK28, PK29, PK30, PK31, PK32, PK33, PK34, PK35, PK36, PK37, PK38, PK39, PK40, OUNCE, WHACK, BEARS, REDLIGHT, CHOP, STEADY, MEMORY, BRANCH, DALGONA, LETTER, FIRE, SIM, DIG, POLE, MAZE, DRUMS, GLASS, TOWERS, CLOCKO, SNACK, PLINKO, COOKIES, ...EIGHT, ...NINE, ...TEN, ...ELEVEN];
 var gameById = (id) => GAMES.find((g) => g.id === id) || MINI_GAMES.find((g) => g.id === id);
 var defaults = (gm) => {
   const o = {};
@@ -8252,6 +8255,7 @@ export {
   bestWith,
   castKeys,
   clamp,
+  curAv,
   defaults,
   drawAv,
   drawAvFor,
