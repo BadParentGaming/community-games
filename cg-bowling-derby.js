@@ -1,5 +1,6 @@
 // BAD PARENT GAMING community games: avatar sports. Bowling and the Home Run Derby.
 // Everyone plays at the same time, each with their own avatar, and the stream shows everyone side by side.
+import { move } from './cg-moves.js';
 import { panel, txt, cached, puffs, glow, pic, cover } from './cg-paint.js';
 import { W, H, clamp, SFX, mkRng, rrect, drawAvFor, local } from './cg-games.js';
 import { acts, act } from './cg-acts.js';
@@ -13,7 +14,9 @@ export const lerp = (a, b, k) => a + (b - a) * k;
 export const T = (g, s, x, y, size, col = '#fff', al = 'center', ol) => txt(g, s, x, y, size, col, al, ol);
 export const F7 = (g, s, x, y, size, col = '#fff', al = 'center') => { g.font = '700 ' + size + 'px ' + F; g.textAlign = al; g.textBaseline = 'middle'; g.fillStyle = col; g.fillText(s, x, y); };
 export const holdBtn = (id, f) => { const b = document.getElementById(id); if (!b) return; const on = (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) { } f(1); }, off = () => f(0); b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('contextmenu', (e) => e.preventDefault()); };
-export const man = (g, av, x, y, h, o = {}) => { if (!av || !drawAvFor(av, g, x, y, h, Object.assign({ pose: 'neutral' }, o))) { g.fillStyle = '#e08a3a'; g.strokeStyle = OL; g.lineWidth = 2; g.beginPath(); g.arc(x, y - h * 0.5, h * 0.3, 0, 7); g.fill(); g.stroke(); } };
+/* the newer movements come from their own sheets. Somebody without a sheet does the closest old pose */
+const OLDP = { aim: 'blaster', sit: 'crouch', pull: 'crouch', push: 'crouch', kneel: 'crouch', lift: 'cheer', fly: 'knocked', cover: 'crouch', windup: 'neutral', throw: 'run', climb: 'jump', climb0: 'jump' };
+export const man = (g, av, x, y, h, o = {}) => { if (o.pose && OLDP[o.pose]) { if (move(g, av, x, y, h, o.pose, o)) return; o = Object.assign({}, o, { pose: OLDP[o.pose] }); if (o.pose === 'blaster') o.flip = !o.flip; } if (!av || !drawAvFor(av, g, x, y, h, Object.assign({ pose: 'neutral' }, o))) { g.fillStyle = '#e08a3a'; g.strokeStyle = OL; g.lineWidth = 2; g.beginPath(); g.arc(x, y - h * 0.5, h * 0.3, 0, 7); g.fill(); g.stroke(); } };
 /* a background that never changes is painted once and reused */
 const BK = {}; export const backdrop = (g, key, f, w = 360, h = 560) => { let c = BK[key]; if (!c) { c = BK[key] = document.createElement('canvas'); c.width = w * 2; c.height = h * 2; const q = c.getContext('2d'); q.scale(2, 2); f(q, mkRng(key.length * 7919 + 5)); } g.drawImage(c, 0, 0, w, h); };
 /* the 3D picture of a place, or the painted one while it loads. top: only the upper part, cut from the wide picture of the venue */

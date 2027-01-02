@@ -182,5 +182,5 @@ const MASH = race({ id: 'face-mash', name: 'Face Mash-Up', rules: 'The face is c
 
 
 export { IM, pic, put, emo, LN, lin, box, dot, shade, hud, fx, drag, keys, btn, down, note, mix, CAST, T_, ADV, points, race };
-export const EIGHT = [WASH, FIZZ, CRANK, HILL, CAKE, RAIN, STAMP, DARK, SORT, HANDY, LASSO, MASH];
+export const EIGHT = [WASH, FIZZ, CRANK, CAKE, RAIN, STAMP, DARK, SORT, HANDY, LASSO, MASH];
 void sparkles;
