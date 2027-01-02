@@ -57,7 +57,7 @@ var tone = (f, d = 0.08, type = "square", vol = 0.05, slide = 1, delay = 0) => {
 var SFX = { tap: () => tone(620, 0.05), drop: () => tone(240, 0.12, "triangle", 0.07, 0.6), land: () => tone(150, 0.1, "triangle", 0.08), good: () => tone(880, 0.1, "triangle", 0.06, 1.3), bad: () => tone(160, 0.3, "sawtooth", 0.05, 0.45), win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.16, "triangle", 0.06, 1, i * 0.11)), tick: () => tone(980, 0.04, "square", 0.03) };
 var cv = null;
 var VW = W;
-var FULLW = globalThis.__FULLW = /* @__PURE__ */ new Set(["snack-attack", "great-escape", "jump-conclusions", "jump-hoops", "laser-dodge", "parent-ball", "busy-streets", "pick-side", "corrupt-sparkles", "scooter-scuffle", "bumper-pop", "sock-toss", "off-you-go", "cart-attack", "run-for-it", "look-out", "my-balloons", "snow-chance", "left-out", "possum-paint", "ball-pit", "carrot-patch", "dont-pick", "size-matters", "whats-in-box", "too-close", "split-steak", "opossum-hotel", "hot-dookie", "dont-push", "ferb-goal", "poke-parents"]);
+var FULLW = globalThis.__FULLW = /* @__PURE__ */ new Set(["snack-attack", "great-escape", "jump-conclusions", "jump-hoops", "laser-dodge", "parent-ball", "busy-streets", "pick-side", "corrupt-sparkles", "scooter-scuffle", "bumper-pop", "sock-toss", "off-you-go", "cart-attack", "run-for-it", "look-out", "my-balloons", "snow-chance", "left-out", "possum-paint", "ball-pit", "carrot-patch", "cut-the-wire", "dont-pick", "size-matters", "whats-in-box", "too-close", "split-steak", "opossum-hotel", "hot-dookie", "dont-push", "ferb-goal", "poke-parents"]);
 var FS = 0;
 var EX = 0;
 var setEX = (v) => {
@@ -6992,6 +6992,9 @@ AR10.noSide = 1;
 var AR11 = sharedMeta("possum-paint", "Possum Paintball", "Two teams, and a square pen full of opossums. One team has the top and the left, the other has the bottom and the right. Run along your two sides, around the corner too, and press PAINT! to shoot straight into the pen. Hit an opossum and it turns your color. Hit one of theirs and you take it back. Don’t worry, it washes off. The team with the most opossums when time runs out wins.", [{ id: "time", label: "Playing time (seconds)", type: "number", def: 42, min: 15, max: 300 }], (o) => (Number(o.time) || 42) * 1 + 60);
 AR11.noClock = 1;
 AR11.noSide = 1;
+var PK13 = sharedMeta("cut-the-wire", "Cut the Wire", "Everybody is on top of a mountain with a launch stand and ten wires. Three of them are live! Take turns stepping onto the stand and cutting one wire. If it’s a dead wire, you’re safe and you go to the back of the line. If it’s a live one, the spring launches you right off the mountain. The last one standing wins.", [{ id: "time", label: "Time limit (seconds)", type: "number", def: 170, min: 40, max: 400 }], (o) => (Number(o.time) || 170) + 60);
+PK13.noClock = 1;
+PK13.noSide = 1;
 var PK12 = sharedMeta("carrot-patch", "Carrot Thieves", "Two teams, and each one has its own field full of carrots and opossums. Partners have different jobs: one pulls the carrots and the other bonks the opossums. You can’t walk past what’s in the way, so you have to clear a path for each other. Stand next to one and press the button until it’s gone. The first team to clear its whole field wins.", [{ id: "time", label: "Time limit (seconds)", type: "number", def: 120, min: 30, max: 300 }], (o) => (Number(o.time) || 120) + 60);
 PK12.noClock = 1;
 PK12.noSide = 1;
@@ -7583,7 +7586,7 @@ MOLEG.max = 12;
 MOLEG.min = 5;
 MOLEG.cut = 1;
 var GAMES = [PARTYG, MOLEG, BOWLS, DERBY, HOOPS, FGOAL, TRACKM, MEMBG, CORNER, DOOKG, CULTG, SPARKC, HOOPJ, RPSG, STREETS, SIDES, PBALL, PIXELP, LASERD];
-var MINI_GAMES = [QDRAW, DBLINK, ISLANDP, BOMBS, FISHY, SNAKEG, CONVC, TOWERT, JUNKD, ESCAPE, JUMPC, FALLA, CLAIMF, SPEEDW, PUSHIT, AR1, AR2, AR3, AR4, AR5, AR6, AR7, AR8, AR9, AR10, AR11, PK1, PK2, PK3, PK4, PK5, PK6, PK7, PK8, PK9, PK10, PK11, PK12, OUNCE, WHACK, BEARS, REDLIGHT, CHOP, STEADY, MEMORY, BRANCH, DALGONA, LETTER, FIRE, SIM, DIG, POLE, MAZE, DRUMS, GLASS, TOWERS, CLOCKO, SNACK, PLINKO, COOKIES, ...EIGHT, ...NINE];
+var MINI_GAMES = [QDRAW, DBLINK, ISLANDP, BOMBS, FISHY, SNAKEG, CONVC, TOWERT, JUNKD, ESCAPE, JUMPC, FALLA, CLAIMF, SPEEDW, PUSHIT, AR1, AR2, AR3, AR4, AR5, AR6, AR7, AR8, AR9, AR10, AR11, PK1, PK2, PK3, PK4, PK5, PK6, PK7, PK8, PK9, PK10, PK11, PK12, PK13, OUNCE, WHACK, BEARS, REDLIGHT, CHOP, STEADY, MEMORY, BRANCH, DALGONA, LETTER, FIRE, SIM, DIG, POLE, MAZE, DRUMS, GLASS, TOWERS, CLOCKO, SNACK, PLINKO, COOKIES, ...EIGHT, ...NINE];
 var gameById = (id) => GAMES.find((g) => g.id === id) || MINI_GAMES.find((g) => g.id === id);
 var defaults = (gm) => {
   const o = {};
