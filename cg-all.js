@@ -43,6 +43,7 @@ import { install as i25 } from './cg-sides.js'; i25(SH);
 import { install as i26 } from './cg-line.js'; i26(SH);
 import { install as i27 } from './cg-line2.js'; i27(SH);
 import { install as i28 } from './cg-party8.js'; i28(SH);
+import { install as i29 } from './cg-arena9.js'; i29(SH);
 import { install as iMole } from './cg-mole.js'; iMole(SH);
 import { wall, board } from './cg-wall.js';
 /* own: everybody has a board of their own, so the stream shows a wall of them. The others share one board, so the stream shows that */

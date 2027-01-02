@@ -17,10 +17,15 @@ export const MINIS = [
   { id: 'drive-thru', o: {"rounds": 3} },
   { id: 'closest-pin', o: {"rounds": 3} },
   { id: 'boo-doors', o: {} },
+  { id: 'story-smash', o: {"time": 150} },
+  { id: 'pizza-night', o: {"time": 70} },
+  { id: 'uphill-battle', o: {"time": 50} },
+  { id: 'got-mail', o: {"time": 65} },
+  { id: 'rocket-hopper', o: {"time": 45} },
   { id: 'dont-pick', o: { rounds: 3 } }, { id: 'size-matters', o: { rounds: 3 } }, { id: 'whats-in-box', o: { rounds: 3 } }, { id: 'too-close', o: { rounds: 3 } }, { id: 'split-steak', o: { rounds: 3 } }, { id: 'opossum-hotel', o: { rounds: 3 } }, { id: 'hot-dookie', o: { time: 260 } }, { id: 'dont-push', o: { time: 100 } }, { id: 'ferb-goal', o: { time: 30 } }, { id: 'poke-parents', o: { time: 42 } },
 ];
 /* how a mini game pays. Knockouts and last one standing: the winner takes 10 and that's it. Everything else pays by place, so most people get some */
-const WINNER = new Set(['quick-draw', 'boo-doors', 'rps-tourney', 'dont-blink', 'island-push', 'bombs-away', 'snake-grass', 'falling-apart', 'pick-side', 'laser-dodge', 'parent-ball', 'fire-rope', 'pole-balance', 'red-light', 'glass-bridge', 'steady-hand', 'dalgona', 'hot-dookie', 'dont-push', 'cut-the-wire', 'ghost-gallery', 'saucer-swarm', 'high-cards', 'ice-breaker', 'downhill', 'water-ski', 'wipe-out', 'row-your-boat', 'paper-plane', 'pump-it', 'cake-off', 'face-mash', 'coin-rain']);
+const WINNER = new Set(['quick-draw', 'story-smash', 'boo-doors', 'rps-tourney', 'dont-blink', 'island-push', 'bombs-away', 'snake-grass', 'falling-apart', 'pick-side', 'laser-dodge', 'parent-ball', 'fire-rope', 'pole-balance', 'red-light', 'glass-bridge', 'steady-hand', 'dalgona', 'hot-dookie', 'dont-push', 'cut-the-wire', 'ghost-gallery', 'saucer-swarm', 'high-cards', 'ice-breaker', 'downhill', 'water-ski', 'wipe-out', 'row-your-boat', 'paper-plane', 'pump-it', 'cake-off', 'face-mash', 'coin-rain']);
 /* first gets 10. After that 5 down to 1, until three out of four players have something */
 export const paysAll = (id) => !WINNER.has(id), payAt = (i, n) => { const m = Math.max(2, Math.ceil(n * 0.75)); return !i ? 10 : i >= m ? 0 : m < 3 ? 3 : Math.round(5 - 4 * (i - 1) / (m - 2)); };
 export const miniById = (id) => MINIS.find((m) => m.id === id);
