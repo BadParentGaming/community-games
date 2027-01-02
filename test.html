@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="BPG Test">
+<meta name="theme-color" content="#0b0518">
+<title>BPG Test</title>
+<link rel="icon" href="img/logo.webp"><link rel="apple-touch-icon" href="img/icon_test.png">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+/* Try any game on one phone: the dock, a player and the stream screen on one page, all in demo mode.
+   Demo mode lives in this browser only. Nothing here reads or writes the real database. */
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#120925;color:#f7f2ff;font-family:"Fredoka",system-ui,sans-serif}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);background:#0b0518}
+#bar{flex:none;display:flex;gap:6px;padding:5px 6px;border-bottom:2px solid #5bb8ff}
+button{font:600 16px "Fredoka",system-ui,sans-serif;color:#f7f2ff;background:#241647;border:2px solid #40297a;border-radius:10px;min-height:44px;padding:0 10px;touch-action:manipulation}
+#bar button[data-v]{flex:1;font:400 18px "Lilita One",system-ui,sans-serif}
+button[aria-pressed=true]{background:#ffc93a;border-color:#fff1b0;color:#23103f}button:focus-visible{outline:3px solid #ffd84d;outline-offset:1px}
+#fr{flex:1;position:relative;min-height:0;overflow:hidden;background:#120925}
+/* hidden with visibility, not display: the dock has to keep running the game while you play */
+#fr iframe{position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden;background:#120925}#fr iframe.on{visibility:visible}
+#fr iframe#stream{width:1920px;height:1080px;right:auto;bottom:auto;transform-origin:0 0}
+</style>
+</head>
+<body>
+<div id="app"><div id="bar"><button data-v="dock">Dock</button><button data-v="play">Play</button><button data-v="stream">Stream</button><button id="over" aria-label="Start over">Reset</button></div>
+<div id="fr"><iframe id="dock" title="Dock controls" allow="autoplay; clipboard-write"></iframe><iframe id="play" title="Player screen" allow="autoplay; gamepad; accelerometer; gyroscope"></iframe><iframe id="stream" title="Stream screen" allow="autoplay"></iframe></div></div>
+<script>
+const $=id=>document.getElementById(id),F={dock:$('dock'),play:$('play'),stream:$('stream')},SRC={dock:'host.html?demo',play:'index.html?demo',stream:'stream.html?demo'};
+const win=k=>{try{return F[k].contentWindow}catch(e){return null}},doc=k=>{try{return F[k].contentDocument}catch(e){return null}};
+const fit=()=>{const b=$('fr').getBoundingClientRect(),s=Math.min(b.width/1920,b.height/1080);F.stream.style.transform=`translate(${(b.width-1920*s)/2}px,${(b.height-1080*s)/2}px) scale(${s})`};addEventListener('resize',fit);
+const open=k=>{document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===k));
+  /* the stream screen is heavy, so it only runs while you look at it */
+  if(k==='stream'){fit();if(!F.stream.getAttribute('src'))F.stream.src=SRC.stream}else if(F.stream.getAttribute('src')){const n=F.stream.cloneNode();n.removeAttribute('src');F.stream.replaceWith(n);F.stream=n}
+  Object.entries(F).forEach(([n,f])=>f.classList.toggle('on',n===k))};
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>open(b.dataset.v));
+$('over').onclick=()=>{if(!confirm('Start this test over? It only clears the test on this phone.'))return;F.dock.removeAttribute('src');try{Object.keys(localStorage).filter(k=>/^cg-demo-/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
+let was='',bots=false,joined=0;F.dock.src=SRC.dock;open('dock');
+setInterval(()=>{const w=win('dock'),E=w&&w.__E,d=doc('dock');if(!E||!E.eng||!d)return;
+  /* the dock is up: add a few bots once, then let the player in */
+  if(!bots&&d.querySelector('#games button')&&d.getElementById('passIn').value){bots=true;if(!Object.values(E.players||{}).some(p=>p.bot)){d.getElementById('botN').value=3;d.getElementById('botAdd').click()}F.play.src=SRC.play}
+  const p=doc('play'),go=p&&p.getElementById('jGo');
+  if(go&&!go.disabled&&Date.now()-joined>4000){const a=p.querySelector('#picks button:not(:disabled)');if(a){joined=Date.now();p.getElementById('jPass').value=d.getElementById('passIn').value;const n=p.getElementById('jName');if(!n.value)n.value='Tester';if(!p.querySelector('#picks [aria-pressed=true]'))a.click();go.click()}}
+  /* press Start in the dock and you land on the player screen */
+  const ph=E.eng.phase;if(was&&ph!==was&&ph==='prechallenge'&&F.dock.classList.contains('on'))open('play');was=ph},300);
+let wl=null;const awake=async()=>{try{if(!document.hidden&&navigator.wakeLock&&(!wl||wl.released))wl=await navigator.wakeLock.request('screen')}catch(e){}};document.addEventListener('visibilitychange',awake);addEventListener('pointerdown',awake);awake();
+</script>
+</body>
+</html>
