@@ -1,6 +1,7 @@
 // The Bad Parent Party boards. Each board is a set of spaces with arrows between them, plus a painted picture.
 // Space kinds: b +3, r -3, i item, e event, t opossum thief, p Penalty Box, v showdown, w Wheel of Doom, s shop, g the gate (start),
 // d Sparkles (good at first, then corrupted, then good again), l lucky, x taxi, o opossum bandit, j dart booth, c crane.
+// n a dolphin, I the secret island.
 // On the train: m all change, y somebody buys an item, f vent, z low bridge, q thief, a smokestack
 const curve = (P, n) => { /* n evenly spaced points along a smooth line through P, not counting the ends */
   const Q = []; for (let i = 0; i < P.length - 1; i++) { const a = P[i - 1] || P[i], b = P[i], c = P[i + 1], d = P[i + 2] || c; for (let k = 0; k < 40; k++) { const t = k / 40, f = (m) => 0.5 * (2 * b[m] + (c[m] - a[m]) * t + (2 * a[m] - 5 * b[m] + 4 * c[m] - d[m]) * t * t + (3 * b[m] - a[m] - 3 * c[m] + d[m]) * t * t * t); Q.push([f(0), f(1)]); } } Q.push(P[P.length - 1]);
@@ -38,7 +39,11 @@ const manor = (ord) => { let sd = Number(ord) || 1; if (MV[sd]) return MV[sd]; c
   C.forEach((c, r) => c.k.forEach(([d, j]) => { N[G[r][d]].n.push(G[j].in); }));
   /* path A is always the one on the left */ N.forEach((n) => n.n.sort((a, b) => N[a].x - N[b].x));
   return MV[sd] = { id: 'boo' + sd, name: 'Dukie Boo’s Mansion', w: 1533, h: 1104, z: 1.533, N, lines: [], start: 0, stars: [], boo, rooms: C, forks: N.map((n, i) => (n.n.length > 1 ? i : -1)).filter((i) => i > 0), word: 'MAP', shop: 'The ghost shop' }; };
+/* ---- Captain Bustin's Boardwalk. One long path to his cruise ship. He gives everybody who gets there a free Golden Carrot, and then the seagulls carry them back to the beach. Dolphins (n) give you a ride 20 spaces ahead if you pay, and that stop does not use up a step. The last space is the secret island, which only the lucky space leads to */
+const PP = Array.from({ length: 67 }, (_, i) => [150 + i * 66, 400]), PK = 'gbbbrbsbinbbdbebrbverbbbnbrlbbebbsbrbetbrniwbbbdbrebvbrbbbebrbbebbk', PE = {14: 'wreck', 19: 'wave', 30: 'wreck', 37: 'fish', 50: 'fish', 58: 'cannon', 63: 'cannon'};
+const pier = () => { const N = PP.map(([x, y], i) => ({ x, y, t: PK[i], n: i < 66 ? [i + 1] : [], ev: PE[i] })); N.forEach((n) => { if (n.t === 'd') n.ov = 1.3; }); N.push({ x: 1880, y: 244, t: 'I', n: [27] }); return { id: 'pier', name: 'Captain Bustin\u2019s Boardwalk', line: 1, w: 4800, h: 760, view: [1000, 720], tiles: ['img/board_pier0.webp', 'img/board_pier1.webp', 'img/board_pier2.webp', 'img/board_pier3.webp'], N, lines: [], start: 0, stars: [66], goal: 66, isle: 67, lucky: 27, word: 'BOARDWALK', shop: 'The gift shop' }; };
 export const BOARDS = {
+  pier: pier(),
   boo: { id: 'boo', name: 'Dukie Boo’s Mansion', vary: manor },
   train: { id: 'train', name: 'The Streak Express', vary: train },
   farm: make({ id: 'farm', name: 'Baby Carrot Farm', word: 'FARM', shop: 'Farm shop', w: 1000, h: 720, img: 'img/board_farm.webp', start: 'S', O: [[890, 168, 'd'], [88, 290, 'd'], [665, 388, 'd'], [583, 90, 'l']],
@@ -54,5 +59,5 @@ export const BOARDS = {
 };
 /* how many steps from every space to the space `to`, following the arrows */
 const DC = {}; export const distTo = (bd, to) => { if (!(to >= 0)) return bd.N.map(() => 999); const k = bd.id + to; if (DC[k]) return DC[k]; const N = bd.N, D = N.map(() => 999), R = N.map(() => []); N.forEach((q, i) => q.n.forEach((j) => R[j].push(i))); D[to] = 0; const Q = [to]; while (Q.length) { const a = Q.shift(); R[a].forEach((b) => { if (D[b] > D[a] + 1) { D[b] = D[a] + 1; Q.push(b); } }); } return DC[k] = D; };
-export const KIND = { b: ['#2f7df0', '+3'], r: ['#e5352b', '\u22123'], i: ['#25b35a', '?'], e: ['#f2921d', '!'], t: ['#7b52c9', '$'], p: ['#20232e', 'X'], v: ['#e2469b', 'VS'], w: ['#ffffff', 'W'], s: ['#f7cf3b', 'S'], g: ['#fff3d6', 'GO'], k: ['#ffc62a', ''], u: ['#8f4bff', '?'], h: ['#ff8a1f', '$'], d: ['#ff8ad0', ''], l: ['#12b8a6', 'LUCKY'], x: ['#f2921d', 'TAXI'], o: ['#7b52c9', '$'], j: ['#25b35a', 'DARTS'], c: ['#25b35a', '+10'], m: ['#25b35a', '!'], y: ['#25b35a', '!'], f: ['#25b35a', '!'], z: ['#25b35a', '!'], q: ['#25b35a', '!'], a: ['#25b35a', '!'] };
+export const KIND = { b: ['#2f7df0', '+3'], r: ['#e5352b', '\u22123'], i: ['#25b35a', '?'], e: ['#f2921d', '!'], t: ['#7b52c9', '$'], p: ['#20232e', 'X'], v: ['#e2469b', 'VS'], w: ['#ffffff', 'W'], s: ['#f7cf3b', 'S'], g: ['#fff3d6', 'GO'], k: ['#ffc62a', ''], u: ['#8f4bff', '?'], h: ['#ff8a1f', '$'], d: ['#ff8ad0', ''], l: ['#12b8a6', 'LUCKY'], x: ['#f2921d', 'TAXI'], o: ['#7b52c9', '$'], n: ['#18b8dc', ''], I: ['#12b8a6', ''], j: ['#25b35a', 'DARTS'], c: ['#25b35a', '+10'], m: ['#25b35a', '!'], y: ['#25b35a', '!'], f: ['#25b35a', '!'], z: ['#25b35a', '!'], q: ['#25b35a', '!'], a: ['#25b35a', '!'] };
 export const boardFor = (cs) => { const b = BOARDS[cs.bd] || BOARDS.farm; return b.vary ? b.vary(cs.ord) : b; };
