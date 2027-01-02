@@ -165,6 +165,18 @@ var drawFace = (g, key, nm, cx, cy, h, flip) => {
   g.restore();
   return true;
 };
+var P3M = {};
+var pic3 = (n) => {
+  let i = P3M[n];
+  if (i === void 0) {
+    i = P3M[n] = new Image();
+    i.onerror = () => {
+      P3M[n] = null;
+    };
+    i.src = "img/" + n + ".webp";
+  }
+  return i && i.complete && i.naturalWidth ? i : null;
+};
 var curAv = () => CUR.av;
 var drawAv = (g, x, y, h, o = {}) => {
   const a = CUR.av;
@@ -6807,7 +6819,13 @@ var BEARS = {
       frame(t, dt) {
         const g = api.g;
         airfield(g, Math.max(0, t) + 3);
-        g.drawImage(bg, -XW, 0, W + XW * 2, H);
+        {
+          const A3 = pic3("s3_airport");
+          if (A3) {
+            const q = A3.naturalWidth / 1240;
+            g.drawImage(A3, (440 - XW) * q, 0, (W + XW * 2) * q, A3.naturalHeight, -XW, 0, W + XW * 2, H);
+          } else g.drawImage(bg, -XW, 0, W + XW * 2, H);
+        }
         if (st.shake > 0) st.shake -= dt;
         if (st.red > 0) st.red -= dt;
         const now = Math.max(0, t), vis = [];
